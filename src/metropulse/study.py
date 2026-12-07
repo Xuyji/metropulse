@@ -105,7 +105,10 @@ def run_study(
     prior.setdefault("stage_seconds", {}).update({k: round(v, 1) for k, v in timing.items()})
     prior.update({"profile": settings.profile, "data_fingerprint": data_fingerprint(settings),
                   "research_config": settings.research.model_dump(mode="json"), "features": FEATURES})  # fmt: skip
-    prior["run"] = run_info
+    # One record per stage: a partial re-run must not claim its commit for stages it did not run.
+    # Stages without an entry ran before per-stage records existed (provenance unknown).
+    prior.pop("run", None)
+    prior.setdefault("stage_runs", {}).update(dict.fromkeys(stages, run_info))
     write_json(run_path, prior)
     log(
         "study.run", profile=settings.profile, stages=sorted(timing), seconds=prior["stage_seconds"]

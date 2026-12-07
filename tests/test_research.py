@@ -37,7 +37,7 @@ from metropulse.research import (
     run_tuning,
     segments_from,
 )
-from metropulse.study import run_study, study_facts
+from metropulse.study import STAGES, run_study, study_facts
 
 RESEARCH = {
     "horizons": [1, 6, 24], "dev_end": "2023-05-31", "final_end": "2023-06-30",
@@ -290,6 +290,12 @@ def test_full_study_writes_every_artifact(study_settings: Settings) -> None:
     assert comps.loc[comps["horizon"] == "all", "fw_ci_low"].notna().all()
     persistence = pd.read_csv(out / "final_persistence.csv")  # a plain full run writes it
     assert set(persistence["model"]) == {"persistence", "seasonal_naive"}
+    first = json.loads((out / "run.json").read_text("utf-8"))["stage_runs"]
+    assert set(first) == set(STAGES)
+    run_study(study_settings, stages=("persistence",), track=False)
+    again = json.loads((out / "run.json").read_text("utf-8"))["stage_runs"]
+    assert again["final"] == first["final"]  # a partial re-run leaves the other stages' records
+    assert set(again) == set(STAGES)
     assert {"lgb_tuned", "negbin_glm", "poisson_glm"} <= set(
         comps.loc[comps["reference"] == "seasonal_naive", "model"]
     )
