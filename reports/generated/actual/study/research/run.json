@@ -5,8 +5,8 @@
     "cv": 822.3,
     "ablation": 1284.2,
     "final": 1279.7,
-    "compare": 62.9,
-    "persistence": 6.2
+    "compare": 60.0,
+    "persistence": 3.3
   },
   "profile": "study",
   "data_fingerprint": "753f6eb6bb98",
@@ -65,12 +65,12 @@
   ],
   "run": {
     "metropulse": "0.0.1",
-    "commit": null,
-    "dirty": null,
+    "commit": "ad00a834e9dffb1b21fb86fd305657deb19ff8e3",
+    "dirty": false,
     "config_sha256": "205dad8b33eb",
     "profile": "study",
     "python": "3.12.1",
     "platform": "Windows-11-10.0.26300-SP0",
-    "generated_at": "2026-12-07T02:46:42+00:00"
+    "generated_at": "2026-12-07T04:10:03+00:00"
   }
 }
