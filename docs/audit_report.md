@@ -7,7 +7,7 @@ whether it was **fixed** in this pass or is still **open**.
 
 ## How it was checked
 
-- **Tests.** The offline suite was run: 179 passed, 1 network test deselected. ruff and
+- **Tests.** The offline suite was run: 180 passed, 1 network test deselected. ruff and
   `mypy --strict` are clean (docs/verification_report.md).
 - **Code reviewed.** Every feature lag, every fold boundary, the bootstrap, the interval
   methods, the optimizer inputs and the simulator.
@@ -54,11 +54,18 @@ disclosed).**
   longer significant (simultaneous interval 0.904-1.008). The quarterly-refit gain is
   borderline (upper bound 0.9997).
 
-**H3. No version history: results cannot be tied to code (open: needs the owner).**
-- The repository has no commits, so every run record carries `"commit": null`
-  (`metropulse.ops.git_commit`; `reports/generated/benchmarks/*/environment.json`).
-- **Fix:** an initial commit of the current tree, then re-running a cheap stage
-  (`research --stage compare`, the benchmarks) so the artifacts carry a commit.
+**H3. No version history: results could not be tied to code (fixed, partly).**
+- The repository had no commits, so every run record carried `"commit": null`
+  (`metropulse.ops.git_commit`).
+- **Fix.**
+  - Initial commit `d2f4252`.
+  - Run metadata is now taken when a step starts (`ad00a83`). Generated reports are committed,
+    so taking it at the end marked every run dirty.
+  - The comparison, persistence and report stages were re-run at `ad00a83` (`dirty: false`).
+    Their tables were byte-identical.
+  - The full benchmarks were re-run at `951ec91` (`dirty: false`).
+- **Still `commit: null`:** the tuning, CV, ablation, final-test, reliability and fleet records.
+  Re-running them costs hours and, for the final test, would be a second look at 2025.
 
 ### Medium
 
@@ -141,7 +148,7 @@ disclosed).**
 | Decision science | **Competent but thin as evidence.** The LP formulation and the common-random-numbers design are sound. The economic conclusions are bounded by an assumed fleet and the 4-week-median forecast |
 | Engineering | **Above expectations, possibly more than the questions need.** Contracts, atomic writes, CI, scans and benchmarks are real and tested. The API, app, Docker and MLflow add maintenance surface without adding to the science |
 | Honesty | **Strong after fixes.** The mismatches found were small and in prose, not in the computed results |
-| Main gaps a panel would press on | No version history (H3). The forecasts assume operator data (H1). The optimizer ignores the best model (M4). One test year |
+| Main gaps a panel would press on | Most results predate the first commit (H3). The forecasts assume operator data (H1). The optimizer ignores the best model (M4). One test year |
 
 In short, the statistical work is the project's strength, and it would hold up in interviews.
 The weakest points are the distance between the forecasting study and the decision layer, and

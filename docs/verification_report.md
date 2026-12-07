@@ -2,7 +2,9 @@
 
 What was checked at the end of the production-readiness and audit passes, how it was checked,
 and what was not. Commands were run on the development desktop (docs/benchmarks.md,
-Environment) against an uncommitted working tree: the repository has no commits yet.
+Environment). The checks below ran on the working tree before the first commit. The
+benchmarks and the regenerated comparison tables were later re-run at commits `951ec91` and
+`ad00a83`, on a clean tree.
 
 ## Passed
 
@@ -12,7 +14,7 @@ Environment) against an uncommitted working tree: the repository has no commits 
 | Format | `uv run ruff format --check .` | 94 files already formatted |
 | Types | `uv run mypy` (strict; `src`, `tests`, `app`) | No issues in 57 source files |
 | Lockfile | `uv lock --check` | Consistent with `pyproject.toml` (133 packages resolved) |
-| Offline tests | `uv run pytest -m "not network"` | 179 passed, 1 network test deselected; line coverage 97% (2,919 statements) |
+| Offline tests | `uv run pytest -m "not network"` | 180 passed, 1 network test deselected; line coverage 97% (2,919 statements) |
 | Dependency vulnerabilities | `pip-audit 2.9.0` on the locked runtime dependencies (all extras, no dev group) | No known vulnerabilities |
 | Secrets | `detect-secrets 1.5.0` on every file git would track, hex-entropy detector off (SHA-256 provenance hashes) | No findings, after one false positive (a Windows registry path in `benchmarks/run.py`) was marked with an allowlist pragma |
 | Workflow syntax | `actionlint 1.7.7` on `.github/workflows/ci.yml` | No errors |
@@ -23,7 +25,7 @@ Environment) against an uncommitted working tree: the repository has no commits 
 | Mutation probes | Each new safeguard was disabled by hand and the suite re-run | Every probe made its test fail: atomic writes, swap rollback, reader contract checks (serving, research), logging of 500 errors |
 | Independent reproduction | Seasonal-naive MAE on the 2025 test recomputed from the gold panel without the feature code | 18.187 vs 18.173 in the pipeline; the difference is the documented missing-lag fallback |
 | Report traceability | 30+ numbers in docs/research_report.md re-derived from generated CSVs | All match after two corrections (docs/audit_report.md, M1) |
-| Benchmarks | `uv run python benchmarks/run.py` | All 20 cases succeeded; raw JSON in `reports/generated/benchmarks/20261207T012806Z/` |
+| Benchmarks | `uv run python benchmarks/run.py` | All 20 cases succeeded, twice: `20261207T012806Z` (before the first commit) and `20261207T041117Z` (commit `951ec91`, clean tree) |
 | Dashboard | Streamlit on the `study` artifacts; five pages opened in a browser and screenshotted, and one scenario run (`docs/images/`) | Pages render; the scenario ran in 4.4 s |
 
 ## Failed, or fixed during verification
@@ -41,7 +43,9 @@ Environment) against an uncommitted working tree: the repository has no commits 
   (docs/audit_report.md, H2).
 - **Fixed: benchmark ingest row count.** It included the 265 zone-lookup rows. Script fixed and
   re-run.
-- **Open: no git commits.** Run records and benchmark environments carry `commit: null`.
+- **Fixed: no git commits.** Commits `d2f4252` (initial), `ad00a83` (run metadata taken at step
+  start, so committed reports no longer mark runs dirty) and `951ec91` (regenerated tables). Older
+  research, reliability and fleet run records still carry `commit: null`.
 
 ## Untested
 
@@ -75,8 +79,8 @@ See README, "Limitations", and docs/data_limitations.md. The most important:
 
 ## Recommended future work
 
-1. Commit the tree. Then re-run `research --stage compare`, `serving` and the benchmarks, so
-   every artifact carries a commit hash.
+1. Done: commits, regenerated comparison tables and benchmarks (see above). The next full
+   study, reliability or fleet re-run will stamp the rest.
 2. Let CI run once, and fix whatever the first Docker build and workflow run reveal.
 3. Done after this report: `/forecasts` sped up ~3.5× by a file layout (docs/benchmarks.md,
    performance ledger). A remaining ~50 ms floor is Parquet decoding.

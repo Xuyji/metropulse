@@ -25,7 +25,7 @@
   every policy choice.
 - **Engineering.**
   - DuckDB warehouse with data contracts and atomic, idempotent writes.
-  - 179 offline tests, ruff and `mypy --strict` clean.
+  - 180 offline tests, ruff and `mypy --strict` clean.
   - A FastAPI service whose responses all carry a provenance label, and a six-page Streamlit app.
   - MLflow tracking, CI with dependency and secret scans, and measured local benchmarks.
 
@@ -245,17 +245,17 @@ provenance class: historical observation, forecast, evaluation metric, or simula
 
 ## Measured local performance
 
-From docs/benchmarks.md (one i5-13400F desktop, 32 GB RAM; raw JSON in
-`reports/generated/benchmarks/`):
+From docs/benchmarks.md: one i5-13400F desktop with 32 GB RAM, at commit `951ec91`. Raw JSON is
+in `reports/generated/benchmarks/20261207T041117Z/`.
 
-- **Warehouse build:** 36 months, 715.6 M trips in 269 s (peak memory 22.8 GB); 7 months in 25 s.
-- **LightGBM training:** 4 M rows × 200 rounds in 18.5 s.
-- **Inference:** one hour of all 263 zones in 1.2 ms (p50).
+- **Warehouse build:** 36 months, 715.6 M trips in 256 s (peak memory 21.3 GB); 7 months in 24 s.
+- **LightGBM training:** 4 M rows × 200 rounds in 21 s.
+- **Inference:** one hour of all 263 zones in 1.8 ms (p50).
 - **Scenario LP:** 30 scenarios, p50 0.48 s per hourly solve.
 - **API (one uvicorn worker, loopback):**
-  - p50 1.5-8 ms for most reads; about 3 s for a new optimization request.
-  - `/forecasts` measured 89 ms. A later file-layout change cut it from 170-178 ms to ~50 ms,
-    comparing both layouts in the same (slower) session; see the performance ledger.
+  - p50 1.2-8 ms for most reads and 26 ms for `/forecasts`; about 2.7 s for a new optimization
+    request.
+  - `/forecasts` was 89 ms before a file-layout change; see the performance ledger.
 
 These numbers say nothing about clusters or cloud deployment, which were not tested.
 
@@ -266,7 +266,7 @@ downloads and 32 GB of RAM.
 
 ```bash
 uv sync --extra ml --extra tracking --extra opt --extra api --extra app --extra geo
-uv run pytest -m "not network"                      # 179 offline tests, synthetic data
+uv run pytest -m "not network"                      # 180 offline tests, synthetic data
 uv run metropulse --profile small ingest            # smoke run: 1 month, 1% sample
 uv run metropulse --profile small warehouse
 uv run metropulse --profile small reliability
@@ -309,8 +309,9 @@ uv run python benchmarks/run.py                     # local benchmarks
 - **Engineering scope.**
   - One machine, never deployed.
   - Docker and the CI workflow have not run yet.
-  - The repository had no commits when the results were produced, so run records carry
-    `commit: null`.
+  - Most research, reliability and fleet results were produced before the first commit, so
+    their run records carry `commit: null`. The regenerated comparison tables (commit
+    `ad00a83`) and the benchmarks (`951ec91`) carry a commit.
 
 ## Future research directions
 
