@@ -58,6 +58,7 @@ def run_study(
 ) -> dict[str, Any]:
     if settings.research is None:
         raise ValueError(f"profile {settings.profile!r} has no research section")
+    run_info = run_metadata(settings)  # at the start: describes the code that ran, not its outputs
     out = out_dir(settings)
     (out / "figures").mkdir(exist_ok=True)
     timing: dict[str, float] = {}
@@ -104,7 +105,7 @@ def run_study(
     prior.setdefault("stage_seconds", {}).update({k: round(v, 1) for k, v in timing.items()})
     prior.update({"profile": settings.profile, "data_fingerprint": data_fingerprint(settings),
                   "research_config": settings.research.model_dump(mode="json"), "features": FEATURES})  # fmt: skip
-    prior["run"] = run_metadata(settings)
+    prior["run"] = run_info
     write_json(run_path, prior)
     log(
         "study.run", profile=settings.profile, stages=sorted(timing), seconds=prior["stage_seconds"]

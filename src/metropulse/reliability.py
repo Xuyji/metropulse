@@ -270,6 +270,7 @@ def model_version(settings: Settings) -> dict[str, Any]:
 
 def run(settings: Settings) -> dict[str, Any]:
     started = time.perf_counter()
+    run_info = run_metadata(settings)  # at the start: describes the code that ran, not its outputs
     gold = settings.paths.data_dir / "gold" / settings.profile
     panel = pd.read_parquet(check("panel", gold / "panel.parquet"))
     zones = pd.read_parquet(check("zones", gold / "zones.parquet"))
@@ -296,7 +297,7 @@ def run(settings: Settings) -> dict[str, Any]:
         "wait": {k: v for k, v in wait.items() if not isinstance(v, pd.DataFrame)},
         "runtime_seconds": round(time.perf_counter() - started, 1),
     }  # fmt: skip
-    summary["run"] = run_metadata(settings)
+    summary["run"] = run_info
     write_json(out / "summary.json", summary)
     log("reliability.run", profile=settings.profile, seconds=summary["runtime_seconds"])
     write_observability_report(out, summary, demand, wait)

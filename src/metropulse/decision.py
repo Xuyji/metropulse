@@ -190,6 +190,7 @@ METRICS = ["unmet_rate", "unmet", "utilization", "repositioning_cost", "repositi
 
 def run_fleet_study(settings: Settings, include_sensitivity: bool = True) -> dict[str, Any]:
     opt = require_optimization(settings)
+    run_info = run_metadata(settings)  # at the start: describes the code that ran, not its outputs
     gold = settings.paths.data_dir / "gold" / settings.profile
     panel = pd.read_parquet(check("panel", gold / "panel.parquet"))
     zones = pd.read_parquet(check("zones", gold / "zones.parquet"))
@@ -244,7 +245,7 @@ def run_fleet_study(settings: Settings, include_sensitivity: bool = True) -> dic
         "runtime_seconds": round(time.perf_counter() - t0, 1),
         "seed": settings.seed,
     }  # fmt: skip
-    meta["run"] = run_metadata(settings)
+    meta["run"] = run_info
     write_json(out / "run.json", meta)
     log(
         "fleet.simulated", profile=settings.profile, days=len(days), seconds=meta["runtime_seconds"]

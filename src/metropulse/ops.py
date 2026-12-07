@@ -3,6 +3,8 @@
 - `log(event, **fields)` writes one JSON object per line to stderr (level via METROPULSE_LOG_LEVEL).
 - `run_metadata(settings)` is attached to every generated artifact (code version, git commit,
   config hash, platform) so any number can be traced to the code and config that produced it.
+  Pipeline steps take it when they start: generated reports are committed, so a step's own
+  outputs would otherwise mark every run `dirty`.
 - `atomic_path(path)` builds a file under a temporary name and moves it into place only on
   success, so an interrupted step leaves the previous artifact intact, never a partial one.
 """

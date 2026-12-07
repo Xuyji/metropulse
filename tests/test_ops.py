@@ -224,3 +224,15 @@ def test_atomic_dir_restores_previous_directory_when_swap_fails(
     monkeypatch.setattr(Path, "replace", real)
     assert (target / "v").read_text("utf-8") == "1"
     assert [p.name for p in tmp_path.iterdir()] == ["serving"]
+
+
+def test_run_metadata_is_taken_before_the_step_writes(
+    isolated: tuple[Settings, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Generated reports are committed, so metadata taken after writing would always be dirty."""
+    s, _ = isolated
+    panel = _gold(s) / "panel.parquet"  # written mid-step, before the run record
+    monkeypatch.setattr(warehouse, "run_metadata", lambda _s: {"outputs_existed": panel.exists()})
+    first = warehouse.build(s)
+    assert first["run"] == {"outputs_existed": False}  # taken before the step wrote anything
+    assert warehouse.build(s)["run"] == {"outputs_existed": True}

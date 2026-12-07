@@ -85,6 +85,7 @@ def _connect(settings: Settings, db_path: Path) -> duckdb.DuckDBPyConnection:
 def build(settings: Settings, bronze: Path | None = None) -> dict[str, Any]:
     """Build silver/gold tables from bronze Parquet. Returns the run record (also written to disk)."""
     started = time.perf_counter()
+    run_info = run_metadata(settings)  # at the start: describes the code that ran, not its outputs
     src = bronze or bronze_dir(settings)
     months = month_range(settings.data.start_month, settings.data.end_month)
     files = [src / f"{settings.data.dataset}_tripdata_{m}.parquet" for m in months]
@@ -207,7 +208,7 @@ def build(settings: Settings, bronze: Path | None = None) -> dict[str, Any]:
     }
     out = settings.paths.reports_dir / "generated" / "actual" / settings.profile
     out.mkdir(parents=True, exist_ok=True)
-    record["run"] = run_metadata(settings)
+    record["run"] = run_info
     write_json(out / "warehouse_run.json", record)
     log("warehouse.built", profile=settings.profile, input_rows=record["input_rows"],
         rejected_rows=record["rejected_rows"], seconds=record["runtime_seconds"])  # fmt: skip
