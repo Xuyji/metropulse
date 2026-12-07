@@ -1,0 +1,7 @@
+{
+  "static_historical": "Static historical",
+  "proportional": "Proportional to forecast",
+  "point_forecast_opt": "Point-forecast LP",
+  "uncertainty_aware_opt": "Scenario LP (uncertainty-aware)",
+  "oracle_hindsight": "Oracle (hindsight benchmark, unattainable)"
+}

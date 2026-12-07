@@ -1,0 +1,86 @@
+# Verification report (2026-12-07)
+
+What was checked at the end of the production-readiness and audit passes, how it was checked,
+and what was not. Commands were run on the development desktop (docs/benchmarks.md,
+Environment) against an uncommitted working tree: the repository has no commits yet.
+
+## Passed
+
+| Check | Command | Result |
+|---|---|---|
+| Lint | `uv run ruff check .` | All checks passed |
+| Format | `uv run ruff format --check .` | 94 files already formatted |
+| Types | `uv run mypy` (strict; `src`, `tests`, `app`) | No issues in 57 source files |
+| Lockfile | `uv lock --check` | Consistent with `pyproject.toml` (133 packages resolved) |
+| Offline tests | `uv run pytest -m "not network"` | 179 passed, 1 network test deselected; line coverage 97% (2,919 statements) |
+| Dependency vulnerabilities | `pip-audit 2.9.0` on the locked runtime dependencies (all extras, no dev group) | No known vulnerabilities |
+| Secrets | `detect-secrets 1.5.0` on every file git would track, hex-entropy detector off (SHA-256 provenance hashes) | No findings, after one false positive (a Windows registry path in `benchmarks/run.py`) was marked with an allowlist pragma |
+| Workflow syntax | `actionlint 1.7.7` on `.github/workflows/ci.yml` | No errors |
+| Idempotency | `tests/test_ops.py::test_warehouse_is_idempotent` | Two builds give identical gold tables and counts |
+| Failure recovery | `test_interrupted_warehouse_leaves_previous_output`, `test_atomic_dir_restores_previous_directory_when_swap_fails`, `test_every_reader_refuses_a_gold_table_that_breaks_its_contract` | Previous artifacts are kept after an injected crash, a failed rename, or a contract violation |
+| Data contracts on real data | `contracts.violations` on `small`, `pilot`, `study` gold tables | All pass (after tolerating a 1e-13 s quantile rounding artifact) |
+| End-to-end CLI | `test_cli_end_to_end_writes_versioned_artifacts_and_json_logs` | `warehouse` then `reliability` as subprocesses on synthetic data; JSON logs and run metadata present |
+| Mutation probes | Each new safeguard was disabled by hand and the suite re-run | Every probe made its test fail: atomic writes, swap rollback, reader contract checks (serving, research), logging of 500 errors |
+| Independent reproduction | Seasonal-naive MAE on the 2025 test recomputed from the gold panel without the feature code | 18.187 vs 18.173 in the pipeline; the difference is the documented missing-lag fallback |
+| Report traceability | 30+ numbers in docs/research_report.md re-derived from generated CSVs | All match after two corrections (docs/audit_report.md, M1) |
+| Benchmarks | `uv run python benchmarks/run.py` | All 20 cases succeeded; raw JSON in `reports/generated/benchmarks/20261207T012806Z/` |
+| Dashboard | Streamlit on the `study` artifacts; five pages opened in a browser and screenshotted, and one scenario run (`docs/images/`) | Pages render; the scenario ran in 4.4 s |
+
+## Failed, or fixed during verification
+
+- **Fixed: unhandled API errors.** They produced no access-log line. They are now logged as 500
+  at ERROR level (tested).
+- **Fixed: failed serving swap.** If the second rename failed, it deleted the previous serving
+  folder on the next run. It now restores it (tested).
+- **Fixed: duplicated contract error.** Two `ContractError` classes existed; now there is one,
+  in `metropulse.contracts`.
+- **Fixed: unsupported numbers in prose.** The research report's fit times, a memo figure
+  (-0.66 → -0.64), the app's timing hint, and "laptop" in the README.
+- **Fixed: multiple-comparison correction.** Intervals were not corrected. Comparison tables now
+  carry Bonferroni simultaneous intervals for the headline family; one conclusion changed
+  (docs/audit_report.md, H2).
+- **Fixed: benchmark ingest row count.** It included the 265 zone-lookup rows. Script fixed and
+  re-run.
+- **Open: no git commits.** Run records and benchmark environments carry `commit: null`.
+
+## Untested
+
+- **Docker:** the image and `docker compose` (base and dev override) were never built or run;
+  Docker is not installed on the development machine. The CI `image` job will be the first build.
+- **GitHub Actions:** the workflow has never executed; only its syntax was checked (actionlint).
+- **Network test:** `pytest -m network` (upstream TLC URLs) was not run in this pass.
+- **MLflow for reliability and fleet runs:** `--track` is covered by a unit test writing a real
+  MLflow SQLite store, but was not used on the `pilot` or `study` runs. MLflow holds research
+  runs only.
+- **Type checking of benchmarks:** `benchmarks/run.py` is linted and formatted, but outside the
+  mypy file list.
+- **Cold-cache performance:** ingest and warehouse were measured with files in the OS file cache.
+- **Other machines, clusters, cloud:** nothing was tested beyond this desktop; docs/benchmarks.md
+  keeps projections separate.
+- **Linux and macOS:** the peak-memory code has a POSIX branch that never ran (CI runs tests,
+  not the benchmarks).
+- **Re-running the full study:** the tune, cv, ablation and final stages were not re-run in this
+  pass (~1.8 h). Their outputs are from the earlier run. Only the comparison tables, the
+  persistence check and the report were regenerated from cached predictions.
+
+## Known limitations
+
+See README, "Limitations", and docs/data_limitations.md. The most important:
+
+- Completed trips only; no supply data.
+- The forecasts assume operator-level real-time data.
+- A single test year.
+- The simulated fleet economics rest on an assumed fleet size and the 4-week-median forecast.
+- One machine, no deployment.
+
+## Recommended future work
+
+1. Commit the tree. Then re-run `research --stage compare`, `serving` and the benchmarks, so
+   every artifact carries a commit hash.
+2. Let CI run once, and fix whatever the first Docker build and workflow run reveal.
+3. Done after this report: `/forecasts` sped up ~3.5× by a file layout (docs/benchmarks.md,
+   performance ledger). A remaining ~50 ms floor is Parquet decoding.
+4. Add a public-data-feasible forecaster (lags ≥ the publication delay) to quantify the
+   operator-view assumption.
+5. Use the LightGBM forecasts and band in the optimizer instead of the 4-week median.
+6. Add `benchmarks/` to the mypy file list.

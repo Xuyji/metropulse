@@ -1,0 +1,97 @@
+"""Command-line entry point: `metropulse [--profile NAME] <command>`."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from metropulse.config import PROFILES, load_settings
+from metropulse.sources import planned_urls
+
+# Same order as metropulse.study.ALL_STAGES (kept literal: importing study loads LightGBM; a test
+# keeps the two in step).
+RESEARCH_STAGES = ["eda", "tune", "cv", "ablation", "final", "compare", "persistence", "report"]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="metropulse")
+    parser.add_argument("--profile", choices=PROFILES, help="default: $METROPULSE_PROFILE or small")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("config", help="print the resolved configuration as JSON")
+    sub.add_parser("sources", help="list the TLC files this profile needs")
+    sub.add_parser("ingest", help="download + verify bronze files, write the source manifest")
+    sub.add_parser("warehouse", help="build silver/gold tables and data-quality counts in DuckDB")
+    rl = sub.add_parser(
+        "reliability", help="train, calibrate and evaluate forecasts; write reports"
+    )
+    rl.add_argument(
+        "--track", action="store_true", help="log the run to MLflow (needs --extra tracking)"
+    )
+    rs = sub.add_parser("research", help="forecasting study (profile needs a `research:` section)")
+    rs.add_argument(
+        "--stage",
+        action="append",
+        choices=RESEARCH_STAGES,
+        help="repeatable; default: every stage except `compare` (rebuild tables from cache)",
+    )
+    rs.add_argument("--no-track", action="store_true", help="skip MLflow logging")
+    fl = sub.add_parser(
+        "fleet", help="SIMULATED fleet allocation study (profile needs `optimization:`)"
+    )
+    fl.add_argument("--no-sensitivity", action="store_true", help="base case only")
+    fl.add_argument(
+        "--track", action="store_true", help="log the run to MLflow (needs --extra tracking)"
+    )
+    sub.add_parser("serving", help="build compact app artifacts (data/serving/<profile>/)")
+    args = parser.parse_args(argv)
+
+    settings = load_settings(args.profile)
+    if args.command == "config":
+        print(settings.model_dump_json(indent=2))
+    elif args.command == "sources":
+        print("\n".join(planned_urls(settings)))
+    elif args.command == "ingest":
+        from metropulse.ingest import ingest
+
+        files = ingest(settings)["files"]
+        print(json.dumps({k: v.get("rows") for k, v in files.items()}, indent=2))
+    elif args.command == "warehouse":
+        from metropulse.warehouse import build
+
+        record = build(settings)
+        print(json.dumps({k: v for k, v in record.items() if k != "monthly"}, indent=2))
+    elif args.command == "research":
+        from metropulse.study import ALL_STAGES, STAGES, run_study
+
+        stages = tuple(s for s in ALL_STAGES if s in args.stage) if args.stage else STAGES
+        print(json.dumps(run_study(settings, stages, track=not args.no_track)["stage_seconds"]))
+    elif args.command == "serving":
+        from metropulse.serving import build_serving
+
+        print(json.dumps(build_serving(settings)))
+    elif args.command == "fleet":
+        from metropulse.decision import run_fleet_study
+        from metropulse.od import build_od
+
+        print(json.dumps(build_od(settings)))
+        meta = run_fleet_study(settings, include_sensitivity=not args.no_sensitivity)
+        print(json.dumps(meta["derived"], default=str), meta["runtime_seconds"], "s")
+        if args.track:
+            from metropulse.tracking import track_fleet
+
+            track_fleet(settings, meta)
+    else:
+        from metropulse.reliability import run
+
+        summary = run(settings)
+        print(json.dumps(summary["demand"]["rows"]), summary["runtime_seconds"], "s")
+        if args.track:
+            from metropulse.tracking import track_reliability
+
+            track_reliability(settings, summary)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

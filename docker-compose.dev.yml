@@ -1,0 +1,17 @@
+# Development override: source mounted from the host, servers reload on change.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Untested here (Docker is not installed on the development machine); CI builds the image.
+services:
+  api:
+    command: ["uvicorn", "metropulse.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/src"]
+    volumes:
+      - ./src:/app/src:ro
+      - ./configs:/app/configs:ro
+    environment:
+      METROPULSE_LOG_LEVEL: DEBUG
+
+  app:
+    command: ["streamlit", "run", "app/main.py", "--server.address", "0.0.0.0", "--server.port", "8501", "--server.runOnSave", "true"]
+    volumes:
+      - ./src:/app/src:ro
+      - ./app:/app/app:ro

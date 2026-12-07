@@ -1,0 +1,58 @@
+# Research study (docs/research_report.md): all of 2023-2025 (36 files).
+# Development = 2023-01..2024-12. Final test = calendar 2025, untouched until the final run.
+data:
+  start_month: "2023-01"
+  end_month: "2025-12"
+  sample_fraction: 1.0
+
+compute:
+  threads: 12
+  memory_limit: 20GB
+
+model:                       # used by `metropulse reliability` on this profile
+  horizons: [1, 6, 24]
+  train_end: 2024-10-31
+  calib_end: 2024-12-31
+
+stress_periods:
+  - {name: congestion_pricing_launch, start: 2025-01-05, end: 2025-01-18}
+  - {name: thanksgiving_2025, start: 2025-11-26, end: 2025-11-30}
+  - {name: year_end_holidays_2025, start: 2025-12-20, end: 2025-12-31}
+
+research:
+  horizons: [1, 6, 24]
+  dev_end: 2024-12-31
+  final_end: 2025-12-31
+  train_window_days: 364       # 52 weeks sliding window before each origin
+  validation_days: 14          # early stopping on the last 2 weeks of the training window
+  fold_test_days: 28
+  tuning_origins: [2024-02-01, 2024-04-01, 2024-06-01]       # hyperparameter search only
+  selection_origins: [2024-08-01, 2024-10-01, 2024-12-01]    # model comparison only
+  ablation_origins: [2024-08-01, 2024-12-01]
+  refit_origins: [2025-04-01, 2025-07-01, 2025-10-01]        # quarterly refit variant in 2025
+  tuning_trials: 8
+  max_boosting_rounds: 1000
+  bootstrap_reps: 2000
+  bootstrap_block_days: 7
+  shap_sample: 50000
+
+optimization:                  # SIMULATED scenarios only; see docs/optimization.md
+  od_months: ["2024-07", "2024-08", "2024-09"]   # OD flows + travel times, before evaluation
+  eval_start: 2024-10-07       # Monday; development data, outside every forecasting test window
+  eval_days: 14
+  sensitivity_days: 7
+  calibration_weeks: 8         # forecast errors from the 8 weeks before eval_start
+  scenarios: 30
+  fleet_multiplier: 1.0        # fleet = multiplier x vehicles needed for the mean hour at capacity
+  fleet_multiplier_grid: [0.75, 1.0, 1.25]
+  reposition_cost_per_minute: 0.5    # abstract cost units, not dollars
+  reposition_cost_grid: [0.1, 0.5, 2.0]
+  unmet_penalty: 10.0          # cost units per unserved trip
+  max_reposition_minutes: 20
+  min_pair_trips: 20
+  min_service_ratio: 0.5       # low-volume zones: capacity >= 50% of forecast demand
+  min_service_grid: [0.0, 0.5, 0.8]
+  low_volume_threshold: 10     # mean trips/hour in the calibration window
+  zone_capacity_multiple: 3.0  # max staged capacity = 3 x the zone's peak forecast demand
+  demand_shock_grid: [1.0, 1.2]
+  min_service_penalty: 100.0

@@ -1,0 +1,133 @@
+"""Operational plumbing: structured logs, run metadata, atomic writes.
+
+- `log(event, **fields)` writes one JSON object per line to stderr (level via METROPULSE_LOG_LEVEL).
+- `run_metadata(settings)` is attached to every generated artifact (code version, git commit,
+  config hash, platform) so any number can be traced to the code and config that produced it.
+- `atomic_path(path)` builds a file under a temporary name and moves it into place only on
+  success, so an interrupted step leaves the previous artifact intact, never a partial one.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import platform
+import shutil
+import subprocess
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from metropulse import __version__
+from metropulse.config import Settings
+
+_LOGGER = logging.getLogger("metropulse")
+
+
+class _JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        payload = {"ts": datetime.now(UTC).isoformat(timespec="milliseconds"), "level": record.levelname,
+                   "event": record.getMessage(), **getattr(record, "fields", {})}  # fmt: skip
+        return json.dumps(payload, default=str)
+
+
+class _Stderr(logging.StreamHandler):  # type: ignore[type-arg]
+    """Writes to whatever sys.stderr is now (redirections and test capture included)."""
+
+    @property
+    def stream(self) -> Any:
+        return sys.stderr
+
+    @stream.setter
+    def stream(self, _: Any) -> None:
+        pass
+
+
+def _configure() -> None:
+    if _LOGGER.handlers:
+        return
+    handler = _Stderr()
+    handler.setFormatter(_JsonFormatter())
+    _LOGGER.addHandler(handler)
+    _LOGGER.setLevel(os.environ.get("METROPULSE_LOG_LEVEL", "INFO").upper())
+    _LOGGER.propagate = False
+
+
+def log(event: str, level: int = logging.INFO, **fields: Any) -> None:
+    _configure()
+    _LOGGER.log(level, event, extra={"fields": fields})
+
+
+def git_commit() -> dict[str, Any]:
+    """Commit of the working tree, or None when there is no repository or no commit yet."""
+    root = Path(__file__).resolve().parents[2]
+    try:
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True,
+                             timeout=5, check=True).stdout.strip()  # fmt: skip
+        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True,
+                               timeout=5, check=True).stdout.strip() != ""  # fmt: skip
+        return {"commit": sha, "dirty": dirty}
+    except (OSError, subprocess.SubprocessError):
+        return {"commit": None, "dirty": None}
+
+
+def config_hash(settings: Settings) -> str:
+    return hashlib.sha256(settings.model_dump_json().encode()).hexdigest()[:12]
+
+
+def run_metadata(settings: Settings) -> dict[str, Any]:
+    return {"metropulse": __version__, **git_commit(), "config_sha256": config_hash(settings),
+            "profile": settings.profile, "python": platform.python_version(),
+            "platform": platform.platform(), "generated_at": datetime.now(UTC).isoformat(timespec="seconds")}  # fmt: skip
+
+
+@contextmanager
+def atomic_path(path: Path) -> Iterator[Path]:
+    """Yield a temporary sibling path; on success it replaces `path` (os.replace is atomic on one
+    volume). On failure the temporary file is removed and `path` is left as it was."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.unlink(missing_ok=True)  # leftover from a killed run
+    try:
+        yield tmp
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+@contextmanager
+def atomic_dir(path: Path) -> Iterator[Path]:
+    """Yield an empty temporary sibling directory; on success it replaces `path`. Windows cannot
+    rename onto a non-empty directory, so the old one is moved aside first and deleted after; if
+    the new one then cannot be moved in, the old one is moved back before the error propagates."""
+    tmp, old = (
+        path.with_name(f".{path.name}.{os.getpid()}.tmp"),
+        path.with_name(f".{path.name}.old"),
+    )
+    for d in (tmp, old):
+        shutil.rmtree(d, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    try:
+        yield tmp
+        had_old = path.exists()
+        if had_old:
+            path.replace(old)
+        try:
+            tmp.replace(path)
+        except OSError:
+            if had_old:
+                old.replace(path)
+            raise
+        shutil.rmtree(old, ignore_errors=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def write_json(path: Path, obj: Any) -> None:
+    with atomic_path(path) as tmp:
+        tmp.write_text(json.dumps(obj, indent=2, default=str), encoding="utf-8")

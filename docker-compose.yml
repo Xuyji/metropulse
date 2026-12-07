@@ -1,0 +1,28 @@
+# Local deployment: API on :8000 (docs at /docs), app on :8501.
+# Prerequisite: build the artifacts locally first (docs/app.md, "Prepare data").
+services:
+  api:
+    build: .
+    image: metropulse:local
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - ./data:/app/data:ro
+      - ./reports:/app/reports:ro
+    environment:
+      METROPULSE_PROFILE: study
+      METROPULSE_RELIABILITY_PROFILE: pilot
+
+  app:
+    image: metropulse:local
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["streamlit", "run", "app/main.py", "--server.address", "0.0.0.0", "--server.port", "8501"]
+    ports: ["127.0.0.1:8501:8501"]
+    volumes:
+      - ./data:/app/data:ro
+      - ./reports:/app/reports:ro
+    environment:
+      METROPULSE_API_URL: http://api:8000
+    healthcheck:
+      disable: true

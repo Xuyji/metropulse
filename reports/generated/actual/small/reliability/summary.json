@@ -1,0 +1,119 @@
+{
+  "provenance": "actual",
+  "profile": "small",
+  "version": {
+    "model_version": "6dba062a8ec6",
+    "config": {
+      "quantiles": [
+        0.1,
+        0.5,
+        0.9
+      ],
+      "horizons": [
+        1,
+        24
+      ],
+      "train_end": "2023-01-19",
+      "calib_end": "2023-01-25",
+      "wait_sample_fraction": 1.0,
+      "boosting_rounds": 50
+    },
+    "features": [
+      "zone",
+      "borough",
+      "horizon",
+      "target_hour",
+      "target_dow",
+      "target_holiday",
+      "y_origin",
+      "y_origin_lag1",
+      "y_roll24",
+      "y_roll168",
+      "missing_share24",
+      "y_same_hour_last_week",
+      "y_same_hour_4wk_mean",
+      "city_origin",
+      "wait_p50_origin"
+    ],
+    "wait_features": [
+      "zone",
+      "borough",
+      "license",
+      "target_hour",
+      "target_dow",
+      "target_holiday",
+      "y_origin",
+      "y_roll24",
+      "wait_p50_origin",
+      "wait_p50_roll24",
+      "city_origin"
+    ],
+    "lightgbm": "4.7.0",
+    "metropulse": "0.0.1",
+    "python": "3.12.1"
+  },
+  "data_files": {
+    "fhvhv_tripdata_2023-01.parquet": "cb066a3fe0770e44dde67cfc43e8b964b7b3ca7f2c90dc35d2d57cb7e41629b8"
+  },
+  "splits": {
+    "train_end": "2023-01-19",
+    "calib_end": "2023-01-25"
+  },
+  "demand": {
+    "rows": {
+      "train": 233281,
+      "calib": 75744,
+      "test": 75744
+    },
+    "fit_seconds": 2.5,
+    "crossing_rate_raw": {
+      "calib": 0.0374287072243346,
+      "test": 0.035395542881284325
+    },
+    "conformal_offsets": {
+      "global": 0.0,
+      "by_group": {
+        "1|under_1_per_h": 0.0,
+        "1|1_10_per_h": 0.0,
+        "24|under_1_per_h": 0.0,
+        "24|1_10_per_h": 0.0
+      }
+    },
+    "point_baseline": {
+      "rows": 75744,
+      "rows_without_seasonal_value": 0,
+      "seasonal_naive_mae": 0.8713033375580904,
+      "model_median_mae": 0.6876768090159642
+    },
+    "anomaly_forecasts": 283,
+    "anomaly_zone_hours": 179,
+    "retrain_triggers": [
+      {
+        "kind": "coverage",
+        "fires_at_window": "2023-01-30",
+        "consecutive_windows": 2
+      }
+    ],
+    "panel_missing_hours": 0,
+    "panel_dst_hours": 0
+  },
+  "wait": {
+    "rows": {
+      "train": 106888,
+      "calib": 38369,
+      "test": 37691
+    },
+    "crossing_rate_raw": {
+      "calib": 0.0,
+      "test": 0.0
+    },
+    "conformal_offsets": {
+      "global": 3.03667661314455,
+      "by_group": {
+        "HV0003": 3.3734499454628093,
+        "HV0005": 2.0918595199154595
+      }
+    }
+  },
+  "runtime_seconds": 11.7
+}

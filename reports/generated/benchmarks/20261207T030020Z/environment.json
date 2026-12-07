@@ -1,0 +1,25 @@
+{
+  "python": "3.12.1 (tags/v3.12.1:2305ca5, Dec  7 2023, 22:03:25) [MSC v.1937 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "logical_cpus": 16,
+  "packages": {
+    "duckdb": "1.5.6",
+    "pyarrow": "26.0.1",
+    "pandas": "2.3.3",
+    "numpy": "2.5.5",
+    "lightgbm": "4.7.0",
+    "ortools": "9.15.6755",
+    "fastapi": "0.165.2",
+    "uvicorn": "0.55.0",
+    "httpx": "0.29.0",
+    "pydantic": "2.14.4",
+    "statsmodels": "0.15.0"
+  },
+  "commit": null,
+  "dirty": null,
+  "command": "python.exe benchmarks/run.py --suite api",
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13400F",
+  "ram_gb": 31.8,
+  "disk_free_gb": 148.9
+}

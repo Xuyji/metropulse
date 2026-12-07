@@ -1,0 +1,34 @@
+# Shared defaults. Each profile in configs/profiles/ overrides only what differs.
+seed: 20230101
+
+data:
+  # Official TLC CloudFront mirror (linked from nyc.gov/site/tlc/about/tlc-trip-record-data.page).
+  base_url: https://d37ci6vzurychx.cloudfront.net/trip-data
+  zone_lookup_url: https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv
+  dataset: fhvhv
+  start_month: "2023-01"
+  end_month: "2025-12"
+  sample_fraction: 1.0
+
+compute:
+  threads: 4
+  memory_limit: 8GB
+
+paths:
+  data_dir: data
+  reports_dir: reports
+
+model:
+  quantiles: [0.1, 0.5, 0.9]   # lower, median, upper -> nominal 80% interval
+  horizons: [1, 24]            # hours between forecast origin and target hour
+  wait_sample_fraction: 0.01   # share of (already sampled) trips used for trip-level wait-time models
+  boosting_rounds: 300
+
+monitoring:                    # rationale per threshold: docs/monitoring.md
+  coverage_tolerance: 0.05     # |observed - nominal| coverage allowed per weekly window
+  psi_warn: 0.10
+  psi_alert: 0.25
+  missing_rate_alert: 0.01     # share of panel hours with no data
+  pinball_degradation_alert: 0.20   # relative to the calibration window
+  consecutive_windows_for_retrain: 2
+  anomaly_width_multiple: 1.0  # residual beyond the calibrated interval by more than this many widths

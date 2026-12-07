@@ -1,0 +1,84 @@
+[project]
+name = "metropulse"
+version = "0.0.1"
+description = "Urban mobility intelligence and decision science on NYC TLC High Volume FHV trip records (2023-2025)."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+# Core: what the scaffold and the DuckDB/Parquet pipeline need. Heavy stacks are opt-in extras,
+# added to the environment only in the phase that uses them (see docs/roadmap.md).
+# Ranges allow patch/minor updates; exact versions are pinned in uv.lock.
+dependencies = [
+    "pydantic>=2.9,<3",
+    "pyyaml>=6.0.2,<7",
+    "duckdb>=1.1,<2",
+    "pyarrow>=18,<27",
+]
+
+[project.optional-dependencies]
+ml = [
+    "lightgbm>=4.5,<5",
+    "scikit-learn>=1.5,<2",
+    "statsmodels>=0.14.4,<0.16",
+    "pandas>=2.2,<3",
+    "numpy>=1.26,<3",
+    "matplotlib>=3.9,<4",
+]
+tracking = ["mlflow>=2.17,<4"]  # research runs log here (ADR-0008)
+opt = ["ortools>=9.11,<10"]
+api = ["fastapi>=0.115,<1", "uvicorn>=0.32,<1", "httpx>=0.27,<1"]
+app = ["streamlit>=1.40,<2", "plotly>=5.24,<7", "pydeck>=0.9,<1", "httpx>=0.27,<1"]
+geo = ["pyshp>=2.3,<4", "pyproj>=3.6,<4"]  # builds taxi-zone GeoJSON for the app
+
+[project.scripts]
+metropulse = "metropulse.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<9",
+    "pytest-cov>=6.0,<8",
+    "ruff>=0.8,<1",
+    "mypy>=1.13,<2",
+    "types-PyYAML>=6.0.12",
+    "pandas-stubs>=2.2,<3",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/metropulse"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PTH", "DTZ"]
+ignore = ["E501"]  # ruff format owns line length; long SQL strings and fmt: skip tables stay readable
+
+[tool.ruff.lint.per-file-ignores]
+# TLC timestamps are naive NYC wall-clock times by design (see warehouse.py docstring).
+"tests/*" = ["DTZ001"]
+"src/metropulse/warehouse.py" = ["DTZ001"]
+"src/metropulse/api/main.py" = ["B008"]  # FastAPI declares parameters via Query()/Path() defaults
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests", "app"]
+mypy_path = "src"
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pyarrow", "pyarrow.*", "statsmodels.*", "scipy.*", "ortools.*", "shapefile", "pydeck.*", "plotly.*"]  # ship no type information
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers --cov=metropulse --cov-report=term-missing"
+markers = [
+    "network: needs internet access to TLC servers (deselect with -m 'not network')",
+]

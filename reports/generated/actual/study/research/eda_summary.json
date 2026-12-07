@@ -1,0 +1,15 @@
+{
+  "dev_hours": 17544,
+  "dev_trips": 471819285,
+  "missing_zone_hours": 0,
+  "dst_zone_hours": 1052,
+  "zones_mean_under_1_per_h": 9,
+  "zones_never_any_trip": 2,
+  "median_zone_hour_of_week_r2": 0.8063187158359832,
+  "median_dispersion_index_active_zones": 3.6912764937205846,
+  "acf_city_lag24": 0.807250508303954,
+  "acf_city_lag168": 0.9265607115581501,
+  "median_zone_acf_1": 0.8251679528561565,
+  "median_zone_acf_24": 0.7362299896842808,
+  "median_zone_acf_168": 0.8422491876818982
+}

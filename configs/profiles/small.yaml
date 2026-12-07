@@ -1,0 +1,15 @@
+# CI / development: one month, 1% sample. Minutes on any machine.
+data:
+  start_month: "2023-01"
+  end_month: "2023-01"
+  sample_fraction: 0.01
+
+compute:
+  threads: 2
+  memory_limit: 2GB
+
+model:
+  train_end: 2023-01-19
+  calib_end: 2023-01-25
+  wait_sample_fraction: 1.0
+  boosting_rounds: 50

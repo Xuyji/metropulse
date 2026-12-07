@@ -1,0 +1,13 @@
+# Data and reports are mounted at runtime, never baked into the image.
+data/
+reports/
+.venv/
+.git/
+.github/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+**/__pycache__/
+tests/

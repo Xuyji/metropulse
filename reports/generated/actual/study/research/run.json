@@ -1,0 +1,76 @@
+{
+  "stage_seconds": {
+    "eda": 4.5,
+    "tune": 3028.1,
+    "cv": 822.3,
+    "ablation": 1284.2,
+    "final": 1279.7,
+    "compare": 62.9,
+    "persistence": 6.2
+  },
+  "profile": "study",
+  "data_fingerprint": "753f6eb6bb98",
+  "research_config": {
+    "horizons": [
+      1,
+      6,
+      24
+    ],
+    "dev_end": "2024-12-31",
+    "final_end": "2025-12-31",
+    "train_window_days": 364,
+    "validation_days": 14,
+    "fold_test_days": 28,
+    "tuning_origins": [
+      "2024-02-01",
+      "2024-04-01",
+      "2024-06-01"
+    ],
+    "selection_origins": [
+      "2024-08-01",
+      "2024-10-01",
+      "2024-12-01"
+    ],
+    "ablation_origins": [
+      "2024-08-01",
+      "2024-12-01"
+    ],
+    "refit_origins": [
+      "2025-04-01",
+      "2025-07-01",
+      "2025-10-01"
+    ],
+    "tuning_trials": 8,
+    "max_boosting_rounds": 1000,
+    "bootstrap_reps": 2000,
+    "bootstrap_block_days": 7,
+    "shap_sample": 50000
+  },
+  "features": [
+    "zone",
+    "borough",
+    "horizon",
+    "target_hour",
+    "target_dow",
+    "target_holiday",
+    "y_origin",
+    "y_origin_lag1",
+    "y_roll24",
+    "y_roll168",
+    "missing_share24",
+    "y_same_hour_last_week",
+    "y_same_hour_4wk_mean",
+    "city_origin",
+    "wait_p50_origin"
+  ],
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": null,
+    "dirty": null,
+    "config_sha256": "205dad8b33eb",
+    "profile": "study",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-07T02:46:42+00:00"
+  }
+}

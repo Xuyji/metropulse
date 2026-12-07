@@ -1,0 +1,139 @@
+{
+  "provenance": "actual",
+  "profile": "pilot",
+  "version": {
+    "model_version": "bb4d46f65f69",
+    "config": {
+      "quantiles": [
+        0.1,
+        0.5,
+        0.9
+      ],
+      "horizons": [
+        1,
+        24
+      ],
+      "train_end": "2024-10-31",
+      "calib_end": "2024-11-30",
+      "wait_sample_fraction": 0.01,
+      "boosting_rounds": 300
+    },
+    "features": [
+      "zone",
+      "borough",
+      "horizon",
+      "target_hour",
+      "target_dow",
+      "target_holiday",
+      "y_origin",
+      "y_origin_lag1",
+      "y_roll24",
+      "y_roll168",
+      "missing_share24",
+      "y_same_hour_last_week",
+      "y_same_hour_4wk_mean",
+      "city_origin",
+      "wait_p50_origin"
+    ],
+    "wait_features": [
+      "zone",
+      "borough",
+      "license",
+      "target_hour",
+      "target_dow",
+      "target_holiday",
+      "y_origin",
+      "y_roll24",
+      "wait_p50_origin",
+      "wait_p50_roll24",
+      "city_origin"
+    ],
+    "lightgbm": "4.7.0",
+    "metropulse": "0.0.1",
+    "python": "3.12.1"
+  },
+  "data_files": {
+    "fhvhv_tripdata_2024-08.parquet": "99fd2913d2c8935e4c1d166f229290a90971b6564c490a8ba2a257de9e08fae2",
+    "fhvhv_tripdata_2024-09.parquet": "d2d26d608a775555128a2b435d375f5d25d3d8125b688c57fc60d5a0fb5a1d3b",
+    "fhvhv_tripdata_2024-10.parquet": "8ee625798a6543148c3a3e33df5e2cf44acb17af904dbfff925d1cd4f077afb5",
+    "fhvhv_tripdata_2024-11.parquet": "cc3547280a9ff6edb4eaa467a3aa0ea2a372fca746e3e733d1ea3152d56daed3",
+    "fhvhv_tripdata_2024-12.parquet": "dcf0885722bc76ab7b5f22a23b784513caf7e7c2b23381ed854610c436c48887",
+    "fhvhv_tripdata_2025-01.parquet": "fcdef276f4e9887f2beab30590165cdea74caef50a1313d71fa01ff6afacca3a",
+    "fhvhv_tripdata_2025-02.parquet": "2077477d4d841b8ec40a3839b629f08f45f6802ca016adc1e01d6d8cffd2cf23"
+  },
+  "splits": {
+    "train_end": "2024-10-31",
+    "calib_end": "2024-11-30"
+  },
+  "demand": {
+    "rows": {
+      "train": 1154833,
+      "calib": 378194,
+      "test": 1136160
+    },
+    "fit_seconds": 33.0,
+    "crossing_rate_raw": {
+      "calib": 0.002786929459483757,
+      "test": 0.003117518659343754
+    },
+    "conformal_offsets": {
+      "global": 1.197689936247201,
+      "by_group": {
+        "1|under_1_per_h": 1.0376516738840432e-06,
+        "1|over_50_per_h": 2.305182179685154,
+        "1|1_10_per_h": 0.00566267663069817,
+        "1|10_50_per_h": 0.3618836019118703,
+        "24|under_1_per_h": 1.0376516738840432e-06,
+        "24|over_50_per_h": 3.586894181194495,
+        "24|1_10_per_h": 0.013320873298315106,
+        "24|10_50_per_h": 0.6488108007354754
+      }
+    },
+    "point_baseline": {
+      "rows": 1136160,
+      "rows_without_seasonal_value": 0,
+      "seasonal_naive_mae": 21.44991550485847,
+      "model_median_mae": 15.626046209824148
+    },
+    "anomaly_forecasts": 5843,
+    "anomaly_zone_hours": 4732,
+    "retrain_triggers": [
+      {
+        "kind": "coverage",
+        "fires_at_window": "2024-12-30",
+        "consecutive_windows": 2
+      },
+      {
+        "kind": "feature_drift",
+        "fires_at_window": "2024-12-09",
+        "consecutive_windows": 2
+      },
+      {
+        "kind": "pinball_degradation",
+        "fires_at_window": "2024-12-30",
+        "consecutive_windows": 2
+      }
+    ],
+    "panel_missing_hours": 0,
+    "panel_dst_hours": 263
+  },
+  "wait": {
+    "rows": {
+      "train": 578620,
+      "calib": 197557,
+      "test": 601694
+    },
+    "crossing_rate_raw": {
+      "calib": 0.0,
+      "test": 0.0
+    },
+    "conformal_offsets": {
+      "global": 3.9731481237326136,
+      "by_group": {
+        "HV0003": 4.8735553847885456,
+        "HV0005": 1.071969859777397
+      }
+    }
+  },
+  "runtime_seconds": 94.9
+}

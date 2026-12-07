@@ -1,0 +1,1821 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MetroPulse API",
+    "description": "Historical replay of public NYC TLC HVFHV data, forecast evaluation, and SIMULATED fleet scenarios. Not a live feed; not production. Provenance classes: **historical**: Observed completed trips from public TLC records (historical replay, not live).; **forecast**: Model predictions for past periods, shown next to what actually happened.; **evaluation**: Error and calibration metrics computed on held-out data.; **simulated**: Hypothetical fleet scenarios under stated assumptions. Not observed outcomes.; **reference**: Static reference data (zone geometry and names).",
+    "version": "0.0.1"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/provenance": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Provenance",
+        "description": "Serving manifest: every artifact, its provenance class, and SHA-256 of its inputs.",
+        "operationId": "provenance_provenance_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Provenance Provenance Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/zones": {
+      "get": {
+        "tags": [
+          "zones"
+        ],
+        "summary": "Zones",
+        "operationId": "zones_zones_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZonesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/zones/geojson": {
+      "get": {
+        "tags": [
+          "zones"
+        ],
+        "summary": "Zones Geojson",
+        "description": "TLC taxi-zone polygons in WGS84 (reference).",
+        "operationId": "zones_geojson_zones_geojson_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Zones Geojson Zones Geojson Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/zones/stats": {
+      "get": {
+        "tags": [
+          "zones"
+        ],
+        "summary": "Zone Stats",
+        "operationId": "zone_stats_zones_stats_get",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2025,
+              "minimum": 2023,
+              "default": 2024,
+              "title": "Year"
+            }
+          },
+          {
+            "name": "hour_of_day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 23,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hour Of Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneStatsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/zones/{zone_id}/history": {
+      "get": {
+        "tags": [
+          "zones"
+        ],
+        "summary": "Zone History",
+        "operationId": "zone_history_zones__zone_id__history_get",
+        "parameters": [
+          {
+            "name": "zone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 265,
+              "minimum": 1,
+              "title": "Zone Id"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/volume/monthly": {
+      "get": {
+        "tags": [
+          "zones"
+        ],
+        "summary": "Monthly Volume",
+        "operationId": "monthly_volume_volume_monthly_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyVolumeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/waits/{zone_id}": {
+      "get": {
+        "tags": [
+          "zones"
+        ],
+        "summary": "Waits",
+        "operationId": "waits_waits__zone_id__get",
+        "parameters": [
+          {
+            "name": "zone_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 265,
+              "minimum": 1,
+              "title": "Zone Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/od/flows": {
+      "get": {
+        "tags": [
+          "zones"
+        ],
+        "summary": "Od Flows",
+        "operationId": "od_flows_od_flows_get",
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 263,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 1,
+              "default": 50,
+              "title": "Top"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/forecasts": {
+      "get": {
+        "tags": [
+          "forecasts"
+        ],
+        "summary": "Forecasts",
+        "operationId": "forecasts_forecasts_get",
+        "parameters": [
+          {
+            "name": "zone_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 263,
+              "minimum": 1,
+              "title": "Zone Id"
+            }
+          },
+          {
+            "name": "horizon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Horizon"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/forecasts/snapshot": {
+      "get": {
+        "tags": [
+          "forecasts"
+        ],
+        "summary": "Forecast Snapshot",
+        "operationId": "forecast_snapshot_forecasts_snapshot_get",
+        "parameters": [
+          {
+            "name": "target_time",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Target Time"
+            }
+          },
+          {
+            "name": "horizon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "title": "Horizon"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "lgb_tuned",
+              "title": "Model"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/forecasts/range": {
+      "get": {
+        "tags": [
+          "forecasts"
+        ],
+        "summary": "Forecast Range",
+        "operationId": "forecast_range_forecasts_range_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Forecast Range Forecasts Range Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics/tables/{name}": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Metric Table",
+        "description": "Whitelisted result tables (see GET /metrics/tables).",
+        "operationId": "metric_table_metrics_tables__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics/tables": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Metric Tables",
+        "operationId": "metric_tables_metrics_tables_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Metric Tables Metrics Tables Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics/intervals": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Interval Metrics",
+        "operationId": "interval_metrics_metrics_intervals_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Interval Metrics Metrics Intervals Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/model-health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Model Health",
+        "operationId": "model_health_model_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelHealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/optimization/bounds": {
+      "get": {
+        "tags": [
+          "optimization"
+        ],
+        "summary": "Scenario Bounds",
+        "description": "Days the simulator can replay (after the forecast-error calibration window).",
+        "operationId": "scenario_bounds_optimization_bounds_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Scenario Bounds Optimization Bounds Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/optimization/scenarios": {
+      "post": {
+        "tags": [
+          "optimization"
+        ],
+        "summary": "Run Scenario",
+        "description": "Run the SIMULATED fleet model for one day (about 4-20 s per policy). Cached by request.",
+        "operationId": "run_scenario_optimization_scenarios_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Flow": {
+        "properties": {
+          "origin": {
+            "type": "integer",
+            "title": "Origin"
+          },
+          "destination": {
+            "type": "integer",
+            "title": "Destination"
+          },
+          "trips": {
+            "type": "integer",
+            "title": "Trips"
+          },
+          "median_minutes": {
+            "type": "number",
+            "title": "Median Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "origin",
+          "destination",
+          "trips",
+          "median_minutes"
+        ],
+        "title": "Flow"
+      },
+      "FlowsResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "flows": {
+            "items": {
+              "$ref": "#/components/schemas/Flow"
+            },
+            "type": "array",
+            "title": "Flows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "flows"
+        ],
+        "title": "FlowsResponse"
+      },
+      "ForecastPoint": {
+        "properties": {
+          "target_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Target Time"
+          },
+          "actual": {
+            "type": "number",
+            "title": "Actual"
+          },
+          "predictions": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Predictions"
+          },
+          "lower": {
+            "type": "number",
+            "title": "Lower"
+          },
+          "upper": {
+            "type": "number",
+            "title": "Upper"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_time",
+          "actual",
+          "predictions",
+          "lower",
+          "upper"
+        ],
+        "title": "ForecastPoint"
+      },
+      "ForecastResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "zone_id": {
+            "type": "integer",
+            "title": "Zone Id"
+          },
+          "horizon": {
+            "type": "integer",
+            "title": "Horizon"
+          },
+          "interval_nominal": {
+            "type": "number",
+            "title": "Interval Nominal"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "zone_id",
+          "horizon",
+          "interval_nominal",
+          "points"
+        ],
+        "title": "ForecastResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status"
+          },
+          "profile": {
+            "type": "string",
+            "title": "Profile"
+          },
+          "artifacts": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Artifacts"
+          },
+          "serving_generated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serving Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "profile",
+          "artifacts",
+          "serving_generated_at"
+        ],
+        "title": "Health"
+      },
+      "HistoryResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "zone_id": {
+            "type": "integer",
+            "title": "Zone Id"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "zone_id",
+          "points"
+        ],
+        "title": "HistoryResponse"
+      },
+      "ModelHealthResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "model_versions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Model Versions"
+          },
+          "weekly": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Weekly"
+          },
+          "drift": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Drift"
+          },
+          "alerts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Alerts"
+          },
+          "retrain_triggers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Retrain Triggers"
+          },
+          "anomalies": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Anomalies"
+          },
+          "data_quality": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Data Quality"
+          },
+          "experiments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Experiments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "model_versions",
+          "weekly",
+          "drift",
+          "alerts",
+          "retrain_triggers",
+          "anomalies",
+          "data_quality",
+          "experiments"
+        ],
+        "title": "ModelHealthResponse"
+      },
+      "MonthlyVolume": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "borough": {
+            "type": "string",
+            "title": "Borough"
+          },
+          "trips": {
+            "type": "integer",
+            "title": "Trips"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "borough",
+          "trips"
+        ],
+        "title": "MonthlyVolume"
+      },
+      "MonthlyVolumeResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MonthlyVolume"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "rows"
+        ],
+        "title": "MonthlyVolumeResponse"
+      },
+      "PolicyResult": {
+        "properties": {
+          "policy": {
+            "type": "string",
+            "title": "Policy"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Metrics"
+          },
+          "staged_vehicles": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Staged Vehicles",
+            "description": "Vehicles per zone at hour_of_day"
+          },
+          "served_trips": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Served Trips"
+          }
+        },
+        "type": "object",
+        "required": [
+          "policy",
+          "metrics",
+          "staged_vehicles",
+          "served_trips"
+        ],
+        "title": "PolicyResult"
+      },
+      "ScenarioRequest": {
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day",
+            "description": "Simulated day; default = first evaluation day"
+          },
+          "fleet_multiplier": {
+            "type": "number",
+            "maximum": 3.0,
+            "minimum": 0.25,
+            "title": "Fleet Multiplier",
+            "default": 1.0
+          },
+          "demand_shock": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.5,
+            "title": "Demand Shock",
+            "default": 1.0
+          },
+          "reposition_cost_per_minute": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Reposition Cost Per Minute",
+            "default": 0.5
+          },
+          "min_service_ratio": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Min Service Ratio",
+            "default": 0.5
+          },
+          "policies": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "static_historical",
+                "proportional",
+                "point_forecast_opt",
+                "uncertainty_aware_opt",
+                "oracle_hindsight"
+              ]
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Policies",
+            "description": "Distinct policies; each costs one simulated day of LPs"
+          },
+          "hour_of_day": {
+            "type": "integer",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Hour Of Day",
+            "description": "Hour whose allocation is returned per zone",
+            "default": 18
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ScenarioRequest"
+      },
+      "ScenarioResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "request": {
+            "$ref": "#/components/schemas/ScenarioRequest"
+          },
+          "fleet_size": {
+            "type": "number",
+            "title": "Fleet Size"
+          },
+          "demand_trips": {
+            "type": "number",
+            "title": "Demand Trips"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyResult"
+            },
+            "type": "array",
+            "title": "Results"
+          },
+          "runtime_seconds": {
+            "type": "number",
+            "title": "Runtime Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "request",
+          "fleet_size",
+          "demand_trips",
+          "results",
+          "runtime_seconds"
+        ],
+        "title": "ScenarioResponse"
+      },
+      "SeriesPoint": {
+        "properties": {
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Time"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "value"
+        ],
+        "title": "SeriesPoint"
+      },
+      "SnapshotResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "target_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Target Time"
+          },
+          "horizon": {
+            "type": "integer",
+            "title": "Horizon"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "target_time",
+          "horizon",
+          "model",
+          "rows"
+        ],
+        "title": "SnapshotResponse"
+      },
+      "SnapshotRow": {
+        "properties": {
+          "zone_id": {
+            "type": "integer",
+            "title": "Zone Id"
+          },
+          "actual": {
+            "type": "number",
+            "title": "Actual"
+          },
+          "predicted": {
+            "type": "number",
+            "title": "Predicted"
+          },
+          "lower": {
+            "type": "number",
+            "title": "Lower"
+          },
+          "upper": {
+            "type": "number",
+            "title": "Upper"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone_id",
+          "actual",
+          "predicted",
+          "lower",
+          "upper"
+        ],
+        "title": "SnapshotRow"
+      },
+      "TableResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "columns",
+          "rows"
+        ],
+        "title": "TableResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WaitResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "zone_id": {
+            "type": "integer",
+            "title": "Zone Id"
+          },
+          "histogram_minutes": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Histogram Minutes",
+            "description": "Trip counts per 1-minute bin, 0..59"
+          },
+          "quantiles_seconds": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Quantiles Seconds"
+          },
+          "sample_trips": {
+            "type": "integer",
+            "title": "Sample Trips"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "zone_id",
+          "histogram_minutes",
+          "quantiles_seconds",
+          "sample_trips"
+        ],
+        "title": "WaitResponse"
+      },
+      "Zone": {
+        "properties": {
+          "zone_id": {
+            "type": "integer",
+            "title": "Zone Id"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "borough": {
+            "type": "string",
+            "title": "Borough"
+          },
+          "service_zone": {
+            "type": "string",
+            "title": "Service Zone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone_id",
+          "zone",
+          "borough",
+          "service_zone"
+        ],
+        "title": "Zone"
+      },
+      "ZoneStat": {
+        "properties": {
+          "zone_id": {
+            "type": "integer",
+            "title": "Zone Id"
+          },
+          "mean_trips_per_hour": {
+            "type": "number",
+            "title": "Mean Trips Per Hour"
+          },
+          "zero_hour_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zero Hour Share"
+          },
+          "median_wait_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Wait Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone_id",
+          "mean_trips_per_hour"
+        ],
+        "title": "ZoneStat"
+      },
+      "ZoneStatsResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "hour_of_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hour Of Day"
+          },
+          "stats": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneStat"
+            },
+            "type": "array",
+            "title": "Stats"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "year",
+          "hour_of_day",
+          "stats"
+        ],
+        "title": "ZoneStatsResponse"
+      },
+      "ZonesResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/Zone"
+            },
+            "type": "array",
+            "title": "Zones"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "zones"
+        ],
+        "title": "ZonesResponse"
+      }
+    }
+  }
+}

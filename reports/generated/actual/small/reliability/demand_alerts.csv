@@ -1,0 +1,5 @@
+window,kind,value,threshold,severity
+2023-01-23,coverage,0.09323906844106455,0.05,alert
+2023-01-23,feature_drift,0.2009883018827201,0.1,warn
+2023-01-30,coverage,0.09904150823827629,0.05,alert
+2023-01-30,feature_drift,0.25208570490644183,0.25,alert

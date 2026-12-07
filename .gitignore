@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+
+# Tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Data and run artifacts: never committed (TLC data is re-downloadable; see docs/data_limitations.md)
+data/
+mlruns/
+mlartifacts/
+*.parquet
+*.duckdb
+*.duckdb.wal
+
+# Local env / secrets
+.env
+.env.*
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.requirements-audit.txt
+career/

@@ -1,0 +1,14 @@
+[theme]
+base = "light"
+primaryColor = "#1b64be"  # 5.8:1 with white button text (#257de0 is 4.1:1)
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f6f7f9"
+textColor = "#191919"
+font = "sans serif"
+
+[server]
+headless = true
+address = "127.0.0.1"  # local only; the container passes --server.address 0.0.0.0
+
+[browser]
+gatherUsageStats = false

@@ -1,0 +1,23 @@
+{
+  "best_trial": 1,
+  "best_params": {
+    "objective": "tweedie",
+    "learning_rate": 0.1,
+    "num_leaves": 255,
+    "min_data_in_leaf": 1000,
+    "feature_fraction": 0.9,
+    "lambda_l2": 1.0,
+    "tweedie_variance_power": 1.5
+  },
+  "default_params": {
+    "objective": "regression",
+    "learning_rate": 0.1,
+    "num_leaves": 31,
+    "min_data_in_leaf": 20
+  },
+  "folds": [
+    "tuning_2024-02-01",
+    "tuning_2024-04-01",
+    "tuning_2024-06-01"
+  ]
+}

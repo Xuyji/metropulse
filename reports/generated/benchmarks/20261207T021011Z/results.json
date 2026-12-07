@@ -1,0 +1,19 @@
+[
+  {
+    "case": "ingest",
+    "label": "verify 36 cached monthly files",
+    "arg": {},
+    "returncode": 0,
+    "result": {
+      "files": 36,
+      "bytes": 17556120383,
+      "rows": 715550152,
+      "seconds": 14.561368700000457,
+      "mb_per_s": 1149.8109449699484,
+      "rows_per_s": 49140308.63046394,
+      "process_peak_rss_mb": 72.0546875,
+      "process_seconds": 15.150810700000875
+    },
+    "stderr_tail": ""
+  }
+]
