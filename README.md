@@ -311,7 +311,7 @@ uv run python benchmarks/run.py                     # local benchmarks
   - Docker and the CI workflow have not run yet.
   - Most research, reliability and fleet results were produced before the first commit, so
     their run records carry `commit: null`. The regenerated comparison tables (commit
-    `ad00a83`) and the benchmarks (`951ec91`) carry a commit.
+    `9a09aa2`) and the benchmarks (`951ec91`) carry a commit; `run.json` records it per stage.
 
 ## Future research directions
 

@@ -61,7 +61,9 @@ disclosed).**
   - Initial commit `d2f4252`.
   - Run metadata is now taken when a step starts (`ad00a83`). Generated reports are committed,
     so taking it at the end marked every run dirty.
-  - The comparison, persistence and report stages were re-run at `ad00a83` (`dirty: false`).
+  - The study's `run.json` now records metadata per stage (`cadc8b1`). A single record let a
+    partial re-run claim its commit for the final test.
+  - The comparison, persistence and report stages were re-run at `9a09aa2` (`dirty: false`).
     Their tables were byte-identical.
   - The full benchmarks were re-run at `951ec91` (`dirty: false`).
 - **Still `commit: null`:** the tuning, CV, ablation, final-test, reliability and fleet records.

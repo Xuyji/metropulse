@@ -734,4 +734,4 @@ SHAP values are in the booster's raw-score units: log scale for Poisson/Tweedie 
 | final | negbin_glm | 41.400 | 42.000 |
 | final | poisson_glm | 20.900 | 20.900 |
 
-Stage wall-clock seconds: {'eda': 4.5, 'tune': 3028.1, 'cv': 822.3, 'ablation': 1284.2, 'final': 1279.7, 'compare': 62.9, 'persistence': 6.2}
+Stage wall-clock seconds: {'eda': 4.5, 'tune': 3028.1, 'cv': 822.3, 'ablation': 1284.2, 'final': 1279.7, 'compare': 60.0, 'persistence': 3.3}

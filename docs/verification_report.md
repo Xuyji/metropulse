@@ -4,7 +4,7 @@ What was checked at the end of the production-readiness and audit passes, how it
 and what was not. Commands were run on the development desktop (docs/benchmarks.md,
 Environment). The checks below ran on the working tree before the first commit. The
 benchmarks and the regenerated comparison tables were later re-run at commits `951ec91` and
-`ad00a83`, on a clean tree.
+`9a09aa2`, on a clean tree.
 
 ## Passed
 
@@ -43,9 +43,14 @@ benchmarks and the regenerated comparison tables were later re-run at commits `9
   (docs/audit_report.md, H2).
 - **Fixed: benchmark ingest row count.** It included the 265 zone-lookup rows. Script fixed and
   re-run.
-- **Fixed: no git commits.** Commits `d2f4252` (initial), `ad00a83` (run metadata taken at step
-  start, so committed reports no longer mark runs dirty) and `951ec91` (regenerated tables). Older
-  research, reliability and fleet run records still carry `commit: null`.
+- **Fixed: no git commits.** Commits:
+  - `d2f4252`: initial.
+  - `ad00a83`: run metadata taken at step start, so committed reports no longer mark runs dirty.
+  - `cadc8b1`: per-stage run records in the study's `run.json`.
+  - The comparison, persistence and report stages are stamped `9a09aa2`; the benchmarks
+    `951ec91`.
+
+  Older research, reliability and fleet run records still carry `commit: null`.
 
 ## Untested
 

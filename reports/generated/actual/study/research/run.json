@@ -5,8 +5,8 @@
     "cv": 822.3,
     "ablation": 1284.2,
     "final": 1279.7,
-    "compare": 60.0,
-    "persistence": 3.3
+    "compare": 58.0,
+    "persistence": 3.1
   },
   "profile": "study",
   "data_fingerprint": "753f6eb6bb98",
@@ -63,14 +63,36 @@
     "city_origin",
     "wait_p50_origin"
   ],
-  "run": {
-    "metropulse": "0.0.1",
-    "commit": "ad00a834e9dffb1b21fb86fd305657deb19ff8e3",
-    "dirty": false,
-    "config_sha256": "205dad8b33eb",
-    "profile": "study",
-    "python": "3.12.1",
-    "platform": "Windows-11-10.0.26300-SP0",
-    "generated_at": "2026-12-07T04:10:03+00:00"
+  "stage_runs": {
+    "compare": {
+      "metropulse": "0.0.1",
+      "commit": "9a09aa2285e7d66d91e770410eb9b1972ed83686",
+      "dirty": false,
+      "config_sha256": "205dad8b33eb",
+      "profile": "study",
+      "python": "3.12.1",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "generated_at": "2026-12-07T04:28:54+00:00"
+    },
+    "persistence": {
+      "metropulse": "0.0.1",
+      "commit": "9a09aa2285e7d66d91e770410eb9b1972ed83686",
+      "dirty": false,
+      "config_sha256": "205dad8b33eb",
+      "profile": "study",
+      "python": "3.12.1",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "generated_at": "2026-12-07T04:28:54+00:00"
+    },
+    "report": {
+      "metropulse": "0.0.1",
+      "commit": "9a09aa2285e7d66d91e770410eb9b1972ed83686",
+      "dirty": false,
+      "config_sha256": "205dad8b33eb",
+      "profile": "study",
+      "python": "3.12.1",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "generated_at": "2026-12-07T04:28:54+00:00"
+    }
   }
 }
