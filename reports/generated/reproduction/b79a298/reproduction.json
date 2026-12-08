@@ -1,6 +1,8 @@
 {
-  "commit": "b79a298214bd7997ecf3ad441b7b8ce156f8a857",
-  "dirty": false,
+  "run_commit": "b79a298214bd7997ecf3ad441b7b8ce156f8a857",
+  "run_dirty": false,
+  "compared_at_commit": "c189a3e3b4566a2b446e4b8abc6b42d2dccac429",
+  "compared_dirty": false,
   "stages": [
     "tune",
     "cv",
@@ -97,9 +99,9 @@
     {
       "table": "cv_timings.csv",
       "same_shape": true,
-      "max_rel_diff": 0.3671196687959263,
+      "max_rel_diff": 0.0,
       "identical": true,
-      "note": "contains wall-clock timings"
+      "note": "wall-clock columns not compared: fit_seconds, total_seconds, predict_seconds"
     },
     {
       "table": "cv_zone.csv",
@@ -209,9 +211,9 @@
     {
       "table": "final_timings.csv",
       "same_shape": true,
-      "max_rel_diff": 1176.1473991341213,
+      "max_rel_diff": 0.0,
       "identical": true,
-      "note": "contains wall-clock timings"
+      "note": "wall-clock columns not compared: fit_seconds, total_seconds, predict_seconds"
     },
     {
       "table": "final_week.csv",
@@ -237,9 +239,9 @@
     {
       "table": "tuning_trials.csv",
       "same_shape": true,
-      "max_rel_diff": 1.4779768189489857,
+      "max_rel_diff": 0.0,
       "identical": true,
-      "note": "contains wall-clock timings"
+      "note": "wall-clock columns not compared: fit_seconds"
     }
   ],
   "run": {
