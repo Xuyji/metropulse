@@ -1,0 +1,282 @@
+{
+  "provenance": "synthetic",
+  "note": "SIMULATED: assumed supply, costs and capacities on historical completed-trip demand. Not observed outcomes, savings, or causal effects.",
+  "oracle": "oracle_hindsight solves the same hourly LP with the realized demand: an unattainable hindsight benchmark for the simulation objective (unmet penalty + repositioning cost), not a policy and not a bound on every individual metric",
+  "assumptions": {
+    "od_months": [
+      "2024-07",
+      "2024-08",
+      "2024-09"
+    ],
+    "eval_start": "2024-10-07",
+    "eval_days": 14,
+    "sensitivity_days": 7,
+    "calibration_weeks": 8,
+    "scenarios": 30,
+    "fleet_multiplier": 1.0,
+    "fleet_multiplier_grid": [
+      0.75,
+      1.0,
+      1.25
+    ],
+    "reposition_cost_per_minute": 0.5,
+    "reposition_cost_grid": [
+      0.1,
+      0.5,
+      2.0
+    ],
+    "unmet_penalty": 10.0,
+    "max_reposition_minutes": 20.0,
+    "min_pair_trips": 20,
+    "min_service_ratio": 0.5,
+    "min_service_grid": [
+      0.0,
+      0.5,
+      0.8
+    ],
+    "low_volume_threshold": 10.0,
+    "zone_capacity_multiple": 3.0,
+    "demand_shock_grid": [
+      1.0,
+      1.2
+    ],
+    "min_service_penalty": 100.0,
+    "windows": [
+      {
+        "name": "fall_2024",
+        "start": "2024-10-07",
+        "days": 14
+      },
+      {
+        "name": "thanksgiving_2024",
+        "start": "2024-11-25",
+        "days": 7
+      },
+      {
+        "name": "year_end_holidays_2024",
+        "start": "2024-12-23",
+        "days": 14
+      },
+      {
+        "name": "congestion_pricing_launch_2025",
+        "start": "2025-01-06",
+        "days": 14
+      },
+      {
+        "name": "spring_2025",
+        "start": "2025-04-07",
+        "days": 14
+      },
+      {
+        "name": "summer_2025",
+        "start": "2025-07-07",
+        "days": 14
+      },
+      {
+        "name": "fall_2025",
+        "start": "2025-10-06",
+        "days": 14
+      }
+    ],
+    "window_sensitivity": [
+      "year_end_holidays_2024",
+      "summer_2025"
+    ],
+    "window_sensitivity_days": 7
+  },
+  "windows": [
+    {
+      "window": "fall_2024",
+      "days": [
+        "2024-10-07",
+        "2024-10-08",
+        "2024-10-09",
+        "2024-10-10",
+        "2024-10-11",
+        "2024-10-12",
+        "2024-10-13",
+        "2024-10-14",
+        "2024-10-15",
+        "2024-10-16",
+        "2024-10-17",
+        "2024-10-18",
+        "2024-10-19",
+        "2024-10-20"
+      ],
+      "calibration_window": [
+        "2024-08-12",
+        "2024-10-06"
+      ],
+      "base_fleet": 10412.860716501431,
+      "low_volume_zones": 28
+    },
+    {
+      "window": "thanksgiving_2024",
+      "days": [
+        "2024-11-25",
+        "2024-11-26",
+        "2024-11-27",
+        "2024-11-28",
+        "2024-11-29",
+        "2024-11-30",
+        "2024-12-01"
+      ],
+      "calibration_window": [
+        "2024-09-30",
+        "2024-11-24"
+      ],
+      "base_fleet": 10960.2942487165,
+      "low_volume_zones": 28
+    },
+    {
+      "window": "year_end_holidays_2024",
+      "days": [
+        "2024-12-23",
+        "2024-12-24",
+        "2024-12-25",
+        "2024-12-26",
+        "2024-12-27",
+        "2024-12-28",
+        "2024-12-29",
+        "2024-12-30",
+        "2024-12-31",
+        "2025-01-01",
+        "2025-01-02",
+        "2025-01-03",
+        "2025-01-04",
+        "2025-01-05"
+      ],
+      "calibration_window": [
+        "2024-10-28",
+        "2024-12-22"
+      ],
+      "base_fleet": 11412.43258264962,
+      "low_volume_zones": 28
+    },
+    {
+      "window": "congestion_pricing_launch_2025",
+      "days": [
+        "2025-01-06",
+        "2025-01-07",
+        "2025-01-08",
+        "2025-01-09",
+        "2025-01-10",
+        "2025-01-11",
+        "2025-01-12",
+        "2025-01-13",
+        "2025-01-14",
+        "2025-01-15",
+        "2025-01-16",
+        "2025-01-17",
+        "2025-01-18",
+        "2025-01-19"
+      ],
+      "calibration_window": [
+        "2024-11-11",
+        "2025-01-05"
+      ],
+      "base_fleet": 11144.14347327132,
+      "low_volume_zones": 28
+    },
+    {
+      "window": "spring_2025",
+      "days": [
+        "2025-04-07",
+        "2025-04-08",
+        "2025-04-09",
+        "2025-04-10",
+        "2025-04-11",
+        "2025-04-12",
+        "2025-04-13",
+        "2025-04-14",
+        "2025-04-15",
+        "2025-04-16",
+        "2025-04-17",
+        "2025-04-18",
+        "2025-04-19",
+        "2025-04-20"
+      ],
+      "calibration_window": [
+        "2025-02-10",
+        "2025-04-06"
+      ],
+      "base_fleet": 11229.858578034095,
+      "low_volume_zones": 29
+    },
+    {
+      "window": "summer_2025",
+      "days": [
+        "2025-07-07",
+        "2025-07-08",
+        "2025-07-09",
+        "2025-07-10",
+        "2025-07-11",
+        "2025-07-12",
+        "2025-07-13",
+        "2025-07-14",
+        "2025-07-15",
+        "2025-07-16",
+        "2025-07-17",
+        "2025-07-18",
+        "2025-07-19",
+        "2025-07-20"
+      ],
+      "calibration_window": [
+        "2025-05-12",
+        "2025-07-06"
+      ],
+      "base_fleet": 10960.86763576095,
+      "low_volume_zones": 26
+    },
+    {
+      "window": "fall_2025",
+      "days": [
+        "2025-10-06",
+        "2025-10-07",
+        "2025-10-08",
+        "2025-10-09",
+        "2025-10-10",
+        "2025-10-11",
+        "2025-10-12",
+        "2025-10-13",
+        "2025-10-14",
+        "2025-10-15",
+        "2025-10-16",
+        "2025-10-17",
+        "2025-10-18",
+        "2025-10-19"
+      ],
+      "calibration_window": [
+        "2025-08-11",
+        "2025-10-05"
+      ],
+      "base_fleet": 10656.231330903305,
+      "low_volume_zones": 28
+    }
+  ],
+  "runtime_seconds": 54888.2,
+  "seed": 20230101,
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "5be3ab918c83398d3763f2876dc3fef1cd647ff6",
+    "dirty": false,
+    "config_sha256": "3f4c917a8112",
+    "seed": 20230101,
+    "profile": "study",
+    "uv_lock_sha256": "b6eb01fcaacd18236d7ab21d6593a6c31f7b60ed657d9e06af5c2f1fc92d8bd8",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "fa5b3d8794e6f424ba53862cfd39d320e0f25456bd261d1da5bf162b6fb83105",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-08T04:59:35+00:00"
+  }
+}
