@@ -426,6 +426,26 @@ def test_compare_tables_flags_any_difference(tmp_path: Path) -> None:
     )
 
 
+def test_compare_tables_ignores_only_wall_clock_columns(tmp_path: Path) -> None:
+    from metropulse.reproduce import compare_tables
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    base = pd.DataFrame(
+        {"trial": [0, 1], "mae": [10.0, 11.0], "rounds": [100, 200], "fit_seconds": [5.0, 6.0]}
+    )
+    base.to_csv(a / "tuning_trials.csv", index=False)
+    base.assign(fit_seconds=[9.0, 1.0]).to_csv(b / "tuning_trials.csv", index=False)
+    base.to_csv(a / "cv_timings.csv", index=False)
+    base.assign(mae=[10.0, 99.0]).to_csv(
+        b / "cv_timings.csv", index=False
+    )  # a real change in a timing table
+    res = compare_tables(a, b).set_index("table")
+    assert res.loc["tuning_trials.csv", "identical"]  # only the clock moved
+    assert not res.loc["cv_timings.csv", "identical"]
+
+
 def test_reproduce_matches_a_stored_study_exactly(study_settings: Settings, tmp_path: Path) -> None:
     from metropulse.reproduce import reproduce
 

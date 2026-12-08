@@ -18,7 +18,10 @@ def _geo() -> dict[str, Any]:
     for z in range(1, 4):
         x = -74.0 + 0.02 * z
         ring = [[x, 40.7], [x + 0.01, 40.7], [x + 0.01, 40.71], [x, 40.71], [x, 40.7]]
-        feats.append({"type": "Feature", "properties": {"LocationID": z, "zone": f"Z<{z}>", "borough": "B"},
+        name = (
+            "</script><script>alert(1)</script>" if z == 1 else f"Z<{z}>"
+        )  # zone names are external data
+        feats.append({"type": "Feature", "properties": {"LocationID": z, "zone": name, "borough": "B"},
                       "geometry": {"type": "Polygon", "coordinates": [ring]}})  # fmt: skip
     return {"type": "FeatureCollection", "features": feats}
 
@@ -74,5 +77,17 @@ def test_build_site_from_minimal_results(app_settings: Settings, tmp_path: Path)
         assert label in page
     assert "have not been run for this build" in page and "has not been run for this build" in page
     assert "https://" not in page.split("<footer>")[0]  # no external resources are loaded
+    assert "alert(1)</script>" not in page  # a hostile zone name cannot close the data script
     data = json.loads(page.split('type="application/json">')[1].split("</script>")[0])
+    assert data["zones"][0]["name"].startswith("</script>") or any(
+        "</script>" in z["name"] for z in data["zones"]
+    )
     assert data["zones"] and data["windows"]
+
+
+def test_noise_floor_sentence_reports_the_computed_share() -> None:
+    from metropulse.site import noise_floor_sentence
+
+    text = noise_floor_sentence(0.5, 2.0)
+    assert "0.50" in text and "2.00" in text and "25%" in text and "Poisson" in text
+    assert "irreducible" not in text  # the share is reported, not asserted as a conclusion

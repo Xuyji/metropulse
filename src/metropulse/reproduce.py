@@ -24,6 +24,7 @@ from metropulse.config import Settings
 from metropulse.ops import git_commit, log, write_json
 
 STAGES = ("tune", "cv", "final")
+WALL_CLOCK = {"fit_seconds", "predict_seconds", "total_seconds", "wall_seconds"}
 
 
 def _scratch(settings: Settings, root: Path) -> Settings:
@@ -48,7 +49,9 @@ def _scratch(settings: Settings, root: Path) -> Settings:
 
 def compare_tables(original: Path, rerun: Path, rtol: float = 1e-9) -> pd.DataFrame:
     """One row per CSV present in both directories: shape match and the largest numeric
-    relative difference (0 = identical)."""
+    relative difference (0 = identical). Wall-clock columns are left out of the comparison (they
+    are never reproducible); every other column, including MAE and boosting rounds in the
+    timing tables, must match."""
     rows = []
     for new in sorted(rerun.glob("*.csv")):
         old = original / new.name
@@ -60,6 +63,8 @@ def compare_tables(original: Path, rerun: Path, rtol: float = 1e-9) -> pd.DataFr
                 {"table": new.name, "same_shape": False, "max_rel_diff": np.nan, "identical": False}
             )
             continue
+        clock = [c for c in a.columns if c in WALL_CLOCK]
+        a, b = a.drop(columns=clock), b.drop(columns=clock)
         num = a.select_dtypes("number").columns
         x, y = a[num].to_numpy(float), b[num].to_numpy(float)
         same_nan = np.isnan(x) == np.isnan(y)
@@ -72,10 +77,9 @@ def compare_tables(original: Path, rerun: Path, rtol: float = 1e-9) -> pd.DataFr
             .astype(str)
             .equals(b.drop(columns=num).fillna("").astype(str))
         )
-        timing = new.name.endswith("_timings.csv") or new.name == "tuning_trials.csv"
         rows.append({"table": new.name, "same_shape": True, "max_rel_diff": worst,
-                     "identical": bool(text_same and (worst <= rtol or timing)),
-                     "note": "contains wall-clock timings" if timing else ""})  # fmt: skip
+                     "identical": bool(text_same and worst <= rtol),
+                     "note": f"wall-clock columns not compared: {', '.join(clock)}" if clock else ""})  # fmt: skip
     return pd.DataFrame(rows)
 
 
@@ -108,7 +112,7 @@ def reproduce(settings: Settings, out_root: Path | None = None) -> dict[str, Any
              f"- Tree dirty at start: {code['dirty']}.",
              f"- Tuned hyperparameters identical: {best_same}.",
              f"- Tables identical: {result['tables_identical']} of {result['tables_compared']}"
-             " (timing tables count as identical if their shape matches).", "",
+             " (wall-clock columns excluded; every other cell compared).", "",
              "| Table | Identical | Max relative difference | Note |", "|---|---|---|---|"]  # fmt: skip
     lines += [f"| {r['table']} | {r['identical']} | {r['max_rel_diff']:.3g} | {r.get('note', '')} |"
               for r in result["tables"]]  # fmt: skip

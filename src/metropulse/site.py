@@ -368,8 +368,11 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
     meta = run_metadata(settings)
     page = PAGE.format(
         body=body,
-        data=json.dumps(explorer, separators=(",", ":")),
-        commit=esc((meta["commit"] or "uncommitted")[:7]),
+        data=safe_json(explorer),
+        commit=esc(
+            (meta["commit"] or "uncommitted")[:7]
+            + (" with uncommitted changes" if meta["dirty"] else "")
+        ),
         generated=esc(meta["generated_at"]),
         blue=BLUE,
         text=TEXT,
@@ -390,6 +393,20 @@ def _summary_html(kpi_html: str, wh: dict[str, Any]) -> str:
         "<p class='note'>Historical replay of public data published after the fact. Fleet results are simulated "
         "under assumed supply and costs. Nothing here is a live system or a measured business outcome.</p>"
     )
+
+
+def noise_floor_sentence(floor: float, model_mae: float) -> str:
+    """Describe the Poisson floor with its assumptions; the share is computed, never asserted."""
+    share = floor / model_mae if model_mae > 0 else float("nan")
+    return (f"Approximate noise floor: if the tuned model's forecast were the true mean and hourly counts were "
+            f"Poisson, no forecast could have an MAE below {floor:.2f} trips; the model's MAE is {model_mae:.2f}, "
+            f"so about {pct(share, 0)} of its error would be pure chance under those assumptions. Real counts are "
+            "more variable than Poisson, so the true floor is likely higher.")  # fmt: skip
+
+
+def safe_json(obj: object) -> str:
+    """JSON for embedding inside <script>: '<' is escaped so text from data can never close the tag."""
+    return json.dumps(obj, separators=(",", ":")).replace("<", r"\u003c")
 
 
 def _experiments_html(exp: Path) -> str:
@@ -426,9 +443,9 @@ def _experiments_html(exp: Path) -> str:
         + ", ".join(MODEL_NAMES.get(a, a) for a in adopted)
         + "."
     )
-    html_ = (badge("experiment") + f"<p>Selection folds 2024-08/10/12, zones averaging under 10 trips/h. Poisson noise "
-             f"floor: even a perfect mean forecast would have MAE ≈ {floor:.2f} trips here, so most of the error is "
-             f"irreducible randomness, not model failure. {esc(verdict)}</p>"
+    ref_mae = float(low.loc[low["model"] == "lgb_tuned", "mae"].iloc[0])
+    html_ = (badge("experiment") + "<p>Selection folds 2024-08/10/12, zones averaging under 10 trips/h. "
+             + esc(noise_floor_sentence(floor, ref_mae)) + f" {esc(verdict)}</p>"
              + table(t1, {"MAE (trips)": lambda v: f"{v:.3f}", "WAPE": lambda v: pct(v), "Bias": lambda v: f"{v:+.3f}",
                           "MAE ratio vs tuned LightGBM": lambda v: f"{v:.3f}"})
              + source("reports/generated/actual/study/experiments/low_volume_point.csv", "low_volume_comparisons.csv"))  # fmt: skip
