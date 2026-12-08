@@ -44,6 +44,8 @@ SEGMENTS = [("over_50_per_h", "≥ 50 trips/h"), ("10_50_per_h", "10–50"), ("1
             ("under_1_per_h", "< 1")]  # fmt: skip
 STRESS_NAMES = {"normal": "Normal days", "congestion_pricing_launch": "Congestion-pricing launch, Jan 2025",
                 "thanksgiving_2025": "Thanksgiving 2025", "year_end_holidays_2025": "Year-end holidays 2025"}  # fmt: skip
+INTERVAL_NAMES = {"static": "Static (current)", "holiday_aware": "Holiday-aware widening",
+                  "recent_month": "Recent month only", "poisson_scaled": "Poisson-scaled"}  # fmt: skip
 EXPLORER_ZONES = 12
 EXPLORER_WINDOWS = [("A normal fortnight, March 2025", "2025-03-03", "2025-03-17"),
                     ("Thanksgiving week 2025", "2025-11-24", "2025-12-01")]  # fmt: skip
@@ -419,7 +421,7 @@ def _experiments_html(exp: Path) -> str:
     floor = float(low["poisson_noise_mae_floor"].iloc[0])
     low = low.assign(Model=low["model"].map(MODEL_NAMES).fillna(low["model"]))
     c_low = cmp_[cmp_["slice"].str.startswith("low")].set_index("model")
-    low["ratio"] = low["model"].map(c_low["ratio"])
+    low["ratio"] = low["model"].map(c_low["ratio"]).where(low["model"] != "lgb_tuned", 1.0)
     low["simultaneous interval"] = low["model"].map(
         lambda m: (
             f"{c_low.loc[m, 'fw_ci_low']:.3f}–{c_low.loc[m, 'fw_ci_high']:.3f}"
@@ -464,7 +466,8 @@ def _experiments_html(exp: Path) -> str:
             "Mean width",
             "Interval score",
         ]
-        chosen = summ.get("intervals", {}).get("chosen", "static")
+        piv["Method"] = piv["Method"].map(INTERVAL_NAMES).fillna(piv["Method"])
+        chosen = INTERVAL_NAMES.get(summ.get("intervals", {}).get("chosen", "static"), "static")
         html_ += ("<h3>Interval calibration, 11 evaluated months (Feb–Dec 2024)</h3><p>Each month's 80% band is calibrated only on "
                   f"earlier months. Chosen under the pre-registered rule: <b>{esc(chosen)}</b>.</p>"
                   + table(piv, {c: (lambda v: pct(v)) for c in piv.columns[1:4]} | {"Mean width": lambda v: f"{v:.1f}",
@@ -484,28 +487,53 @@ def _fleet_html(d: Path) -> str:
             + "<p>The multi-window study has not been run for this build.</p>"
         )
     ints = pd.read_csv(d / "policy_intervals.csv")
-    win = ints[(ints["group"] == "window") & (ints["metric"] == "unmet_rate")]
-    pol = ["static_historical", "point_forecast_opt", "uncertainty_aware_opt"]
-    t = (
-        win[win["policy"].isin(pol)]
-        .pivot(index="value", columns="policy", values="mean")[pol]
-        .reset_index()
+    meta = (
+        json.loads((d / "run.json").read_text("utf-8"))
+        if (d / "run.json").exists()
+        else {"windows": []}
     )
-    t.columns = ["Window", *[POLICY_NAMES[p] for p in pol]]
-    diff = ints[(ints["group"].isin(["all windows", "day type", "demand regime"])) & (ints["metric"] == "unmet_rate")
-                & (ints["policy"].isin(["static_historical", "uncertainty_aware_opt"]))]  # fmt: skip
-    rows = [{"Slice": f"{g}: {v}", "Policy": POLICY_NAMES[p],
-             "Unmet vs point LP (points)": f"{100 * dm:+.2f} [{100 * lo:+.2f}, {100 * hi:+.2f}]", "Days": int(n)}
-            for g, v, p, dm, lo, hi, n in diff[["group", "value", "policy", "diff_vs_point_forecast_opt", "diff_ci_low",
-                                                "diff_ci_high", "days"]].itertuples(index=False)]  # fmt: skip
+    order = [w["window"] for w in meta["windows"]]
+    starts = {w["window"]: w["days"][0] for w in meta["windows"]}
+    u = ints[ints["metric"] == "unmet_rate"]
+
+    def cell(r: Any) -> str:
+        return f"{100 * r['diff_vs_point_forecast_opt']:+.2f} [{100 * r['diff_ci_low']:+.2f}, {100 * r['diff_ci_high']:+.2f}]"
+
+    rows = []
+    for w in order:
+        part = u[(u["group"] == "window") & (u["value"] == w)].set_index("policy").to_dict("index")
+        rows.append({"Window": w.replace("_", " "), "Starts": starts[w], "Days": int(part["point_forecast_opt"]["days"]),
+                     "Unmet, point-forecast LP": pct(float(part["point_forecast_opt"]["mean"])),
+                     "Static minus point LP (points)": cell(part["static_historical"]),
+                     "Scenario LP minus point LP (points)": cell(part["uncertainty_aware_opt"])})  # fmt: skip
+    slices = []
+    labels = {
+        "all windows": "All windows",
+        "day type": "Day type",
+        "demand regime": "Demand tercile",
+    }
+    for g in ("all windows", "day type", "demand regime"):
+        for v, part in u[u["group"] == g].groupby("value", sort=False):
+            p = part.set_index("policy").to_dict("index")
+            name = labels[g] if g == "all windows" else f"{labels[g]}: {v}"
+            slices.append({"Slice": name, "Days": int(p["point_forecast_opt"]["days"]),
+                           "Static minus point LP (points)": cell(p["static_historical"]),
+                           "Scenario LP minus point LP (points)": cell(p["uncertainty_aware_opt"])})  # fmt: skip
     return (
         badge("simulated")
         + head
-        + "<h3>Unmet demand by window (base case)</h3>"
-        + table(t, {c: (lambda v: pct(v)) for c in t.columns[1:]})
-        + "<h3>Paired differences vs the point-forecast LP (95% bootstrap over days)</h3>"
+        + "<p>Five policies on 91 simulated days in seven windows (fall 2024 to fall 2025). Every policy sees the same "
+        "demand and the same scenario draws each day; differences are paired by day with 95% bootstrap intervals "
+        "(below 0 = fewer trips unserved than the point-forecast LP). The fleet is sized for each window's own "
+        "calibration period, so compare policies within a window, not unmet levels across windows.</p>"
+        + "<h3>By window</h3>"
         + table(pd.DataFrame(rows))
-        + source("reports/generated/synthetic/study/fleet_windows/policy_intervals.csv")
+        + "<p class='cap'>The forecast-driven LP beats a static allocation in five of seven windows, but not over the "
+        "holidays: its 4-week-median forecast breaks down there. Modeling forecast uncertainty (scenario LP) helps "
+        "only in the holiday windows and hurts during the congestion-pricing launch.</p>"
+        + "<h3>By day type and demand level</h3>"
+        + table(pd.DataFrame(slices))
+        + source("reports/generated/synthetic/study/fleet_windows/policy_intervals.csv", "run.json")
     )
 
 
@@ -551,7 +579,7 @@ def _explorer_data(serving: Path, geo: dict[str, Any]) -> dict[str, Any]:
 
 PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MetroPulse: NYC ride-hail demand forecasting and simulated fleet allocation</title>
+<title>MetroPulse: NYC ride-hail demand forecasting and simulated fleet allocation</title><link rel="icon" href="data:,">
 <style>
 :root{{--t:#191919;--t2:#5c5c5c;--g:#e6e6e6;--b:#257de0}}
 *{{box-sizing:border-box}} body{{margin:0;font:15px/1.55 Inter,"Segoe UI",system-ui,sans-serif;color:var(--t);background:#fff}}

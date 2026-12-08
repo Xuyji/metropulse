@@ -91,3 +91,33 @@ def test_noise_floor_sentence_reports_the_computed_share() -> None:
     text = noise_floor_sentence(0.5, 2.0)
     assert "0.50" in text and "2.00" in text and "25%" in text and "Poisson" in text
     assert "irreducible" not in text  # the share is reported, not asserted as a conclusion
+
+
+def test_fleet_section_orders_windows_by_date_and_shows_paired_cells(tmp_path: Path) -> None:
+    from metropulse.site import _fleet_html
+
+    rows = []
+    for g, v in (
+        ("window", "late"),
+        ("window", "early"),
+        ("all windows", "all"),
+        ("day type", "holiday"),
+    ):
+        for p, d in (
+            ("point_forecast_opt", 0.0),
+            ("static_historical", 0.012),
+            ("uncertainty_aware_opt", -0.001),
+        ):
+            rows.append({"group": g, "value": v, "metric": "unmet_rate", "policy": p, "mean": 0.25 + d,
+                         "diff_vs_point_forecast_opt": d, "diff_ci_low": d - 0.002, "diff_ci_high": d + 0.002, "days": 7})  # fmt: skip
+    pd.DataFrame(rows).to_csv(tmp_path / "policy_intervals.csv", index=False)
+    windows = [
+        {"window": "early", "days": ["2024-10-07"]},
+        {"window": "late", "days": ["2025-07-07"]},
+    ]
+    (tmp_path / "run.json").write_text(json.dumps({"windows": windows}), encoding="utf-8")
+    page = _fleet_html(tmp_path)
+    assert page.index(">early<") < page.index(
+        ">late<"
+    )  # chronological, not alphabetical by file order
+    assert "+1.20 [+1.00, +1.40]" in page and "SIMULATED" in page and "Day type: holiday" in page
