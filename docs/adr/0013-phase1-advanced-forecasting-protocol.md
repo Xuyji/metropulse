@@ -92,3 +92,23 @@ plausibly close more cheaply.
   data. Selection-fold refits use all rows, which keeps that bias out of the comparison.
 - Ten months of 2026 is one realization; a single unseen period cannot rule out luck.
 - If nothing is adopted, Phase 1 still produces the evidence that the incumbent is adequate.
+
+## Amendments made before any search or selection result existed (2026-12-08)
+Timed on the first tuning fold (6,626,022 training rows; one fit at a fixed mid-range setting):
+
+| Library | 25% sample | Full data | Rounds | Test MAE |
+|---|---|---|---|---|
+| LightGBM (incumbent parameters) | 42 s | 123 s | 999 / 979 | 12.60 / 12.35 |
+| XGBoost (depth 8, eta 0.1) | 99 s | 325 s | 1000 / 1000 | 12.74 / 12.53 |
+| CatBoost (depth 8, lr 0.1) | 244 s | 861 s | 996 / 1000 | 13.10 / 13.03 |
+
+1. **CatBoost early stopping.** CatBoost reports MAE on the raw (log) scale for Tweedie and
+   Poisson losses. A first timing run therefore stopped after 60 trees (MAE 14.4). For those
+   losses CatBoost now stops on its own deviance; LightGBM and XGBoost stop on count-scale MAE.
+   The early-stopping criteria differ, and every library's chosen rounds are reported.
+2. **CatBoost trial budget: 12, not 20.** At 244 s per fit and three folds, 20 trials would take
+   about 4 hours. The cut is made on cost, before any result. The unequal search budget
+   (LightGBM 40, XGBoost 30, CatBoost 12) puts CatBoost at a disadvantage, and the report says so.
+3. **Round cap binding.** The shared 1,000-round cap binds for LightGBM and XGBoost at a 0.1
+   learning rate. It stays part of the equal compute budget, and rounds are recorded for every
+   fit.

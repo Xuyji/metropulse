@@ -69,7 +69,11 @@ def fit_model(family: str, params: dict[str, Any], fit: pd.DataFrame, valid: pd.
     elif family == "catboost":
         from catboost import CatBoostRegressor, Pool
 
-        model = CatBoostRegressor(**params, iterations=max_rounds, eval_metric="MAE", random_seed=seed,
+        # CatBoost evaluates MAE on the raw (log) scale for Tweedie/Poisson losses, which makes it
+        # useless for early stopping; those losses stop on their own deviance instead.
+        loss = str(params.get("loss_function", "RMSE"))
+        stop_metric = loss if loss.startswith(("Tweedie", "Poisson")) else "MAE"
+        model = CatBoostRegressor(**params, iterations=max_rounds, eval_metric=stop_metric, random_seed=seed,
                                   od_type="Iter", od_wait=PATIENCE, use_best_model=True, verbose=False,
                                   allow_writing_files=False, **({"thread_count": threads} if threads else {}))  # fmt: skip
         tr = Pool(fit[features], fit["target"], cat_features=cats)

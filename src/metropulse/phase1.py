@@ -50,7 +50,7 @@ from metropulse.research import _research, load_frames, prepare, segments_from
 KNN = ["knn_y_origin", "knn_y_roll24"]
 FLOW = ["up_y_origin", "up_y_roll24"]
 HPO_SAMPLE = 0.25
-HPO_TRIALS = {"lightgbm": 40, "xgboost": 30, "catboost": 20}
+HPO_TRIALS = {"lightgbm": 40, "xgboost": 30, "catboost": 12}  # catboost cut from 20: ADR-0013 amendment
 SHAP_KEEP = 0.01
 ADOPT_RULE = ("a candidate replaces the incumbent only if (1) its simultaneous interval for the all-zone MAE "
               "ratio lies entirely below 1, (2) neither its low-volume nor its near-holiday interval lies "
