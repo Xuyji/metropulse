@@ -52,7 +52,9 @@ def main(argv: list[str] | None = None) -> int:
         "phase1", help="Phase 1 advanced forecasting (ADR-0013); run stages in order"
     )
     p1.add_argument(
-        "--stage", required=True, choices=["features", "hpo", "select", "drift", "holdout"]
+        "--stage",
+        required=True,
+        choices=["features", "hpo", "select", "drift", "holdout", "report"],
     )
     p1.add_argument("--family", choices=["lightgbm", "xgboost", "catboost"], help="for --stage hpo")
     p1.add_argument(
@@ -108,6 +110,9 @@ def main(argv: list[str] | None = None) -> int:
         from metropulse.serving import zones_geojson
 
         geo = zones_geojson(settings.paths.data_dir / "bronze" / "taxi_zones.zip")
+        if args.stage == "report":
+            print(phase1.write_report(settings))
+            return 0
         if args.stage == "holdout":
             print(json.dumps(phase1.run_holdout(settings, geo), default=str))
             return 0

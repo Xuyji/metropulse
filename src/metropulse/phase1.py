@@ -50,7 +50,11 @@ from metropulse.research import _research, load_frames, prepare, segments_from
 KNN = ["knn_y_origin", "knn_y_roll24"]
 FLOW = ["up_y_origin", "up_y_roll24"]
 HPO_SAMPLE = 0.25
-HPO_TRIALS = {"lightgbm": 40, "xgboost": 30, "catboost": 12}  # catboost cut from 20: ADR-0013 amendment
+HPO_TRIALS = {
+    "lightgbm": 40,
+    "xgboost": 30,
+    "catboost": 12,
+}  # catboost cut from 20: ADR-0013 amendment
 SHAP_KEEP = 0.01
 ADOPT_RULE = ("a candidate replaces the incumbent only if (1) its simultaneous interval for the all-zone MAE "
               "ratio lies entirely below 1, (2) neither its low-volume nor its near-holiday interval lies "
@@ -863,3 +867,97 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     write_json(marker, result)
     log("phase1.holdout", winner=winner, rows=len(p))
     return result
+
+
+# ---------------------------------------------------------------- report
+
+CANDIDATE_NAMES = {"lgb_incumbent": "LightGBM, original tuned recipe (incumbent)", "lgb_optuna": "LightGBM, Optuna",
+                   "xgb_optuna": "XGBoost, Optuna", "cat_optuna": "CatBoost, Optuna",
+                   "lgb_knn": "Incumbent + k-nearest-zone features", "lgb_flow": "Incumbent + flow-graph features",
+                   "lgb_selected": "Incumbent, SHAP-selected features", "hurdle": "Hurdle model (low-volume zones)",
+                   "zip_glm": "Zero-inflated Poisson GLM (low-volume zones)", "ens_mean": "Mean of the three tuned libraries",
+                   "ens_stack": "Stacked ensemble (weights from earlier folds)", "mint_zone": "MinT-reconciled zone forecasts"}  # fmt: skip
+
+
+def _md(df: pd.DataFrame, floatfmt: str = ".4g") -> str:
+    head = "| " + " | ".join(str(c) for c in df.columns) + " |\n|" + "---|" * len(df.columns) + "\n"
+    rows = []
+    for r in df.itertuples(index=False):
+        rows.append(
+            "| "
+            + " | ".join(format(v, floatfmt) if isinstance(v, float) else str(v) for v in r)
+            + " |"
+        )
+    return head + "\n".join(rows) + "\n"
+
+
+def _ci_cell(x: pd.DataFrame, reference: bool) -> str:
+    if not len(x) or pd.isna(x["fw_ci_low"].iloc[0]):
+        return "reference" if reference else "n/a"
+    return f"{x['ratio'].iloc[0]:.4f} [{x['fw_ci_low'].iloc[0]:.4f}, {x['fw_ci_high'].iloc[0]:.4f}]"
+
+
+def write_report(settings: Settings) -> Path:
+    """Markdown summary of every Phase 1 output that exists (later stages may not have run)."""
+    out = out_dir(settings)
+    lines = [f"# Phase 1 advanced forecasting: profile `{settings.profile}`", "",
+             "Protocol: docs/adr/0013-phase1-advanced-forecasting-protocol.md. Development data only up to "
+             "2025-12-31 for every stage before the holdout. Every number below is read from the CSV/JSON files "
+             "in this directory.", ""]  # fmt: skip
+    hpo = [
+        json.loads((out / f"hpo_{f}.json").read_text("utf-8"))
+        for f in FAMILIES
+        if (out / f"hpo_{f}.json").exists()
+    ]
+    if hpo:
+        lines += ["## Optuna search (2024 tuning folds, 25% row sample)", "",
+                  _md(pd.DataFrame([{"library": h["family"], "trials": h["trials_finished"], "pruned": h["pruned"],
+                                     "best mean MAE": h["best_value_mae"], "best trial": h["best_trial"],
+                                     "best params": json.dumps(h["best_params"])} for h in hpo]))]  # fmt: skip
+    if (out / "select_summary.json").exists():
+        s = json.loads((out / "select_summary.json").read_text("utf-8"))
+        comps = pd.read_csv(out / "select_comparisons.csv")
+        acc = pd.read_csv(out / "select_accuracy.csv")
+        cost = pd.read_csv(out / "select_costs.csv").set_index("candidate").to_dict("index")
+        dec = pd.DataFrame(s["decisions"]).set_index("candidate")
+        rows = []
+        for cand in ["lgb_incumbent", *CANDIDATES]:
+            a = acc[(acc["slice"] == "all zones") & (acc["candidate"] == cand)]
+            c = comps[(comps["slice"] == "all zones") & (comps["candidate"] == cand)]
+            lo = comps[(comps["slice"] == "low-volume zones") & (comps["candidate"] == cand)]
+            ho = comps[(comps["slice"] == "near holiday") & (comps["candidate"] == cand)]
+            ref = cand == "lgb_incumbent"
+            cst = cost.get(cand, {})
+            rows.append({"candidate": CANDIDATE_NAMES.get(cand, cand), "MAE": float(a["mae"].iloc[0]),
+                         "WAPE": float(a["wape"].iloc[0]), "ratio all [simult.]": _ci_cell(c, ref),
+                         "low-volume": _ci_cell(lo, ref), "near holiday": _ci_cell(ho, ref),
+                         "fit s (4 folds)": float(cst.get("fit_seconds", float("nan"))),
+                         "latency ms (263 rows)": float(cst.get("latency_ms_263", float("nan"))),
+                         "passes rule": "" if cand == "lgb_incumbent" else str(bool(dec.loc[cand, "passes"]))})  # fmt: skip
+        lines += ["## Model selection (four 2025 folds)", "", f"Rule: {s['rule']}.", "",
+                  f"Bonferroni family: {s['family_size']} comparisons. **Winner: `{s['winner']}`.**", "",
+                  _md(pd.DataFrame(rows), ".4g")]  # fmt: skip
+        st = s["feature_stability"]
+        lines += ["## Feature stability (SHAP shares on each fold's validation rows)", "",
+                  f"Mean pairwise Kendall tau {st['mean_kendall_tau']:.3f} (minimum {st['min_kendall_tau']:.3f}); "
+                  f"mean top-5 Jaccard {st['mean_top5_jaccard']:.3f}.", "",
+                  _md(pd.read_csv(out / "feature_shap_shares.csv").rename(columns={"Unnamed: 0": "feature"}), ".3f")]  # fmt: skip
+        hier = pd.read_csv(out / "hierarchy_levels.csv")
+        hs = hier.groupby(["level", "method"])[["mae", "wape"]].mean().reset_index()
+        lines += ["## Hierarchy (mean over folds and horizons)", "", _md(hs, ".4g")]
+        zi = pd.read_csv(out / "zero_inflation.csv")
+        lines += ["## Zero inflation in low-volume zones", "", _md(zi, ".4g")]
+    if (out / "drift_summary.json").exists():
+        d = json.loads((out / "drift_summary.json").read_text("utf-8"))
+        lines += ["## Retraining cadence over 2025", "", f"Rule: {d['rule']}. Recipe: `{d['recipe']}`. "
+                  f"**Adopted: {d['adopted_cadence']}.** Error-triggered refits at: {', '.join(d['trigger_origins'])}.", "",
+                  _md(pd.DataFrame(d["comparisons"])[["cadence", "ratio", "ci_low", "ci_high", "fw_ci_low", "fw_ci_high"]], ".4f")]  # fmt: skip
+    if (out / "holdout.json").exists():
+        h = json.loads((out / "holdout.json").read_text("utf-8"))
+        lines += ["## Unseen evaluation 2026-01..2026-10 (scored once)", "",
+                  f"Winner `{h['winner']}` (recipe `{h['recipe']}`), cadence `{h['cadence']}`, {h['rows']:,} forecasts.", "",
+                  _md(pd.DataFrame(h["comparisons"])[["model", "reference", "ratio", "ci_low", "ci_high", "fw_ci_low", "fw_ci_high"]], ".4f"),
+                  _md(pd.read_csv(out / "holdout_accuracy.csv").query("slice == 'all' or slice.str.startswith('horizon')"), ".4g")]  # fmt: skip
+    path = out / "report.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path

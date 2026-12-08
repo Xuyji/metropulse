@@ -73,6 +73,15 @@ def test_phase1_stages_run_in_order_and_holdout_runs_once(phase1_settings: Setti
     assert {"lgb_incumbent", "seasonal_naive"} <= set(acc["model"])
     with pytest.raises(RuntimeError, match="already scored once"):
         phase1.run_holdout(s, geo)
+    report = phase1.write_report(s).read_text("utf-8")
+    for section in (
+        "Optuna search",
+        "Model selection",
+        "Hierarchy",
+        "Retraining cadence",
+        "Unseen evaluation",
+    ):
+        assert section in report
 
 
 def test_stack_weights_are_a_convex_combination() -> None:
