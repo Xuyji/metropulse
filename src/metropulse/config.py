@@ -138,6 +138,14 @@ class ResearchConfig(_Strict):
         return self
 
 
+class FleetWindow(_Strict):
+    """One evaluation window of the multi-window fleet study (season, holiday, regime)."""
+
+    name: str = Field(min_length=1)
+    start: date
+    days: int = Field(ge=1, le=28)
+
+
 class OptimizationConfig(_Strict):
     """Hypothetical fleet simulator (docs/optimization.md). Every supply and cost value here is an
     assumption, not an observation: the public data has no driver supply. Costs are abstract units."""
@@ -161,12 +169,22 @@ class OptimizationConfig(_Strict):
     zone_capacity_multiple: float = Field(gt=0)
     demand_shock_grid: tuple[float, ...] = Field(min_length=1)
     min_service_penalty: float = Field(gt=0)  # per trip-equivalent of min-service shortfall
+    # Multi-window study (`metropulse fleet --windows`): same policies over several seasons.
+    windows: tuple[FleetWindow, ...] = ()
+    window_sensitivity: tuple[str, ...] = ()  # windows that also get the sensitivity grid
+    window_sensitivity_days: int = Field(7, ge=1)
 
     @model_validator(mode="after")
     def _od_before_eval(self) -> OptimizationConfig:
         last = max(self.od_months)
         if date(int(last[:4]), int(last[5:]), 1) >= self.eval_start.replace(day=1):
             raise ValueError("od_months must end before the evaluation month (no hindsight)")
+        for w in self.windows:
+            if date(int(last[:4]), int(last[5:]), 1) >= w.start.replace(day=1):
+                raise ValueError(f"window {w.name!r} starts before od_months end (no hindsight)")
+        names = [w.name for w in self.windows]
+        if len(set(names)) != len(names) or not set(self.window_sensitivity) <= set(names):
+            raise ValueError("window names must be unique and window_sensitivity must name windows")
         if self.min_service_penalty <= self.unmet_penalty:
             raise ValueError("min_service_penalty must exceed unmet_penalty to act as a constraint")
         return self

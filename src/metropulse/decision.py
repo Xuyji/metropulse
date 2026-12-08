@@ -252,3 +252,98 @@ def run_fleet_study(settings: Settings, include_sensitivity: bool = True) -> dic
     )
     write_fleet_report(settings, ints, diag_summary, meta)
     return meta
+
+
+# ---------------------------------------------------------------- multi-window study (SIMULATED)
+
+WINDOW_METRICS = ["unmet_rate", "repositioning_cost", "low_volume_service_rate", "borough_disparity",
+                  "min_service_violations", "utilization"]  # fmt: skip
+
+
+def _day_labels(results: pd.DataFrame) -> pd.DataFrame:
+    """Day type (weekday / weekend / holiday, holiday = federal holiday +-1 day) and a demand
+    regime: the tercile of the day's demand among all base-case days in the study."""
+    from metropulse.features import us_federal_holidays
+
+    d = pd.to_datetime(results["day"])
+    hol = {h + pd.Timedelta(days=k) for y in d.dt.year.unique() for h in us_federal_holidays(int(y))
+           for k in (-1, 0, 1)}  # fmt: skip
+    kind = np.where(
+        d.dt.date.isin(hol), "holiday", np.where(d.dt.dayofweek >= 5, "weekend", "weekday")
+    )
+    base = (
+        results[results["experiment"] == "base"].drop_duplicates("day").set_index("day")["demand"]
+    )
+    cuts = base.quantile([1 / 3, 2 / 3]).to_numpy()
+    regime = pd.cut(base, [-np.inf, cuts[0], cuts[1], np.inf], labels=["low", "mid", "high"])
+    return results.assign(day_type=kind, demand_regime=results["day"].map(regime).astype(str))
+
+
+def run_fleet_windows(settings: Settings) -> dict[str, Any]:
+    """The five policies over every configured window, plus the supply / geographic-service /
+    cost sensitivity grid on the windows named in `window_sensitivity`. SIMULATED throughout."""
+    opt = require_optimization(settings)
+    run_info = run_metadata(settings)
+    if not opt.windows:
+        raise ValueError(f"profile {settings.profile!r} defines no optimization.windows")
+    gold = settings.paths.data_dir / "gold" / settings.profile
+    panel = pd.read_parquet(check("panel", gold / "panel.parquet"))
+    net = load_network(settings, pd.read_parquet(check("zones", gold / "zones.parquet")))
+    out = (
+        settings.paths.reports_dir / "generated" / "synthetic" / settings.profile / "fleet_windows"
+    )
+    out.mkdir(parents=True, exist_ok=True)
+    base = dict(fleet_mult=opt.fleet_multiplier, cost=opt.reposition_cost_per_minute,
+                rho=opt.min_service_ratio, shock=1.0)  # fmt: skip
+    t0 = time.perf_counter()
+    frames, windows_meta = [], []
+    for w in opt.windows:
+        inputs = Inputs(
+            panel,
+            opt.model_copy(update={"eval_start": w.start, "eval_days": w.days}),
+            net,
+            settings.seed,
+        )
+        days = [pd.Timestamp(w.start) + np.timedelta64(i, "D") for i in range(w.days)]
+        res, _ = run_experiment(inputs, days, label="base", **base)
+        frames.append(res.assign(window=w.name))
+        windows_meta.append({"window": w.name, "days": [str(d.date()) for d in days],
+                             "calibration_window": inputs.calib_window, "base_fleet": inputs.base_fleet,
+                             "low_volume_zones": int(inputs.low_volume.sum())})  # fmt: skip
+        log("fleet.window", window=w.name, days=w.days, seconds=round(time.perf_counter() - t0, 1))
+        if w.name in opt.window_sensitivity:
+            sdays = days[: opt.window_sensitivity_days]
+            grid = ([("fleet_mult", v) for v in opt.fleet_multiplier_grid]
+                    + [("cost", v) for v in opt.reposition_cost_grid]
+                    + [("rho", v) for v in opt.min_service_grid])  # fmt: skip
+            for key, val in grid:
+                cfg = {**base, key: val}
+                if cfg != base:
+                    r, _ = run_experiment(inputs, sdays, label=f"{key}={val}", **cfg)
+                    frames.append(r.assign(window=w.name))
+            keep = {str(d.date()) for d in sdays}
+            frames.append(
+                res[res["day"].isin(keep)].assign(experiment="base_sensitivity_days", window=w.name)
+            )
+    results = _day_labels(pd.concat(frames, ignore_index=True))
+    results.to_csv(out / "policy_days.csv", index=False)
+    b = results[results["experiment"] == "base"]
+    groups = [("all windows", "all", b)]
+    groups += [("window", str(w), part) for w, part in b.groupby("window", sort=False)]
+    groups += [("day type", str(k), part) for k, part in b.groupby("day_type")]
+    groups += [("demand regime", str(k), part) for k, part in b.groupby("demand_regime")]
+    ints = [intervals(part, WINDOW_METRICS, "point_forecast_opt", 2000, settings.seed).assign(group=g, value=v)
+            for g, v, part in groups]  # fmt: skip
+    sens = results[results["experiment"] != "base"]
+    ints += [intervals(part, WINDOW_METRICS, "point_forecast_opt", 2000, settings.seed).assign(group="sensitivity", value=w)
+             for w, part in sens.groupby("window")]  # fmt: skip
+    table = pd.concat(ints, ignore_index=True)
+    table.to_csv(out / "policy_intervals.csv", index=False)
+    meta = {"provenance": "synthetic",
+            "note": "SIMULATED: assumed supply, costs and capacities on historical completed-trip demand. "
+                    "Not observed outcomes, savings, or causal effects.",
+            "oracle": ORACLE_NOTE, "assumptions": opt.model_dump(mode="json"), "windows": windows_meta,
+            "runtime_seconds": round(time.perf_counter() - t0, 1), "seed": settings.seed, "run": run_info}  # fmt: skip
+    write_json(out / "run.json", meta)
+    log("fleet.windows", windows=len(opt.windows), seconds=meta["runtime_seconds"])
+    return meta

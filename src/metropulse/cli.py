@@ -41,6 +41,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     fl.add_argument("--no-sensitivity", action="store_true", help="base case only")
     fl.add_argument(
+        "--windows", action="store_true", help="multi-window study (optimization.windows)"
+    )
+    fl.add_argument(
         "--track", action="store_true", help="log the run to MLflow (needs --extra tracking)"
     )
     sub.add_parser("serving", help="build compact app artifacts (data/serving/<profile>/)")
@@ -96,6 +99,12 @@ def main(argv: list[str] | None = None) -> int:
         from metropulse.od import build_od
 
         print(json.dumps(build_od(settings)))
+        if args.windows:
+            from metropulse.decision import run_fleet_windows
+
+            wm = run_fleet_windows(settings)
+            print(json.dumps([w["window"] for w in wm["windows"]]), wm["runtime_seconds"], "s")
+            return 0
         meta = run_fleet_study(settings, include_sensitivity=not args.no_sensitivity)
         print(json.dumps(meta["derived"], default=str), meta["runtime_seconds"], "s")
         if args.track:

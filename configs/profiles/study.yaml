@@ -56,3 +56,15 @@ optimization:                  # SIMULATED scenarios only; see docs/optimization
   zone_capacity_multiple: 3.0  # max staged capacity = 3 x the zone's peak forecast demand
   demand_shock_grid: [1.0, 1.2]
   min_service_penalty: 100.0
+  # Multi-window study (`metropulse --profile study fleet --windows`): seasons, holidays, regimes.
+  # All start after od_months (no hindsight in travel times) and avoid the DST change days.
+  windows:
+    - {name: fall_2024, start: 2024-10-07, days: 14}
+    - {name: thanksgiving_2024, start: 2024-11-25, days: 7}
+    - {name: year_end_holidays_2024, start: 2024-12-23, days: 14}
+    - {name: congestion_pricing_launch_2025, start: 2025-01-06, days: 14}
+    - {name: spring_2025, start: 2025-04-07, days: 14}
+    - {name: summer_2025, start: 2025-07-07, days: 14}
+    - {name: fall_2025, start: 2025-10-06, days: 14}
+  window_sensitivity: [year_end_holidays_2024, summer_2025]
+  window_sensitivity_days: 7

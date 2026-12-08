@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -361,3 +362,52 @@ def test_eval_window_with_unusable_hour_is_rejected(fleet_settings: Settings) ->
     inputs = Inputs(panel, o, net, seed=0)
     with pytest.raises(ValueError, match="no usable data"):
         inputs.day(pd.Timestamp(o.eval_start), 10.0, 1.0, 2)
+
+
+def test_multi_window_study_labels_days_and_pairs_policies(fleet_settings: Settings) -> None:
+    from datetime import date
+
+    from metropulse.config import FleetWindow
+    from metropulse.decision import run_fleet_windows
+
+    opt = fleet_settings.optimization
+    assert opt is not None
+    windows = (FleetWindow(name="weekdays", start=date(2023, 6, 5), days=2),
+               FleetWindow(name="weekend", start=date(2023, 6, 10), days=2))  # fmt: skip
+    s = fleet_settings.model_copy(update={"optimization": opt.model_copy(update={
+        "windows": windows, "window_sensitivity": ("weekdays",), "window_sensitivity_days": 1})})  # fmt: skip
+    meta = run_fleet_windows(s)
+    assert meta["provenance"] == "synthetic" and [w["window"] for w in meta["windows"]] == [
+        "weekdays",
+        "weekend",
+    ]
+    out = s.paths.reports_dir / "generated" / "synthetic" / "small" / "fleet_windows"
+    days = pd.read_csv(out / "policy_days.csv")
+    base = days[days["experiment"] == "base"]
+    assert set(base.loc[base["window"] == "weekend", "day_type"]) == {"weekend"}
+    assert set(base["demand_regime"]) <= {"low", "mid", "high"}
+    assert base.groupby("day")["demand"].nunique().eq(1).all()  # same demand for every policy (CRN)
+    ints = pd.read_csv(out / "policy_intervals.csv")
+    assert {"all windows", "window", "day type", "demand regime", "sensitivity"} <= set(
+        ints["group"]
+    )
+    ref = ints[ints["policy"] == "point_forecast_opt"]
+    assert (ref["diff_vs_point_forecast_opt"] == 0).all()
+
+
+@pytest.mark.parametrize(
+    "windows, sens",
+    [
+        ([{"name": "early", "start": "2023-04-10", "days": 2}], []),  # starts inside od_months
+        ([{"name": "a", "start": "2023-06-05", "days": 2}], ["missing"]),
+    ],
+)
+def test_window_config_is_validated(windows: list[dict[str, Any]], sens: list[str]) -> None:
+    from pydantic import ValidationError
+
+    base = load_settings("study").optimization
+    assert base is not None
+    cfg = {**base.model_dump(mode="json"), "od_months": ["2023-04"], "eval_start": "2023-06-05",
+           "windows": windows, "window_sensitivity": sens}  # fmt: skip
+    with pytest.raises(ValidationError):
+        OptimizationConfig.model_validate(cfg)
