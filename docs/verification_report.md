@@ -3,8 +3,8 @@
 What was checked at the end of the production-readiness and audit passes, how it was checked,
 and what was not. Commands were run on the development desktop (docs/benchmarks.md,
 Environment). The checks below ran on the working tree before the first commit. The
-benchmarks and the regenerated comparison tables were later re-run at commits `951ec91` and
-`9a09aa2`, on a clean tree.
+benchmarks and the regenerated comparison tables were later re-run at commits `6b955ff` and
+`f87cced`, on a clean tree.
 
 ## Passed
 
@@ -25,7 +25,7 @@ benchmarks and the regenerated comparison tables were later re-run at commits `9
 | Mutation probes | Each new safeguard was disabled by hand and the suite re-run | Every probe made its test fail: atomic writes, swap rollback, reader contract checks (serving, research), logging of 500 errors |
 | Independent reproduction | Seasonal-naive MAE on the 2025 test recomputed from the gold panel without the feature code | 18.187 vs 18.173 in the pipeline; the difference is the documented missing-lag fallback |
 | Report traceability | 30+ numbers in docs/research_report.md re-derived from generated CSVs | All match after two corrections (docs/audit_report.md, M1) |
-| Benchmarks | `uv run python benchmarks/run.py` | All 20 cases succeeded, twice: `20261207T012806Z` (before the first commit) and `20261207T041117Z` (commit `951ec91`, clean tree) |
+| Benchmarks | `uv run python benchmarks/run.py` | All 20 cases succeeded, twice: `20261207T012806Z` (before the first commit) and `20261207T041117Z` (commit `6b955ff`, clean tree) |
 | Dashboard | Streamlit on the `study` artifacts; five pages opened in a browser and screenshotted, and one scenario run (`docs/images/`) | Pages render; the scenario ran in 4.4 s |
 
 ## Failed, or fixed during verification
@@ -44,13 +44,28 @@ benchmarks and the regenerated comparison tables were later re-run at commits `9
 - **Fixed: benchmark ingest row count.** It included the 265 zone-lookup rows. Script fixed and
   re-run.
 - **Fixed: no git commits.** Commits:
-  - `d2f4252`: initial.
-  - `ad00a83`: run metadata taken at step start, so committed reports no longer mark runs dirty.
-  - `cadc8b1`: per-stage run records in the study's `run.json`.
-  - The comparison, persistence and report stages are stamped `9a09aa2`; the benchmarks
-    `951ec91`.
+  - `d203623`: initial.
+  - `8b97948`: run metadata taken at step start, so committed reports no longer mark runs dirty.
+  - `69bc3d8`: per-stage run records in the study's `run.json`.
+  - The comparison, persistence and report stages are stamped `f87cced`; the benchmarks
+    `6b955ff`.
 
   Older research, reliability and fleet run records still carry `commit: null`.
+
+  **History rewrite (2026-12-07).** The six commits above were rewritten to remove a
+  `Co-Authored-By` line from their messages. File contents, authors and dates are unchanged.
+  The generated run records were not edited, so they name the pre-rewrite hashes:
+
+  | In run records | Current commit |
+  |---|---|
+  | `d2f4252c69825f4fc0a28abf9bf68e23ca12253a` | `d203623` |
+  | `ad00a834e9dffb1b21fb86fd305657deb19ff8e3` | `8b97948` |
+  | `951ec91c2cef6ce5393aac470b7c8eb2b8dab214` | `6b955ff` |
+  | `cadc8b1b5c9181ec6677a51df37e0c8e59fd2dab` | `69bc3d8` |
+  | `9a09aa2285e7d66d91e770410eb9b1972ed83686` | `f87cced` |
+
+  Each pair has the same file tree (`git rev-parse <commit>^{tree}`), so the code that produced
+  a record is still exactly identifiable.
 
 ## Untested
 

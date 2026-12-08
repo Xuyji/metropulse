@@ -245,7 +245,7 @@ provenance class: historical observation, forecast, evaluation metric, or simula
 
 ## Measured local performance
 
-From docs/benchmarks.md: one i5-13400F desktop with 32 GB RAM, at commit `951ec91`. Raw JSON is
+From docs/benchmarks.md: one i5-13400F desktop with 32 GB RAM, at commit `6b955ff`. Raw JSON is
 in `reports/generated/benchmarks/20261207T041117Z/`.
 
 - **Warehouse build:** 36 months, 715.6 M trips in 256 s (peak memory 21.3 GB); 7 months in 24 s.
@@ -311,7 +311,7 @@ uv run python benchmarks/run.py                     # local benchmarks
   - Docker and the CI workflow have not run yet.
   - Most research, reliability and fleet results were produced before the first commit, so
     their run records carry `commit: null`. The regenerated comparison tables (commit
-    `9a09aa2`) and the benchmarks (`951ec91`) carry a commit; `run.json` records it per stage.
+    `f87cced`) and the benchmarks (`6b955ff`) carry a commit; `run.json` records it per stage.
 
 ## Future research directions
 

@@ -5,7 +5,7 @@ cluster, in a cloud, or on any machine other than the one listed below. The last
 *Projections*, is kept apart and labeled as projection.
 
 - **Primary run.** `reports/generated/benchmarks/20261207T041117Z/` (`results.json`,
-  `environment.json`), at commit `951ec91` on a clean tree (`dirty: false`).
+  `environment.json`), at commit `6b955ff` on a clean tree (`dirty: false`).
 - **First run, for spread.** Where its numbers are shown in brackets, they come from
   `20261207T012806Z`. That run used an uncommitted tree and the old forecast-file layout.
 - **Reproduce.** `uv run python benchmarks/run.py` (all suites, about 13-15 minutes here), or one
@@ -27,7 +27,7 @@ cluster, in a cloud, or on any machine other than the one listed below. The last
 | OS | Windows 11 (10.0.26300); local NVMe SSDs |
 | Python | 3.12.1 |
 | Packages | duckdb 1.5.6, pyarrow 26.0.1, pandas 2.3.3, numpy 2.5.5, lightgbm 4.7.0, ortools 9.15.6755, fastapi 0.165.2, uvicorn 0.55.0, httpx 0.29.0, pydantic 2.14.4, statsmodels 0.15.0 |
-| Code | commit `951ec91`, clean tree |
+| Code | commit `6b955ff`, clean tree |
 | Date | 2026-12-07 (UTC) |
 
 ## Ingest: re-verifying cached source files
@@ -162,7 +162,7 @@ Every optimization attempt, kept or reverted, measured the same way before and a
   - Old layout: `/forecasts` p50 178.4 / 170.2 ms (runs `20261207T030020Z`, `20261207T030246Z`).
   - New layout: 49.7 / 50.3 ms (runs `20261207T025609Z`, `20261207T025813Z`).
   - About 3.5× faster.
-- **Confirmed in the primary run** (commit `951ec91`, normal conditions): `/forecasts` p50
+- **Confirmed in the primary run** (commit `6b955ff`, normal conditions): `/forecasts` p50
   25.6 ms, against 89.2 ms with the old layout in the first full run, while untouched endpoints
   stayed within 10-20%.
 - **Correctness.** The whole table and filtered reads are identical to the old file

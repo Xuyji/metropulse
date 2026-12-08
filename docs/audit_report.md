@@ -58,14 +58,14 @@ disclosed).**
 - The repository had no commits, so every run record carried `"commit": null`
   (`metropulse.ops.git_commit`).
 - **Fix.**
-  - Initial commit `d2f4252`.
-  - Run metadata is now taken when a step starts (`ad00a83`). Generated reports are committed,
+  - Initial commit `d203623`.
+  - Run metadata is now taken when a step starts (`8b97948`). Generated reports are committed,
     so taking it at the end marked every run dirty.
-  - The study's `run.json` now records metadata per stage (`cadc8b1`). A single record let a
+  - The study's `run.json` now records metadata per stage (`69bc3d8`). A single record let a
     partial re-run claim its commit for the final test.
-  - The comparison, persistence and report stages were re-run at `9a09aa2` (`dirty: false`).
+  - The comparison, persistence and report stages were re-run at `f87cced` (`dirty: false`).
     Their tables were byte-identical.
-  - The full benchmarks were re-run at `951ec91` (`dirty: false`).
+  - The full benchmarks were re-run at `6b955ff` (`dirty: false`).
 - **Still `commit: null`:** the tuning, CV, ablation, final-test, reliability and fleet records.
   Re-running them costs hours and, for the final test, would be a second look at 2025.
 
