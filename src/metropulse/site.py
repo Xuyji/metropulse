@@ -528,13 +528,35 @@ def _fleet_html(d: Path) -> str:
         "calibration period, so compare policies within a window, not unmet levels across windows.</p>"
         + "<h3>By window</h3>"
         + table(pd.DataFrame(rows))
-        + "<p class='cap'>The forecast-driven LP beats a static allocation in five of seven windows, but not over the "
-        "holidays: its 4-week-median forecast breaks down there. Modeling forecast uncertainty (scenario LP) helps "
-        "only in the holiday windows and hurts during the congestion-pricing launch.</p>"
+        + "<p class='cap'>"
+        + esc(fleet_summary(u, order))
+        + "</p>"
         + "<h3>By day type and demand level</h3>"
         + table(pd.DataFrame(slices))
         + source("reports/generated/synthetic/study/fleet_windows/policy_intervals.csv", "run.json")
     )
+
+
+def fleet_summary(u: pd.DataFrame, order: list[str]) -> str:
+    """Caption computed from the paired intervals: where each comparison is clearly better or worse."""
+    w = u[u["group"] == "window"]
+
+    def where(policy: str, sign: int) -> list[str]:
+        p = w[w["policy"] == policy]
+        hit = p[(p["diff_ci_high"] < 0)] if sign < 0 else p[(p["diff_ci_low"] > 0)]
+        return [v.replace("_", " ") for v in order if v in set(hit["value"])]
+
+    static_worse, static_better = where("static_historical", +1), where("static_historical", -1)
+    scen_better, scen_worse = where("uncertainty_aware_opt", -1), where("uncertainty_aware_opt", +1)
+
+    def names(x: list[str]) -> str:
+        return ", ".join(x) if x else "none"
+
+    return (f"The point-forecast LP leaves fewer trips unserved than a static allocation in {len(static_worse)} of "
+            f"{len(order)} windows; static allocation is better in: {names(static_better)}. The scenario LP is better "
+            f"than the point-forecast LP in: {names(scen_better)}; worse in: {names(scen_worse)} "
+            "(95% intervals entirely on one side of 0). The optimizer's forecast is a 4-week median, which "
+            "misses holiday demand.")  # fmt: skip
 
 
 def _method_html() -> str:

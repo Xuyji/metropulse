@@ -121,3 +121,4 @@ def test_fleet_section_orders_windows_by_date_and_shows_paired_cells(tmp_path: P
         ">late<"
     )  # chronological, not alphabetical by file order
     assert "+1.20 [+1.00, +1.40]" in page and "SIMULATED" in page and "Day type: holiday" in page
+    assert "fewer trips unserved than a static allocation in 2 of 2 windows" in page
