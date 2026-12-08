@@ -68,6 +68,145 @@ TreeSHAP (log-link units) is dominated by the 4-week same-hour mean (0.96), then
 (0.34). Ablation (2 folds): removing calendar features costs +11.5% MAE, zone identity +7.0%,
 rolling means +4.7%, recent lags +3.7%, seasonal lags +3.2%, city/wait context +1.6%.
 
+## Reproduction (commit `b79a298`)
+`metropulse --profile study reproduce` re-ran the tune, cv and final stages from a clean tree, in
+a scratch directory, and compared every result table cell by cell with the stored results
+(wall-clock columns excluded):
+- Tuned hyperparameters identical.
+- 33 of 33 tables identical, maximum relative difference 0. This includes the per-trial tuning
+  MAE and the boosting rounds per fold.
+- Report: `reports/generated/reproduction/b79a298/reproduction.md`.
+
+LightGBM runs with `deterministic=True` and fixed seeds. The GLMs and the seeded bootstrap are
+deterministic. Re-scoring 2025 with an unchanged recipe checks reproducibility and selects
+nothing (ADR-0012).
+
+## Follow-up experiments on development data (ADR-0012)
+After the study, 2025 became a historical benchmark. Two follow-up questions were answered on
+2024 data only:
+- `metropulse experiments` drops every hour after 2024-12-31 before building features.
+- The adoption rules are in `experiments.ADOPT_RULE`, written before the runs.
+- Results are in `reports/generated/actual/study/experiments/` (run at `bc68cb0`).
+
+### Low-volume zones
+- **Setup.**
+  - Folds: the three model-selection folds (origins 2024-08/10/12, 28-day tests).
+  - Low-volume zones: mean under 10 trips/h in each fold's training window. 169,344 zone-hours,
+    MAE 1.28 trips, WAPE 39%.
+  - Reference: the tuned LightGBM's cross-validation predictions.
+  - Comparisons: ratio of summed absolute errors with a circular block bootstrap over days, and
+    Bonferroni simultaneous intervals over 12 comparisons (6 variants × 2 slices).
+- **Variants:**
+  - Poisson objective.
+  - Spatial pooling: the mean volume of each zone's 6 nearest zones (by centroid) at the
+    forecast hour, over 1 h, 24 h and 168 h.
+  - A specialist LightGBM trained on low-volume zones only.
+  - Hierarchical middle-out: the borough total of the reference forecasts × the zone's 28-day
+    share of its borough at the forecast hour.
+  - A 50/50 blend of middle-out and the reference.
+  - The NB2 GLM.
+- **Rule.** Adopt a variant only if its simultaneous interval for the low-volume ratio is
+  entirely below 1, and the all-zone interval is not entirely above 1.
+
+| Variant | Low-volume ratio [simultaneous] | All-zone ratio [simultaneous] |
+|---|---|---|
+| Poisson loss | 1.014 [1.009, 1.019] | 1.003 [1.000, 1.006] |
+| Spatial pooling | 0.9995 [0.997, 1.002] | 0.994 [0.988, 0.998] |
+| Low-volume specialist | 1.005 [1.001, 1.010] | 1.000 [1.000, 1.000] |
+| Middle-out | 1.286 [1.230, 1.334] | 1.003 [1.003, 1.004] |
+| Half middle-out | 1.082 [1.056, 1.104] | 1.001 [1.001, 1.001] |
+| NB GLM | 1.308 [1.286, 1.331] | 1.229 [1.141, 1.348] |
+
+**Result: nothing adopted.**
+- **Noise floor.** The approximate Poisson floor is E|Y − μ| with μ the reference forecast: 1.12
+  trips against an observed MAE of 1.28. Under that approximation about 87% of the low-volume
+  error is chance. Real counts are overdispersed, so the true floor is probably higher.
+- **Middle-out was 29% worse.** Why was not investigated; the experiment only shows that
+  borough shares at the forecast hour are a poor substitute for zone-level forecasts here.
+- **Spatial pooling** is the one interesting signal: a 0.6% all-zone improvement, mostly in
+  zones over 50 trips/h (MAE 15.37 vs 15.48). It was not the pre-registered target, so it is
+  recorded as a hypothesis, not adopted.
+
+### Interval calibration
+- **Setup.**
+  - 13 monthly rolling folds, Dec 2023 to Dec 2024. The tuned LightGBM is refit at each month
+    start (364-day window; the first fold has 334 days of history because the data starts
+    2023-01), then tested on that month.
+  - Each month's 80% band is built only from residuals of earlier months. The first two months
+    only provide history, so Feb-Dec 2024 are evaluated: 6,341,982 zone-hours.
+  - "Near holiday" = a federal holiday ±1 day.
+- **Methods:**
+  - Static: residual quantiles per horizon × volume segment, as in the study.
+  - Holiday-aware: the static band, widened on near-holiday days by the ratio of holiday to
+    normal residual spread in earlier months.
+  - Recent month: quantiles from the previous month only, a regime-adaptive variant.
+  - Poisson-scaled: quantiles of residual / sqrt(forecast) per horizon.
+- **Rule.** Adopt only if the mean interval score falls, holiday coverage moves closer to 80%,
+  and overall coverage does not move further from 80%.
+
+| Method | Coverage | Near holiday | Normal days | Mean width | Interval score |
+|---|---|---|---|---|---|
+| Static | 81.7% | 75.8% | 82.2% | 36.3 | 69.66 |
+| Holiday-aware | 82.3% | 84.3% | 82.2% | 37.3 | 69.68 |
+| Recent month | 79.9% | 73.9% | 80.4% | 33.7 | 69.57 |
+| Poisson-scaled | 81.6% | 72.8% | 82.3% | 32.2 | 61.75 |
+
+**Result: the static band is kept.**
+- **Poisson-scaled** has an 11% lower interval score but fails the holiday condition. Its
+  coverage is also strongly conditional on volume: 99.0% in zones under 1 trip/h, 77.8% in zones
+  over 50. It is narrower where it matters least.
+- **Holiday-aware widening** over-corrects.
+- **Caveat.** These folds overlap the tuning folds' test months (Feb-Jun 2024), so absolute
+  accuracy there is slightly optimistic. The methods are compared on the same residuals, so the
+  ranking is unaffected.
+
+## Decision layer across seasons (SIMULATED)
+The fleet simulator (ADR-0009) ran on seven windows: fall 2024, Thanksgiving 2024, the year-end
+holidays 2024, the congestion-pricing launch 2025, spring, summer and fall 2025. That is 91
+days; results are in `reports/generated/synthetic/study/fleet_windows/`, run at `5be3ab9`.
+- **Point-forecast LP vs static allocation.** It reduces unmet demand by 1.2-1.7 points in 5 of
+  7 windows. Over Thanksgiving the difference is not significant. Over the year-end holidays
+  static allocation is better by 0.52 points (0.08-1.01). The cause is the optimizer's
+  4-week-median forecast, which misses holiday demand.
+- **Scenario LP vs point LP.**
+  - Over all 91 days: +0.02 points (-0.05 to +0.09), no effect.
+  - Small gains over the holidays (-0.19 and -0.23).
+  - A loss during the congestion-pricing launch (+0.50).
+  - In the sensitivity grid it helps with cheap repositioning and hurts with expensive
+    repositioning.
+- **Fleet size.** Each window sizes the fleet for its own calibration period, so unmet levels
+  are not comparable across windows.
+- **Consistency check.** The fall 2024 window reproduces the original single-window study
+  exactly.
+
+## Feature availability and leakage review
+| Feature | Known at forecast time? | Note |
+|---|---|---|
+| Lags, rolling means, same hour last week, 4-week mean | Yes, all at or before the origin hour (`features.py`) | Only to an operator with a live feed; the public files arrive monthly |
+| Calendar (hour, weekday, federal holiday) of the target hour | Yes, known in advance | |
+| City volume, median wait at the origin | Yes, origin hour | Wait features for trip-level models use the hour *before* the request |
+| Spatial pooling (experiment) | Yes, neighbour values at the origin | Missing neighbours are skipped, not zero |
+| Zone shares (experiment) | Yes, 28 days up to the origin | |
+| Volume segments, MASE scale, CQR offsets | From each fold's training or calibration rows only | |
+
+Tests check this directly:
+- `test_features_never_see_the_future` alters every value after the origin and checks that
+  the features don't change.
+- `test_experiment_inputs_never_include_the_test_period` checks the experiments' cut at the end
+  of 2024.
+
+## Threats to validity
+- **Selection.** 2025 was scored once for model choice. Later 2025 numbers (the reproduction,
+  the persistence check) score unchanged recipes and choose nothing.
+- **Small development folds.** In the three 28-day folds, the marginal 95% intervals are about
+  ±0.4% wide over all zones and ±0.2% over low-volume zones (spatial-pooling rows), so smaller
+  effects cannot be resolved.
+- **Data.** Completed trips are a censored view of demand. Two companies only. Zone-level
+  aggregation hides within-zone variation.
+- **Pooled metrics** are dominated by busy Manhattan, Brooklyn and Queens zones. Per-segment and
+  per-borough tables are reported for that reason.
+
 ## Not done / limits
-No advanced temporal or graph model (optional; needs zone adjacency). No MinT reconciliation.
+No deep temporal or graph model; spatial pooling with k-nearest neighbours is the only
+spatial model tested. No MinT reconciliation (middle-out was tested and failed).
 One final period (a single realization). No weather or events. Completed trips understate demand.

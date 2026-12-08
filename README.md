@@ -1,33 +1,54 @@
-# MetroPulse: forecasting and simulated fleet allocation on NYC ride-hail trips
+# MetroPulse: forecasting NYC ride-hail demand, and a simulated look at where vehicles should wait
 
-> **Status.** A portfolio research project on public NYC TLC High Volume For-Hire Vehicle
-> (HVFHV) records, 2023-01 to 2025-12: 715,550,152 trips. Every result is a **historical
-> replay** of data published after the fact. Fleet-allocation results are **simulated**.
-> Nothing is deployed in production, there is no operator partner, and no business impact is
-> claimed. Performance numbers come from one Windows desktop (docs/benchmarks.md).
+**Can you predict how many Uber and Lyft trips each of New York City's 263 taxi zones will see in
+the next 1-24 hours, and would better forecasts change where vehicles should wait?**
 
-## Executive summary
+- **Data:** 715.6 million real trips (NYC TLC public records, 2023-2025, 17.6 GB), aggregated to
+  an hourly panel of 263 zones × 26,304 hours.
+- **Method:** a leakage-safe study. Tuning and model selection ran on separate 2024 folds, and the
+  2025 test year was scored once. Block-bootstrap intervals over days are corrected for multiple
+  comparisons, and every follow-up model change was tested on 2024 data only.
+- **Result:** a tuned LightGBM has 10.3% error at 1 hour (WAPE), **0.67× the error of a
+  seasonal-naive baseline** (95% interval 0.63-0.71). Its 80% interval band covered 79.3% of 2025
+  outcomes. Re-run from a clean commit, every compared result table matched exactly.
+- **Honest negatives:** count GLMs were not significantly better than a 4-week median. No attempt
+  to cut low-volume-zone error passed its pre-registered test (most of that error is consistent
+  with Poisson noise). Modeling forecast uncertainty in the fleet optimizer did not reduce
+  simulated unmet demand overall.
 
-- **Forecasting (actual data, test year 2025 scored once).** A tuned LightGBM forecasting hourly
-  completed trips per taxi zone has 10.3% WAPE at 1 h and 12.1% at 6 h and 24 h. That is 0.670 of
-  the seasonal-naive absolute error (95% block-bootstrap interval 0.630-0.709) and 0.796 of a
-  4-week-median baseline's. It holds under a multiple-comparison correction.
-- **Negative results kept.**
-  - Poisson and negative binomial GLMs barely beat the 4-week median, and not significantly
-    after the correction.
-  - The uncertainty-aware (scenario) LP did not reduce simulated unmet demand.
-  - Holidays, not the January 2025 congestion-pricing launch, are where forecasts degrade.
-- **Uncertainty.** An 80% band built from development-period residuals covered 79.3% of 2025
-  outcomes. In the separate `pilot` reliability run, conformalized quantile regression lifted
-  coverage from 0.731 to 0.806-0.811, but coverage fell to 0.655 over the 2024 year-end holidays.
-- **Simulated fleet allocation.** In 14 simulated days, a point-forecast LP left 1.7 points less
-  demand unmet than a static allocation, at 26% lower repositioning cost. Fleet size dominates
-  every policy choice.
-- **Engineering.**
-  - DuckDB warehouse with data contracts and atomic, idempotent writes.
-  - 180 offline tests, ruff and `mypy --strict` clean.
-  - A FastAPI service whose responses all carry a provenance label, and a six-page Streamlit app.
-  - MLflow tracking, CI with dependency and secret scans, and measured local benchmarks.
+> **Read this as:** a historical replay of public data published after the fact. Fleet results
+> are **simulated** under assumed supply and costs. Nothing is deployed in production, there is
+> no operator partner, and no business impact is claimed.
+
+**Interactive dashboard:** [`site/index.html`](site/index.html), a single 0.6 MB page with no
+data download. GitHub Pages publishes it from this repository once Pages is enabled.
+**Two-minute walkthrough:** [docs/walkthrough.md](docs/walkthrough.md).
+**Full research report:** [docs/research_report.md](docs/research_report.md).
+
+![Dashboard](docs/images/dashboard.png)
+
+## Results at a glance
+
+| Question | Answer (source) |
+|---|---|
+| Forecast error, 2025 test year | WAPE 10.3% (1 h), 12.1% (6 h, 24 h); seasonal naive 17.2% (`final_horizon.csv`) |
+| Better than baselines? | 0.670× seasonal naive (0.630-0.709), 0.796× 4-week median (0.753-0.838); both hold under a Bonferroni correction (`final_comparisons.csv`) |
+| Where it fails | Zones under 10 trips/h (38-109% WAPE; under a Poisson approximation most of that error is chance); Thanksgiving 17.5% and year-end 18.7% vs 11.2% on normal days |
+| Uncertainty | 80% band covered 79.3% in 2025; holiday coverage in the 2024 calibration experiments 75.8% |
+| Reproducible? | Re-run from commit `b79a298`: tuned parameters and all 33 tables identical (`reports/generated/reproduction/`) |
+| Fleet allocation (SIMULATED) | The forecast-driven LP served more demand than a static allocation in 5 of 7 seasonal windows (1.2-1.7 points less unmet), but not over the holidays |
+
+## Quick start (no data download)
+
+```bash
+git clone https://github.com/Xuyji/metropulse && cd metropulse
+uv sync --extra ml --extra tracking --extra opt --extra api --extra app --extra geo
+uv run pytest -m "not network"          # the offline test suite, on synthetic data, ~4 min
+python -m http.server -d site 8000      # then open http://127.0.0.1:8000
+```
+
+Every number in this README is in a committed file under `reports/generated/`. Re-running the
+pipeline itself needs the TLC data; see [Reproduction](#reproduction).
 
 ## Business problem
 
@@ -60,14 +81,20 @@ flowchart LR
   F -.-> M
   S --> A[FastAPI: provenance on every response]
   A --> UI[Streamlit: 6 pages]
+  G -->|2024 only| X[experiments: low-volume variants,<br/>interval calibration]
+  R --> P[reproduce: re-run from a commit,<br/>cell-by-cell comparison]
+  R --> W[site/index.html: static dashboard,<br/>GitHub Pages]
+  X --> W
+  F --> W
 ```
 
 - **Storage.** Parquet and DuckDB files; no database server. Every artifact is written through
   `metropulse.ops`: under a temporary name, moved into place only on success, and stamped with
   the git commit and a config hash.
 - **Code.** `src/metropulse/`: `warehouse.py`, `features.py`, `research.py`, `evaluation.py`,
-  `intervals.py`, `fleet.py`, `decision.py`, `contracts.py`, `api/`, `ui/`.
-- **Design records.** docs/architecture.md and 11 ADRs in docs/adr/.
+  `intervals.py`, `fleet.py`, `decision.py`, `contracts.py`, `experiments.py`, `reproduce.py`,
+  `site.py`, `api/`, `ui/`.
+- **Design records.** docs/architecture.md and 12 ADRs in docs/adr/.
 
 ## Dataset provenance
 
@@ -99,7 +126,8 @@ Manifest: `data/bronze/_manifest.json`. Warehouse counts: `reports/generated/act
   - Hyperparameter search (8 random trials) on three tuning folds (origins 2024-02/04/06).
   - Model selection on three disjoint folds (2024-08/10/12). Each fold: 364-day sliding training
     window, early stopping on its last 14 days, 28-day test window.
-  - **Final test: calendar 2025, scored once** after every choice was frozen. MLflow holds
+  - **Final test: calendar 2025, scored once** after every choice was frozen. It is now a
+    historical benchmark: later questions were answered on 2024 data (ADR-0012). MLflow holds
     exactly one final run per model.
 - **Baselines.**
   - Seasonal naive (same hour last week) and the median of the same hour over 4 weeks.
@@ -208,6 +236,50 @@ Where the intervals failed:
 
 Pickup wait time (601,694 test trips): coverage 0.785, rising to 0.797 with CQR per platform.
 
+## Follow-up experiments on 2024 data only (ADR-0012)
+
+After the original study, 2025 became a **historical benchmark**: it is not used to choose
+anything. Follow-up questions were tested on the development period:
+- `metropulse experiments` cuts the panel at 2024-12-31 before building features.
+- The adoption rules were written in code before the runs.
+- Failures are reported alongside successes.
+
+**Can error in low-volume zones (under 10 trips/h) be reduced?** No variant passed the rule.
+Model-selection folds 2024-08/10/12, 169,344 low-volume zone-hours; MAE ratio vs tuned LightGBM
+with Bonferroni-corrected simultaneous intervals over 12 comparisons
+(`reports/generated/actual/study/experiments/`):
+
+| Variant | Low-volume MAE ratio | Simultaneous interval | All-zone MAE ratio |
+|---|---|---|---|
+| Spatial pooling (mean of the 6 nearest zones' recent volume) | 0.9995 | 0.997-1.002 | **0.994** (0.988-0.998) |
+| Poisson loss instead of Tweedie | 1.014 | 1.009-1.019 | 1.003 |
+| Separate model for low-volume zones | 1.005 | 1.001-1.010 | 1.000 |
+| Hierarchical middle-out (borough forecast × 28-day zone share) | 1.286 | 1.230-1.334 | 1.003 |
+| Half middle-out, half LightGBM | 1.082 | 1.056-1.104 | 1.001 |
+| Negative binomial GLM | 1.308 | 1.286-1.331 | 1.229 |
+
+- **Little room to improve:** low-volume MAE is 1.28 trips against an approximate Poisson noise
+  floor of 1.12. If the model's forecast were the true mean and counts were Poisson, about 87% of
+  that error would be pure chance.
+- **Spatial pooling:** a small but significant gain over all zones (0.6%), not in the targeted
+  segment. It is a candidate for a future pre-registered test, not adopted after the fact.
+
+**Do holiday-aware or regime-aware intervals calibrate better?** Not under the rule. Thirteen
+monthly folds (Dec 2023 to Dec 2024), each band calibrated only on earlier months; 6.3 million
+zone-hours in the 11 evaluated months:
+
+| Method | Coverage, all | Near holidays | Interval score |
+|---|---|---|---|
+| Static per horizon × segment (current) | 81.7% | 75.8% | 69.66 |
+| Holiday-aware widening | 82.3% | 84.3% | 69.68 |
+| Most recent month only | 79.9% | 73.9% | 69.57 |
+| Poisson-scaled band | 81.6% | 72.8% | **61.75** |
+
+- **Poisson-scaled band:** the best interval score, but holiday coverage got worse. Coverage also
+  became uneven by zone size: 99% in near-empty zones, 78% in busy ones.
+- **Holiday-aware widening:** over-corrects (84.3%).
+- **Decision:** the static band stays, and 2025 was not re-scored.
+
 ## Optimization scenario results (SIMULATED)
 
 14 simulated days (2024-10-07..20), 263 zones and 10,413 hypothetical vehicles (enough for the
@@ -230,9 +302,42 @@ completed trips. Intervals are 95% bootstrap over days (`reports/generated/synth
 - **Not NYC outcomes:** these are comparisons inside a model, not wait times or savings
   (docs/decision_memo.md).
 
-## Dashboard
+### Across seasons, holidays and demand regimes (SIMULATED)
 
-Six Streamlit pages read everything through the API. Every panel names its source file and
+The same five policies on 91 days in seven windows, fall 2024 to fall 2025: Thanksgiving, the
+year-end holidays, the congestion-pricing launch, spring, summer, and two falls
+(`reports/generated/synthetic/study/fleet_windows/`). Each window is calibrated on its own
+previous 8 weeks and sizes the fleet for its own mean hour, so compare policies within a window.
+
+| Window | Unmet, point-forecast LP | Static minus point LP (points) | Scenario LP minus point LP |
+|---|---|---|---|
+| Fall 2024 | 27.2% | +1.71 [+1.28, +2.17] | -0.04 [-0.11, +0.03] |
+| Thanksgiving 2024 | 24.1% | +0.41 [-0.73, +1.38] | -0.19 [-0.38, -0.00] |
+| Year-end holidays 2024 | 20.3% | **-0.52 [-1.01, -0.08]** | -0.23 [-0.43, -0.02] |
+| Congestion-pricing launch 2025 | 26.3% | +1.17 [+0.81, +1.53] | **+0.50 [+0.34, +0.64]** |
+| Spring 2025 | 24.0% | +1.56 [+1.24, +1.90] | -0.02 [-0.17, +0.13] |
+| Summer 2025 | 23.8% | +1.55 [+1.38, +1.76] | +0.01 [-0.15, +0.17] |
+| Fall 2025 | 29.2% | +1.53 [+1.21, +1.91] | -0.01 [-0.09, +0.08] |
+
+- **Static allocation:** the forecast-driven LP beats it everywhere except the holidays. There
+  the optimizer's 4-week-median forecast is wrong and static allocation does as well or better.
+- **Modeling uncertainty:** the scenario LP helps a little over the holidays, hurts during the
+  congestion-pricing launch, and is neutral across all 91 days (+0.02 [-0.05, +0.09]).
+- **Sensitivity** (year-end and summer windows, 7 days each):
+  - The scenario LP helps when repositioning is cheap (summer, cost 0.1: -0.95 points) and hurts
+    when it is expensive (cost 2.0: +1.31).
+  - A larger fleet (1.25×) cuts unmet demand to 9-11%.
+  - The minimum-service rule for low-volume zones raises their service (summer 67% → 76%) with
+    no change in total unmet demand.
+- **Consistency check:** the fall 2024 window reproduces the original 14-day study exactly.
+
+## Dashboards
+
+- **Public static page:** `site/index.html`. It is built by `metropulse --profile study site` from
+  committed result files: inline SVG, no external scripts, 0.6 MB, no data download.
+  `.github/workflows/pages.yml` publishes it with GitHub Pages; this needs Settings > Pages >
+  Source: GitHub Actions on the repository.
+- **Full local app:** six Streamlit pages read everything through the API. Every panel names its source file and
 provenance class: historical observation, forecast, evaluation metric, or simulated scenario.
 
 | Executive overview | Forecasting lab |
@@ -242,6 +347,24 @@ provenance class: historical observation, forecast, evaluation metric, or simula
 | ![Geospatial](docs/images/geospatial.png) | ![Decision optimizer](docs/images/optimizer.png) |
 | **ML observability** | |
 | ![ML observability](docs/images/observability.png) | |
+
+## Reproducibility
+
+- **Run records.** Every run records the commit and whether the tree had uncommitted changes,
+  the config hash and seed, key package versions, the `uv.lock` hash and the hash of the bronze
+  manifest (which lists every source file's SHA-256). The study's `run.json` records this per
+  stage.
+- **Reproduction.** `metropulse --profile study reproduce` re-runs tuning, CV and the final stage
+  from a clean commit in a scratch directory, and compares every table cell by cell with the
+  stored results. At commit `b79a298` it gave identical tuned hyperparameters and **33 of 33
+  tables identical** (maximum relative difference 0; only wall-clock columns excluded),
+  `reports/generated/reproduction/b79a298/`. Re-running the final stage with an unchanged recipe
+  checks reproducibility; it selects nothing.
+- **Determinism.** Seeds come from config, sampling is a deterministic hash, and dependencies are
+  pinned in `uv.lock`.
+- **CI.** GitHub Actions runs lint, type checks and tests, a dependency audit and a secret scan,
+  and builds the Docker image, then checks that the container answers `/health`. All three jobs
+  passed on commit `3f82faf` (run 47987651254).
 
 ## Measured local performance
 
@@ -266,7 +389,7 @@ downloads and 32 GB of RAM.
 
 ```bash
 uv sync --extra ml --extra tracking --extra opt --extra api --extra app --extra geo
-uv run pytest -m "not network"                      # 180 offline tests, synthetic data
+uv run pytest -m "not network"                      # offline tests, synthetic data
 uv run metropulse --profile small ingest            # smoke run: 1 month, 1% sample
 uv run metropulse --profile small warehouse
 uv run metropulse --profile small reliability
@@ -275,6 +398,10 @@ uv run metropulse --profile study ingest            # 36 files, 17.6 GB
 uv run metropulse --profile study warehouse         # ~4.5 min here
 uv run metropulse --profile study research          # eda, tune, cv, ablation, final, persistence, report (~1.8 h here)
 uv run metropulse --profile study fleet             # SIMULATED policies + sensitivity
+uv run metropulse --profile study fleet --windows   # SIMULATED, 7 seasonal windows
+uv run metropulse --profile study experiments       # 2024-only follow-up experiments
+uv run metropulse --profile study reproduce         # re-run tune, cv, final; compare cell by cell
+uv run metropulse --profile study site              # rebuild site/index.html
 uv run metropulse --profile pilot ingest
 uv run metropulse --profile pilot warehouse
 uv run metropulse --profile pilot reliability
@@ -289,8 +416,8 @@ uv run python benchmarks/run.py                     # local benchmarks
 - **Dependencies.** Pinned in `uv.lock`.
 - **Comparison tables.** `research --stage compare` rebuilds them from cached predictions
   without refitting.
-- **Containers.** `docker compose up --build` is defined, but the image has never been built
-  locally (CI builds it).
+- **Containers.** `docker compose up --build` is defined. CI builds the image and checks that
+  it answers `/health`; it has not been built on the development machine (no Docker there).
 
 ## Limitations
 
@@ -301,25 +428,32 @@ uv run python benchmarks/run.py                     # local benchmarks
 - **Two companies, uneven geography.** Uber and Lyft only. Manhattan has 38.8% of trips, Staten
   Island 1.5%. Pooled metrics are dominated by busy zones, and relative error in low-volume
   zones is high (38% WAPE at 1-10 trips/h).
-- **One test year, one window per question.** The 2025 test is a single year. The reliability
-  run covers three winter months; the fleet study covers 14 October days.
+- **One test year.** The 2025 test is a single year, scored once; it is now a historical
+  benchmark. The follow-up experiments have less test data (three 28-day folds for point
+  forecasts, eleven months for intervals) and may miss small effects. The reliability run covers
+  three winter months.
 - **Hyperparameter search was small.** 8 random trials; some hit the 1,000-round cap.
 - **The simulator is a fluid model with assumed fleet size, costs and capacities.** Unmet demand
   is lost, not queued. Its absolute numbers mean nothing outside the model.
+- **The optimizer uses a 4-week-median forecast,** not the study's LightGBM, which is why
+  holidays defeat it.
 - **Engineering scope.**
-  - One machine, never deployed.
-  - Docker and the CI workflow have not run yet.
-  - Most research, reliability and fleet results were produced before the first commit, so
-    their run records carry `commit: null`. The regenerated comparison tables (commit
-    `f87cced`) and the benchmarks (`6b955ff`) carry a commit; `run.json` records it per stage.
+  - One machine, never deployed as a service; only the static dashboard is published.
+  - The original tuning, CV, final-test, reliability and single-window fleet records predate the
+    first commit (`commit: null`). The reproduction at `b79a298` re-created the forecasting
+    results from a committed tree with identical outputs. The experiments (`bc68cb0`), the fleet
+    windows (`5be3ab9`) and the benchmarks (`6b955ff`) were run at clean commits.
 
 ## Future research directions
 
 - **A public-data forecaster:** features restricted to data actually published at forecast
   time, to measure what the operator-view assumption is worth.
 - **Better forecasts in the optimizer:** feed LightGBM forecasts and its calibrated band into
-  the LP instead of the 4-week median, then test whether better forecasts change allocation
-  outcomes.
+  the LP instead of the 4-week median. The holiday windows show the forecast is the weak link.
+- **Spatial pooling, pre-registered:** it lowered all-zone error 0.6% in the 2024 experiments;
+  test it as a primary hypothesis on new data.
+- **Conditional calibration:** the Poisson-scaled band had the best interval score but uneven
+  coverage by zone size; a band scaled per segment and per holiday regime is the next candidate.
 - **Censoring-aware demand estimation:** for example, treat volume in supply-constrained hours
   as a lower bound.
 - **Hierarchical reconciliation** (MinT) across zone, borough and city instead of bottom-up sums.
@@ -330,7 +464,10 @@ uv run python benchmarks/run.py                     # local benchmarks
 
 ## Documentation
 
-- docs/research_report.md: the forecasting study.
+- docs/walkthrough.md: the project in two minutes.
+- docs/research_report.md: the forecasting study, the 2024 follow-up experiments, and the
+  reproduction.
+- docs/adr/0012-historical-benchmark-and-dev-experiments.md: why 2025 is no longer "untouched".
 - docs/decision_memo.md and docs/optimization.md: the fleet simulation.
 - docs/reliability.md and docs/monitoring.md: intervals and drift.
 - docs/data_limitations.md and docs/data_quality.md: what the data can and cannot measure.

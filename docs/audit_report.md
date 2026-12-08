@@ -66,8 +66,13 @@ disclosed).**
   - The comparison, persistence and report stages were re-run at `f87cced` (`dirty: false`).
     Their tables were byte-identical.
   - The full benchmarks were re-run at `6b955ff` (`dirty: false`).
-- **Still `commit: null`:** the tuning, CV, ablation, final-test, reliability and fleet records.
-  Re-running them costs hours and, for the final test, would be a second look at 2025.
+- **Still `commit: null`:** the original tuning, CV, ablation, final-test, reliability and
+  fleet records.
+- **Follow-up (2026-12-08): resolved for the forecasting results.** `metropulse reproduce`
+  re-ran tune, cv and final from a clean tree at `b79a298`. The tuned hyperparameters and all 33
+  result tables are identical (`reports/generated/reproduction/b79a298/`). Re-scoring 2025 with an
+  unchanged recipe selects nothing (ADR-0012). Ablation, reliability and the single-window fleet
+  study were not re-run; the fleet windows reproduce the original October results exactly.
 
 ### Medium
 

@@ -33,9 +33,23 @@ bootstrap over days; differences are paired vs the point-forecast LP. All 1,680 
 5. **Fleet size dominates everything:** unmet demand moves from ~42% (0.75x) to ~16% (1.25x).
    The oracle, which knows demand in advance, is only 1.7 points better than the point LP.
 
+## Update: seven seasonal windows (SIMULATED, 2026-12-08)
+The same policies were re-run on 91 days in seven windows, fall 2024 to fall 2025
+(`reports/generated/synthetic/study/fleet_windows/`). The October window above reproduces
+exactly. Elsewhere:
+- **Point LP vs static allocation.** The point LP's advantage holds in 5 of 7 windows (1.2-1.7
+  points less unmet). Over Thanksgiving it is not significant. Over the year-end holidays it
+  reverses: static allocation leaves 0.52 points less unmet (0.08-1.01), because the 4-week-median
+  forecast misses holiday demand.
+- **Scenario LP.** No effect over all 91 days (+0.02, -0.05 to +0.09). It helps a little over
+  the holidays and hurts during the congestion-pricing launch (+0.50).
+- **Sensitivity.** The minimum-service rule again costs no measurable unmet demand. The
+  scenario LP helps only with cheap repositioning.
+
 ## Recommendation (for further study, not deployment)
 Use the **point-forecast LP with minimum-service constraints** as the default policy in this
-simulator: lowest objective among implementable policies in most settings, zero violations,
+simulator outside holiday periods (over holidays, its forecast is the weak link; a static
+allocation did as well or better): lowest objective among implementable policies in most settings, zero violations,
 best low-volume service, cheap to solve. Treat the scenario LP as a cost-saving option only when
 repositioning is cheap. Before any real use: obtain actual supply data, model multi-hour
 repositioning, and validate against observed outcomes, none of which public data allows.

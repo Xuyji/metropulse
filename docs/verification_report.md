@@ -1,4 +1,58 @@
-# Verification report (2026-12-07)
+# Verification report
+
+## Final verification (2026-12-08)
+
+Run on the development desktop, on the working tree at the end of the portfolio-readiness
+round. The code under test was committed; only the documentation was uncommitted.
+
+### Passed
+
+| Check | How | Result |
+|---|---|---|
+| Lint, format | `ruff check .`, `ruff format --check .` | Clean; 102 files formatted |
+| Types | `mypy` (strict; `src`, `tests`, `app`) | No issues in 63 files |
+| Lockfile | `uv lock --check` | Consistent |
+| Offline tests | `pytest -m "not network"` | 198 passed; line coverage 96% |
+| Network test | `pytest -m network` (upstream TLC files reachable) | 1 passed |
+| Dependency vulnerabilities | `pip-audit 2.9.0` on locked runtime dependencies | None known |
+| Secrets | `detect-secrets 1.5.0` on every tracked file (hex-entropy detector off) | None |
+| Workflows | `actionlint 1.7.7` on `ci.yml` and `pages.yml` | No errors |
+| CI on GitHub | Actions run 47987651254 on commit `3f82faf` | `check`, `scan` and `image` all succeeded |
+| Docker image | CI `image` job: `docker build`, then the container answers `/health` | Succeeded on GitHub's runner |
+| Reproduction | `metropulse reproduce` at `b79a298` (clean tree), compared by the code at `c189a3e` | Tuned hyperparameters identical; 33/33 tables identical, max relative difference 0 |
+| Leakage review | Code review of every feature (docs/research_report.md, "Feature availability"), tests that tamper with future values, a test that experiments cannot see 2025 | No leakage found; one availability assumption (operator live feed) is disclosed |
+| Development experiments | `metropulse experiments` at `bc68cb0` (clean) | Ran; nothing adopted under the pre-registered rules; 2025 not used |
+| Multi-window fleet study | `metropulse fleet --windows` at `5be3ab9` (clean) | Ran; the fall 2024 window reproduces the original study exactly |
+| Dashboard | `metropulse site`; page opened in a browser and screenshotted | Renders: all sections, maps, zone explorer; no console errors |
+| Review fixes | Four findings (reproduction check, an unsupported sentence, script-tag escaping, dirty-build footer) | Fixed; a mutation probe confirmed each test fails without its fix |
+
+### Failed, or fixed in this round
+- **The reproduction check excused whole timing tables,** hiding real changes in tuning MAE or
+  boosting rounds (probed). It now excludes only wall-clock columns, and the real reproduction
+  was re-compared with the fixed check.
+- **Dashboard text asserted a conclusion before the data was in.** It is now computed from the
+  results.
+- **Zone names could close the page's data script.** They are now escaped and tested.
+- **Docs said "12 monthly folds, 10 months"** for the interval experiment. The true counts are 13
+  folds and 11 evaluated months. Corrected in the code docstring, the dashboard and ADR-0012.
+- **Hand-written captions about results** (the simulation summary) were replaced by captions
+  computed from the result files.
+
+### Untested
+- **GitHub Pages deployment.** `pages.yml` passes actionlint but has never run, and Pages must
+  first be enabled in the repository settings.
+- **CI on the commits made after `3f82faf`:** this round's work has not been pushed.
+- **Docker on the development machine:** not installed; only CI's build exists.
+- **Timings from this round:** the reproduction and the fleet study ran concurrently on a
+  machine that slept part of the time, so their wall-clock durations (14.4 h and 15.2 h) say
+  nothing about the code. The clean-machine benchmarks are in docs/benchmarks.md.
+
+### Known limitations
+See README, "Limitations". The most important: completed trips only; features assume an
+operator's live feed; one test year, now a historical benchmark; the simulated fleet rests on
+assumed supply and a 4-week-median forecast that fails on holidays.
+
+## Earlier verification (2026-12-07)
 
 What was checked at the end of the production-readiness and audit passes, how it was checked,
 and what was not. Commands were run on the development desktop (docs/benchmarks.md,
@@ -6,7 +60,7 @@ Environment). The checks below ran on the working tree before the first commit. 
 benchmarks and the regenerated comparison tables were later re-run at commits `6b955ff` and
 `f87cced`, on a clean tree.
 
-## Passed
+### Passed
 
 | Check | Command | Result |
 |---|---|---|
@@ -28,7 +82,7 @@ benchmarks and the regenerated comparison tables were later re-run at commits `6
 | Benchmarks | `uv run python benchmarks/run.py` | All 20 cases succeeded, twice: `20261207T012806Z` (before the first commit) and `20261207T041117Z` (commit `6b955ff`, clean tree) |
 | Dashboard | Streamlit on the `study` artifacts; five pages opened in a browser and screenshotted, and one scenario run (`docs/images/`) | Pages render; the scenario ran in 4.4 s |
 
-## Failed, or fixed during verification
+### Failed, or fixed during verification
 
 - **Fixed: unhandled API errors.** They produced no access-log line. They are now logged as 500
   at ERROR level (tested).
@@ -67,7 +121,7 @@ benchmarks and the regenerated comparison tables were later re-run at commits `6
   Each pair has the same file tree (`git rev-parse <commit>^{tree}`), so the code that produced
   a record is still exactly identifiable.
 
-## Untested
+### Untested
 
 - **Docker:** the image and `docker compose` (base and dev override) were never built or run;
   Docker is not installed on the development machine. The CI `image` job will be the first build.
@@ -87,7 +141,7 @@ benchmarks and the regenerated comparison tables were later re-run at commits `6
   pass (~1.8 h). Their outputs are from the earlier run. Only the comparison tables, the
   persistence check and the report were regenerated from cached predictions.
 
-## Known limitations
+### Known limitations
 
 See README, "Limitations", and docs/data_limitations.md. The most important:
 
@@ -97,7 +151,7 @@ See README, "Limitations", and docs/data_limitations.md. The most important:
 - The simulated fleet economics rest on an assumed fleet size and the 4-week-median forecast.
 - One machine, no deployment.
 
-## Recommended future work
+### Recommended future work
 
 1. Done: commits, regenerated comparison tables and benchmarks (see above). The next full
    study, reliability or fleet re-run will stamp the rest.
