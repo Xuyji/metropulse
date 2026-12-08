@@ -13,7 +13,8 @@ Point forecasts (the three model-selection folds, 2024-08/10/12):
 - shrink_half: an equal blend of the reference and middle_out for small zones;
 - negbin_glm: the count GLM from the same cross-validation run.
 
-Intervals (12 monthly rolling folds over 2024, tuned LightGBM refit each month): four ways to
+Intervals (13 monthly rolling folds, Dec 2023 to Dec 2024, tuned LightGBM refit each month; the
+first two months only provide calibration history, so Feb-Dec 2024 are evaluated): four ways to
 turn past residuals into an 80% band, each calibrated only on months before the one it covers.
 """
 

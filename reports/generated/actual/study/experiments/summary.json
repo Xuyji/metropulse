@@ -1,0 +1,48 @@
+{
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "bc68cb0ba7bac890ec20a27120e37bd3b1975b7a",
+    "dirty": false,
+    "config_sha256": "3f4c917a8112",
+    "seed": 20230101,
+    "profile": "study",
+    "uv_lock_sha256": "b6eb01fcaacd18236d7ab21d6593a6c31f7b60ed657d9e06af5c2f1fc92d8bd8",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "fa5b3d8794e6f424ba53862cfd39d320e0f25456bd261d1da5bf162b6fb83105",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-08T20:06:37+00:00"
+  },
+  "rule": "adopt a point-forecast variant only if its simultaneous (Bonferroni) interval for low-volume MAE ratio vs the reference is entirely below 1 and its all-zone interval is not entirely above 1; adopt an interval method only if it reduces the mean interval score and moves holiday coverage closer to 80% without moving overall coverage further from 80%",
+  "test_period_used": false,
+  "data_until": "2024-12-31",
+  "point": {
+    "adopted": [],
+    "family_size": 12
+  },
+  "intervals": {
+    "chosen": "static",
+    "months_evaluated": [
+      "2024-02",
+      "2024-03",
+      "2024-04",
+      "2024-05",
+      "2024-06",
+      "2024-07",
+      "2024-08",
+      "2024-09",
+      "2024-10",
+      "2024-11",
+      "2024-12"
+    ]
+  }
+}

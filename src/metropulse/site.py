@@ -465,7 +465,7 @@ def _experiments_html(exp: Path) -> str:
             "Interval score",
         ]
         chosen = summ.get("intervals", {}).get("chosen", "static")
-        html_ += ("<h3>Interval calibration, 12 monthly folds over 2024</h3><p>Each month's 80% band is calibrated only on "
+        html_ += ("<h3>Interval calibration, 11 evaluated months (Feb–Dec 2024)</h3><p>Each month's 80% band is calibrated only on "
                   f"earlier months. Chosen under the pre-registered rule: <b>{esc(chosen)}</b>.</p>"
                   + table(piv, {c: (lambda v: pct(v)) for c in piv.columns[1:4]} | {"Mean width": lambda v: f"{v:.1f}",
                                                                                     "Interval score": lambda v: f"{v:.2f}"})

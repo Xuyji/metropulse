@@ -37,7 +37,7 @@ into a tuning set while still calling it "untouched". Follow-up questions remain
 ## Consequences
 - The headline 2025 numbers keep their meaning: one look, decided in advance.
 - The 2024 experiments have less test data than 2025 (three 28-day folds for point forecasts,
-  ten evaluated months for intervals), so they can miss small effects. The reports say so.
+  eleven evaluated months for intervals), so they can miss small effects. The reports say so.
 - The interval experiment's monthly 2024 folds include the tuning folds' test months
   (Feb-Jun 2024), whose data helped choose the LightGBM hyperparameters. Absolute accuracy in
   those months is slightly optimistic. The calibration methods are compared on the same
