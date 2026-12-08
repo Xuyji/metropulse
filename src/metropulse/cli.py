@@ -44,6 +44,10 @@ def main(argv: list[str] | None = None) -> int:
         "--track", action="store_true", help="log the run to MLflow (needs --extra tracking)"
     )
     sub.add_parser("serving", help="build compact app artifacts (data/serving/<profile>/)")
+    ex = sub.add_parser(
+        "experiments", help="development-period experiments (2024 only; 2025 untouched)"
+    )
+    ex.add_argument("--kind", action="append", choices=["point", "intervals"], help="default: both")
     sub.add_parser(
         "reproduce",
         help="re-run tune, cv and final in a scratch dir and compare with the stored results",
@@ -74,6 +78,13 @@ def main(argv: list[str] | None = None) -> int:
         from metropulse.serving import build_serving
 
         print(json.dumps(build_serving(settings)))
+    elif args.command == "experiments":
+        from metropulse.experiments import run_experiments
+        from metropulse.serving import zones_geojson
+
+        geo = zones_geojson(settings.paths.data_dir / "bronze" / "taxi_zones.zip")
+        kinds = tuple(args.kind or ("point", "intervals"))
+        print(json.dumps(run_experiments(settings, geo, kinds), default=str))
     elif args.command == "reproduce":
         from metropulse.reproduce import reproduce
 
