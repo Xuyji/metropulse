@@ -15,8 +15,8 @@ from typing import Annotated, Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-Profile = Literal["small", "pilot", "study"]
-PROFILES: tuple[Profile, ...] = ("small", "pilot", "study")
+Profile = Literal["small", "pilot", "study", "extended"]
+PROFILES: tuple[Profile, ...] = ("small", "pilot", "study", "extended")
 Month = Annotated[str, StringConstraints(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
 
 # shortcut: assumes the src/ layout checkout; set METROPULSE_CONFIG_DIR when installed as a wheel.

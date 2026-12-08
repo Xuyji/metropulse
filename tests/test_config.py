@@ -12,7 +12,7 @@ def test_every_shipped_profile_loads(profile: str) -> None:
     s = load_settings(profile)
     assert s.profile == profile
     assert s.data.dataset == "fhvhv"
-    assert "2023-01" <= s.data.start_month <= s.data.end_month <= "2025-12"
+    assert "2023-01" <= s.data.start_month <= s.data.end_month <= "2026-10"
 
 
 def test_profile_overrides_base_but_keeps_unset_keys() -> None:

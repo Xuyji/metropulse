@@ -1,0 +1,39 @@
+# Phase 1 (ADR-0013): 2023-01..2026-10 (46 files). Development = 2023-2025, in which 2025 is a
+# historical benchmark of the original study, reused here only for model selection.
+# Unseen evaluation = 2026-01..2026-10, published after the original study and scored once,
+# after every Phase 1 choice is frozen.
+data:
+  start_month: "2023-01"
+  end_month: "2026-10"
+  sample_fraction: 1.0
+
+compute:
+  threads: 12
+  memory_limit: 20GB
+
+model:                       # reliability layer (not part of Phase 1)
+  horizons: [1, 6, 24]
+  train_end: 2025-10-31
+  calib_end: 2025-12-31
+
+stress_periods:
+  - {name: congestion_pricing_launch, start: 2025-01-05, end: 2025-01-18}
+  - {name: thanksgiving_2025, start: 2025-11-26, end: 2025-11-30}
+  - {name: year_end_holidays_2025, start: 2025-12-20, end: 2025-12-31}
+
+research:
+  horizons: [1, 6, 24]
+  dev_end: 2025-12-31
+  final_end: 2026-10-31
+  train_window_days: 364
+  validation_days: 14
+  fold_test_days: 28
+  tuning_origins: [2024-03-01, 2024-06-01, 2024-09-01]                 # Optuna search only
+  selection_origins: [2025-02-01, 2025-05-01, 2025-08-01, 2025-11-01]  # model selection only
+  ablation_origins: [2025-05-01, 2025-11-01]
+  refit_origins: [2026-04-01, 2026-07-01]
+  tuning_trials: 8
+  max_boosting_rounds: 1000
+  bootstrap_reps: 2000
+  bootstrap_block_days: 7
+  shap_sample: 50000

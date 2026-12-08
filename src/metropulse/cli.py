@@ -48,6 +48,16 @@ def main(argv: list[str] | None = None) -> int:
         "--track", action="store_true", help="log the run to MLflow (needs --extra tracking)"
     )
     sub.add_parser("serving", help="build compact app artifacts (data/serving/<profile>/)")
+    p1 = sub.add_parser(
+        "phase1", help="Phase 1 advanced forecasting (ADR-0013); run stages in order"
+    )
+    p1.add_argument(
+        "--stage", required=True, choices=["features", "hpo", "select", "drift", "holdout"]
+    )
+    p1.add_argument("--family", choices=["lightgbm", "xgboost", "catboost"], help="for --stage hpo")
+    p1.add_argument(
+        "--trials", type=int, help="override the pre-registered trial count (tests only)"
+    )
     sub.add_parser(
         "site", help="build the static public dashboard (site/index.html) from committed results"
     )
@@ -93,6 +103,30 @@ def main(argv: list[str] | None = None) -> int:
 
         path = build_site(settings, Path(__file__).resolve().parents[2] / "site")
         print(path, f"{path.stat().st_size / 1e6:.2f} MB")
+    elif args.command == "phase1":
+        from metropulse import phase1
+        from metropulse.serving import zones_geojson
+
+        geo = zones_geojson(settings.paths.data_dir / "bronze" / "taxi_zones.zip")
+        if args.stage == "holdout":
+            print(json.dumps(phase1.run_holdout(settings, geo), default=str))
+            return 0
+        frame = phase1.dev_frame(settings, geo)
+        if args.stage == "hpo":
+            if not args.family:
+                parser.error("--stage hpo needs --family")
+            print(
+                json.dumps(phase1.run_hpo(settings, frame, args.family, args.trials), default=str)
+            )
+        elif args.stage == "select":
+            print(json.dumps(phase1.run_select(settings, frame, geo)["winner"]))
+        elif args.stage == "drift":
+            winner = json.loads(
+                (phase1.out_dir(settings) / "select_summary.json").read_text("utf-8")
+            )["winner"]
+            print(json.dumps(phase1.run_drift(settings, frame, winner)["adopted_cadence"]))
+        else:
+            print(len(frame), "feature rows cached")
     elif args.command == "experiments":
         from metropulse.experiments import run_experiments
         from metropulse.serving import zones_geojson
