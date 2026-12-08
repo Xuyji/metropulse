@@ -395,6 +395,9 @@ def run_fold_candidates(settings: Settings, df: pd.DataFrame, fold: Fold, panel:
     shares = _shap_shares(models["lgb_incumbent"], valid, 50_000, settings.seed)
     kept = [f for f in FEATURES if shares[f] >= SHAP_KEEP]
     run("lgb_selected", "lightgbm", inc, kept)
+    costs[-1]["fit_seconds"] += costs[0][
+        "fit_seconds"
+    ]  # selecting the features needs the incumbent fit
 
     # Low-volume models: incumbent elsewhere.
     small_fit, small_valid = (
@@ -417,8 +420,12 @@ def run_fold_candidates(settings: Settings, df: pd.DataFrame, fold: Fold, panel:
     w = stack_weights if stack_weights is not None else np.full(3, 1 / 3)
     test["ens_stack"] = test[trio].to_numpy() @ w
     trio_cost = sum(c["fit_seconds"] for c in costs if c["candidate"] in trio)
-    costs += [{"fold": fold.name, "candidate": "ens_mean", "fit_seconds": trio_cost},
-              {"fold": fold.name, "candidate": "ens_stack", "fit_seconds": trio_cost, "weights": w.round(4).tolist()}]  # fmt: skip
+    trio_lat = sum(c["latency_ms_263"] for c in costs if c["candidate"] in trio)
+    trio_bytes = sum(c["model_bytes"] for c in costs if c["candidate"] in trio)
+    costs += [{"fold": fold.name, "candidate": "ens_mean", "fit_seconds": trio_cost,
+               "latency_ms_263": trio_lat, "model_bytes": trio_bytes},
+              {"fold": fold.name, "candidate": "ens_stack", "fit_seconds": trio_cost, "weights": w.round(4).tolist(),
+               "latency_ms_263": trio_lat, "model_bytes": trio_bytes}]  # fmt: skip
 
     # Hierarchy: incumbent zone forecasts + borough and city base models, reconciled per horizon.
     zone_valid = valid.assign(pred=predict(models["lgb_incumbent"], valid))
@@ -505,6 +512,57 @@ def _stack_weights(preds: list[pd.DataFrame]) -> np.ndarray | None:
     return np.asarray(w / w.sum() if w.sum() > 0 else np.full(3, 1 / 3))
 
 
+def decide_candidates(
+    comps: pd.DataFrame, cost: pd.DataFrame, acc: pd.DataFrame
+) -> tuple[list[dict[str, Any]], str]:
+    """ADOPT_RULE, applied mechanically. Returns per-candidate decisions and the winner."""
+    inc_fit = float(cost.loc[cost["candidate"] == "lgb_incumbent", "fit_seconds"].iloc[0])
+    decision = []
+    for cand in CANDIDATES:
+        cc = {str(k): {kk: float(vv) for kk, vv in v.items() if isinstance(vv, int | float)}
+              for k, v in comps[comps["candidate"] == cand].set_index("slice").to_dict("index").items()}  # fmt: skip
+        fit_s = float(cost.loc[cost["candidate"] == cand, "fit_seconds"].iloc[0])
+        heavy = fit_s > 3 * inc_fit
+        worse = [
+            cc.get(s, {}).get("fw_ci_low", float("nan")) > 1
+            for s in ("low-volume zones", "near holiday")
+        ]  # NaN: no rows
+        ok = cc["all zones"]["fw_ci_high"] < (0.99 if heavy else 1.0) and not any(worse)
+        mae = float(acc[(acc["slice"] == "all zones") & (acc["candidate"] == cand)]["mae"].iloc[0])
+        decision.append(
+            {"candidate": cand, "passes": bool(ok), "fit_time_ratio": fit_s / inc_fit, "mae": mae}
+        )
+    passing = sorted((d["mae"], d["candidate"]) for d in decision if d["passes"])
+    return decision, str(passing[0][1]) if passing else "lgb_incumbent"
+
+
+def choose_cadence(comps: list[dict[str, Any]]) -> str:
+    """CADENCE_RULE: the cadence with the lowest ratio among those whose simultaneous interval
+    against static lies entirely below 1; otherwise static."""
+    adopted = sorted(
+        (float(c["ratio"]), str(c["cadence"])) for c in comps if float(c["fw_ci_high"]) < 1
+    )
+    return adopted[0][1] if adopted else "static"
+
+
+def plan_trigger_origins(
+    start: date, end: date, recent_error: Any, validation_error: Any
+) -> list[date]:
+    """Weekly checks (Mondays): refit at the check when the current model's error over the 14 days
+    before it exceeds TRIGGER_RATIO x its validation error, at most once per TRIGGER_COOLDOWN_DAYS.
+    `recent_error(origin, t)` may only use targets observed before t; None = nothing observed."""
+    origins, current = [start], start
+    t = start + timedelta(days=(7 - start.weekday()) % 7 or 7)
+    while t <= end:
+        if (t - current).days >= TRIGGER_COOLDOWN_DAYS:
+            recent = recent_error(current, t)
+            if recent is not None and recent > TRIGGER_RATIO * validation_error(current):
+                origins.append(t)
+                current = t
+        t += timedelta(days=7)
+    return origins
+
+
 def run_select(settings: Settings, df: pd.DataFrame, geo: dict[str, Any]) -> dict[str, Any]:
     r = _research(settings)
     run_info = run_metadata(settings)
@@ -573,28 +631,7 @@ def evaluate_select(settings: Settings, pred: pd.DataFrame, costs: pd.DataFrame,
         cost = cost.merge(lat.groupby("candidate").agg(latency_ms_263=("latency_ms_263", "median"),
                                                        model_bytes=("model_bytes", "median")).reset_index(), how="left")  # fmt: skip
     cost.to_csv(out / "select_costs.csv", index=False)
-    inc_fit = float(cost.loc[cost["candidate"] == "lgb_incumbent", "fit_seconds"].iloc[0])
-    decision = []
-    for cand in CANDIDATES:
-        cc = {str(k): {kk: float(vv) for kk, vv in v.items() if isinstance(vv, int | float)}
-              for k, v in comps[comps["candidate"] == cand].set_index("slice").to_dict("index").items()}  # fmt: skip
-        fit_s = float(cost.loc[cost["candidate"] == cand, "fit_seconds"].iloc[0])
-        heavy = fit_s > 3 * inc_fit
-        worse = [
-            cc[s].get("fw_ci_low", float("nan")) > 1 for s in ("low-volume zones", "near holiday")
-        ]  # NaN: no rows
-        ok = cc["all zones"]["fw_ci_high"] < (0.99 if heavy else 1.0) and not any(worse)
-        mae = float(
-            acc_df[(acc_df["slice"] == "all zones") & (acc_df["candidate"] == cand)]["mae"].iloc[0]
-        )
-        decision.append(
-            {"candidate": cand, "passes": bool(ok), "fit_time_ratio": fit_s / inc_fit, "mae": mae}
-        )
-    dec = pd.DataFrame(decision)
-    passing = dec[dec["passes"]]
-    winner = (
-        str(passing.sort_values("mae")["candidate"].iloc[0]) if len(passing) else "lgb_incumbent"
-    )
+    decision, winner = decide_candidates(comps, cost, acc_df)
     shares = pd.DataFrame(
         [e["shares"] for e in extras], index=[f"fold{i + 1}" for i in range(len(extras))]
     )
@@ -732,28 +769,19 @@ def cadence_predictions(settings: Settings, df: pd.DataFrame, name: str, start: 
         "quarterly": scheduled(quarters),
         "monthly": scheduled(months),
     }
-    # Error-triggered: check every Monday; refit when the last 14 days' MAE (targets already
-    # observed at the check) exceeds TRIGGER_RATIO x the current model's validation MAE.
-    origins, current = [start], start
-    t = start + timedelta(days=(7 - start.weekday()) % 7 or 7)
-    while t <= end:
+
+    # Error-triggered (plan_trigger_origins): refit when recent error exceeds the model's own
+    # validation error, using only targets observed before each weekly check.
+    def recent_error(origin: date, t: date) -> float | None:
         window = (
             (period["target_date"] >= t - timedelta(days=14)) & (period["target_date"] < t)
         ).to_numpy()
-        if window.any() and (t - current).days >= TRIGGER_COOLDOWN_DAYS:
-            models, _, v_mae = model_at(current)
-            recent = float(
-                np.mean(
-                    np.abs(
-                        predict_recipe(models, period[window])
-                        - period.loc[window, "target"].to_numpy(float)
-                    )
-                )
-            )
-            if recent > TRIGGER_RATIO * v_mae:
-                origins.append(t)
-                current = t
-        t += timedelta(days=7)
+        if not window.any():
+            return None
+        y = period.loc[window, "target"].to_numpy(float)
+        return float(np.mean(np.abs(predict_recipe(model_at(origin)[0], period[window]) - y)))
+
+    origins = plan_trigger_origins(start, end, recent_error, lambda o: model_at(o)[2])
     out["triggered"] = scheduled(origins)
     out["trigger_origins"] = [str(o) for o in origins]
     out["rows"] = period
@@ -777,10 +805,7 @@ def run_drift(settings: Settings, df: pd.DataFrame, winner: str) -> dict[str, An
     reps = max(r.bootstrap_reps, math.ceil(20 / (alpha / 2)))
     comps: list[dict[str, Any]] = [{"cadence": c, **compare(p, c, "static", r.bootstrap_block_days, reps, settings.seed, alpha)}
              for c in ("quarterly", "monthly", "triggered")]  # fmt: skip
-    adopted = sorted(
-        (float(c["ratio"]), str(c["cadence"])) for c in comps if float(c["fw_ci_high"]) < 1
-    )
-    cadence = adopted[0][1] if adopted else "static"
+    cadence = choose_cadence(comps)
     p["month"] = pd.to_datetime(p["target_date"]).dt.strftime("%Y-%m")
     monthly = p.groupby("month").apply(
         lambda g: pd.Series({c: float(np.abs(g[c] - g["target"]).mean()) for c in ("static", "quarterly", "monthly", "triggered")}),
@@ -809,13 +834,17 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     """The single look at 2026-01..2026-10 (ADR-0013). Refuses to run twice."""
     r = _research(settings)
     out = out_dir(settings)
-    marker = out / "holdout.json"
-    if marker.exists():
-        raise RuntimeError(f"{marker} exists: the unseen period was already scored once (ADR-0013)")
+    marker, started = out / "holdout.json", out / "holdout_started.json"
+    for m in (marker, started):
+        if m.exists():
+            raise RuntimeError(f"{m} exists: the unseen period was already scored once (ADR-0013)")
     run_info = run_metadata(settings)
     winner = str(json.loads((out / "select_summary.json").read_text("utf-8"))["winner"])
     cadence = str(json.loads((out / "drift_summary.json").read_text("utf-8"))["adopted_cadence"])
     recipe = winner if winner in CADENCE_RECIPES else "lgb_incumbent"
+    # Written before any 2026 value is read: a crash after this point cannot be followed by a
+    # silent second attempt (re-running needs this file removed by hand, and saying so).
+    write_json(started, {"winner": winner, "cadence": cadence, "run": run_info})
     df = feature_frame(settings, geo, r.final_end)
     start = r.dev_end + timedelta(days=1)
     inc = cadence_predictions(settings, df, "lgb_incumbent", start, r.final_end, {})

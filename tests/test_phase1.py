@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 from pathlib import Path
 from typing import Any
@@ -73,6 +74,13 @@ def test_phase1_stages_run_in_order_and_holdout_runs_once(phase1_settings: Setti
     assert {"lgb_incumbent", "seasonal_naive"} <= set(acc["model"])
     with pytest.raises(RuntimeError, match="already scored once"):
         phase1.run_holdout(s, geo)
+    final = phase1.out_dir(s) / "holdout.json"
+    final.rename(
+        final.with_suffix(".bak")
+    )  # even without the final marker, the start marker blocks
+    with pytest.raises(RuntimeError, match="holdout_started"):
+        phase1.run_holdout(s, geo)
+    final.with_suffix(".bak").rename(final)
     report = phase1.write_report(s).read_text("utf-8")
     for section in (
         "Optuna search",
@@ -92,3 +100,105 @@ def test_stack_weights_are_a_convex_combination() -> None:
     w = phase1._stack_weights([p])
     assert w is not None and np.isclose(w.sum(), 1) and (w >= 0).all() and w[0] > w[2]
     assert phase1._stack_weights([]) is None
+
+
+def _rule_inputs(rows: dict[str, dict[str, tuple[float, float]]], fit: dict[str, float],
+                 mae: dict[str, float]) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:  # fmt: skip
+    """rows: candidate -> slice -> (fw_ci_low, fw_ci_high); other candidates get a neutral row."""
+    comps, cost, acc = [], [{"candidate": "lgb_incumbent", "fit_seconds": 100.0}], []
+    for cand in phase1.CANDIDATES:
+        for sl in ("all zones", "low-volume zones", "near holiday"):
+            lo, hi = rows.get(cand, {}).get(sl, (0.98, 1.02))
+            comps.append(
+                {
+                    "slice": sl,
+                    "candidate": cand,
+                    "ratio": (lo + hi) / 2,
+                    "fw_ci_low": lo,
+                    "fw_ci_high": hi,
+                }
+            )
+        cost.append({"candidate": cand, "fit_seconds": fit.get(cand, 100.0)})
+        acc.append({"slice": "all zones", "candidate": cand, "mae": mae.get(cand, 12.0)})
+    return pd.DataFrame(comps), pd.DataFrame(cost), pd.DataFrame(acc)
+
+
+@pytest.mark.parametrize(
+    ("rows", "fit", "mae", "winner"),
+    [
+        ({}, {}, {}, "lgb_incumbent"),  # nothing clearly better: the incumbent stays
+        ({"lgb_optuna": {"all zones": (0.95, 0.99)}}, {}, {}, "lgb_optuna"),
+        (
+            {"lgb_optuna": {"all zones": (0.95, 0.99), "near holiday": (1.01, 1.10)}},
+            {},
+            {},
+            "lgb_incumbent",
+        ),
+        (
+            {"lgb_optuna": {"all zones": (0.95, 0.99), "low-volume zones": (1.01, 1.10)}},
+            {},
+            {},
+            "lgb_incumbent",
+        ),
+        (
+            {"cat_optuna": {"all zones": (0.97, 0.995)}},
+            {"cat_optuna": 400.0},
+            {},
+            "lgb_incumbent",
+        ),  # heavy: needs < 0.99
+        ({"cat_optuna": {"all zones": (0.96, 0.985)}}, {"cat_optuna": 400.0}, {}, "cat_optuna"),
+        (
+            {"lgb_optuna": {"all zones": (0.95, 0.99)}, "xgb_optuna": {"all zones": (0.94, 0.98)}},
+            {},
+            {"lgb_optuna": 11.5, "xgb_optuna": 11.7},
+            "lgb_optuna",
+        ),  # several pass: lowest MAE wins
+    ],
+)
+def test_adoption_rule_is_applied_mechanically(
+    rows: dict[str, dict[str, tuple[float, float]]],
+    fit: dict[str, float],
+    mae: dict[str, float],
+    winner: str,
+) -> None:
+    _, decided = phase1.decide_candidates(*_rule_inputs(rows, fit, mae))
+    assert decided == winner
+
+
+def test_adoption_rule_ignores_an_empty_slice() -> None:
+    comps, cost, acc = _rule_inputs({"lgb_optuna": {"all zones": (0.95, 0.99)}}, {}, {})
+    comps = comps[comps["slice"] != "near holiday"]  # no holiday rows at all
+    assert phase1.decide_candidates(comps, cost, acc)[1] == "lgb_optuna"
+
+
+def test_cadence_rule() -> None:
+    def c(name: str, ratio: float, hi: float) -> dict[str, Any]:
+        return {"cadence": name, "ratio": ratio, "fw_ci_high": hi}
+
+    assert phase1.choose_cadence([c("quarterly", 0.99, 1.01), c("monthly", 0.98, 1.0)]) == "static"
+    assert (
+        phase1.choose_cadence([c("quarterly", 0.99, 0.995), c("monthly", 0.97, 0.99)]) == "monthly"
+    )
+
+
+def test_trigger_refits_only_after_real_degradation_and_cooldown() -> None:
+    from datetime import date, timedelta
+
+    start, end = date(2025, 1, 1), date(2025, 3, 31)
+    bad_from = date(2025, 2, 10)
+    seen: list[tuple[date, date]] = []
+
+    def recent(origin: date, t: date) -> float:
+        seen.append((origin, t))
+        return 15.0 if t >= bad_from and origin < bad_from else 10.0
+
+    origins = phase1.plan_trigger_origins(start, end, recent, lambda o: 10.0)
+    assert origins[0] == start and origins[1] >= bad_from  # no refit before the error rose
+    assert all((b - a).days >= phase1.TRIGGER_COOLDOWN_DAYS for a, b in itertools.pairwise(origins))
+    assert all(
+        t.weekday() == 0 and (t - o) >= timedelta(days=phase1.TRIGGER_COOLDOWN_DAYS)
+        for o, t in seen
+    )
+    assert phase1.plan_trigger_origins(start, end, lambda o, t: 11.4, lambda o: 10.0) == [
+        start
+    ]  # below 1.15x
