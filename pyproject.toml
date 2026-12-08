@@ -64,6 +64,7 @@ ignore = ["E501"]  # ruff format owns line length; long SQL strings and fmt: ski
 "tests/*" = ["DTZ001"]
 "src/metropulse/warehouse.py" = ["DTZ001"]
 "src/metropulse/api/main.py" = ["B008"]  # FastAPI declares parameters via Query()/Path() defaults
+"src/metropulse/site.py" = ["RUF001"]  # en dashes and the multiplication sign are intended typography in the public page
 
 [tool.mypy]
 python_version = "3.12"

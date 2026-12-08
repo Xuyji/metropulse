@@ -47,6 +47,9 @@ def main(argv: list[str] | None = None) -> int:
         "--track", action="store_true", help="log the run to MLflow (needs --extra tracking)"
     )
     sub.add_parser("serving", help="build compact app artifacts (data/serving/<profile>/)")
+    sub.add_parser(
+        "site", help="build the static public dashboard (site/index.html) from committed results"
+    )
     ex = sub.add_parser(
         "experiments", help="development-period experiments (2024 only; 2025 untouched)"
     )
@@ -81,6 +84,13 @@ def main(argv: list[str] | None = None) -> int:
         from metropulse.serving import build_serving
 
         print(json.dumps(build_serving(settings)))
+    elif args.command == "site":
+        from pathlib import Path
+
+        from metropulse.site import build as build_site
+
+        path = build_site(settings, Path(__file__).resolve().parents[2] / "site")
+        print(path, f"{path.stat().st_size / 1e6:.2f} MB")
     elif args.command == "experiments":
         from metropulse.experiments import run_experiments
         from metropulse.serving import zones_geojson

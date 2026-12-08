@@ -1,0 +1,78 @@
+"""The static dashboard: escaping, provenance labels, and a full build from minimal inputs."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from metropulse.config import Settings
+from metropulse.site import build_site, choropleth, hbars, interval_plot
+
+
+def _geo() -> dict[str, Any]:
+    feats = []
+    for z in range(1, 4):
+        x = -74.0 + 0.02 * z
+        ring = [[x, 40.7], [x + 0.01, 40.7], [x + 0.01, 40.71], [x, 40.71], [x, 40.7]]
+        feats.append({"type": "Feature", "properties": {"LocationID": z, "zone": f"Z<{z}>", "borough": "B"},
+                      "geometry": {"type": "Polygon", "coordinates": [ring]}})  # fmt: skip
+    return {"type": "FeatureCollection", "features": feats}
+
+
+def test_chart_text_is_escaped_and_missing_zones_are_hatched() -> None:
+    svg = hbars([("<script>", 1.0, "tip & <b>")], str)
+    assert "<script>" not in svg and "&lt;script&gt;" in svg and "tip &amp; &lt;b&gt;" in svg
+    m = choropleth(_geo(), {1: 1.0, 2: 2.0}, str, "t")
+    assert m.count('fill="url(#hatch)"') == 1 and "Z&lt;3&gt;" in m
+
+
+def test_interval_plot_clamps_to_axis() -> None:
+    row = {
+        "label": "a",
+        "ratio": 2.0,
+        "ci_low": 1.9,
+        "ci_high": 2.1,
+        "fw_ci_low": 1.8,
+        "fw_ci_high": 2.2,
+    }
+    svg = interval_plot([row], width=640, lo=0.5, hi=1.2)
+    assert 'cx="620.0"' in svg  # right edge (330 label + 290 plot): off-scale values sit on it
+
+
+def test_build_site_from_minimal_results(app_settings: Settings, tmp_path: Path) -> None:
+    s = app_settings.model_copy(
+        update={
+            "paths": app_settings.paths.model_copy(update={"reports_dir": tmp_path / "reports"})
+        }
+    )
+    res = s.paths.reports_dir / "generated" / "actual" / s.profile / "research"
+    res.mkdir(parents=True)
+    models = ["seasonal_naive", "hist_median_4wk", "negbin_glm", "lgb_tuned"]
+    pd.DataFrame([{"model": m, "horizon": h, "n": 10, "mae": 1.0 + i, "wape": 0.1 + 0.01 * i}
+                  for i, m in enumerate(models) for h in (1, 6, 24)]).to_csv(res / "final_horizon.csv", index=False)  # fmt: skip
+    pd.DataFrame([{"horizon": "all", "model": "lgb_tuned", "reference": r, "ratio": 0.7, "ci_low": 0.65,
+                   "ci_high": 0.75, "fw_ci_low": 0.6, "fw_ci_high": 0.8} for r in ("seasonal_naive", "negbin_glm")]
+                 ).to_csv(res / "final_comparisons.csv", index=False)  # fmt: skip
+    pd.DataFrame([{"segment": sg, "model": "lgb_tuned", "n": 5, "mae": 1.0, "wape": 0.2}
+                  for sg in ("over_50_per_h", "under_1_per_h")]).to_csv(res / "final_segment.csv", index=False)  # fmt: skip
+    pd.DataFrame([{"stress": st, "model": m, "wape": 0.1} for st in ("normal", "thanksgiving_2025")
+                  for m in ("lgb_tuned", "seasonal_naive")]).to_csv(res / "final_stress.csv", index=False)  # fmt: skip
+    pd.DataFrame({"zone": [1, 2], "model": "lgb_tuned", "wape": [0.1, np.nan]}).to_csv(
+        res / "final_zone.csv", index=False
+    )
+    (res.parent / "warehouse_run.json").write_text(
+        json.dumps({"input_rows": 1234}), encoding="utf-8"
+    )
+    path = build_site(s, _geo(), tmp_path / "site")
+    page = path.read_text("utf-8")
+    for label in ("Historical observation", "Evaluation of a past period", "Development experiment (2024 data only)",
+                  "SIMULATED scenario"):  # fmt: skip
+        assert label in page
+    assert "have not been run for this build" in page and "has not been run for this build" in page
+    assert "https://" not in page.split("<footer>")[0]  # no external resources are loaded
+    data = json.loads(page.split('type="application/json">')[1].split("</script>")[0])
+    assert data["zones"] and data["windows"]
