@@ -170,7 +170,11 @@ def test_cli_end_to_end_writes_versioned_artifacts_and_json_logs(
     out = s.paths.reports_dir / "generated" / "actual" / s.profile
     for f in (out / "warehouse_run.json", out / "reliability" / "summary.json"):
         run = json.loads(f.read_text("utf-8"))["run"]
-        assert {"metropulse", "commit", "config_sha256", "python", "generated_at"} <= set(run)
+        assert {"metropulse", "commit", "config_sha256", "seed", "uv_lock_sha256", "packages",
+                "bronze_manifest_sha256", "python", "generated_at"} <= set(run)  # fmt: skip
+        assert (
+            run["uv_lock_sha256"] and run["packages"]["lightgbm"] and run["bronze_manifest_sha256"]
+        )
 
 
 @pytest.fixture

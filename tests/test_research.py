@@ -405,3 +405,33 @@ def test_cli_stage_names_match_the_study() -> None:
     from metropulse.study import ALL_STAGES
 
     assert tuple(RESEARCH_STAGES) == ALL_STAGES
+
+
+def test_compare_tables_flags_any_difference(tmp_path: Path) -> None:
+    from metropulse.reproduce import compare_tables
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    base = pd.DataFrame({"model": ["x", "y"], "mae": [1.0, np.nan]})
+    for name, other in {"same.csv": base, "moved.csv": base.assign(mae=[1.0 + 1e-6, np.nan]),
+                        "nan.csv": base.assign(mae=[1.0, 2.0])}.items():  # fmt: skip
+        base.to_csv(a / name, index=False)
+        other.to_csv(b / name, index=False)
+    res = compare_tables(a, b).set_index("table")
+    assert res.loc["same.csv", "identical"] and res.loc["same.csv", "max_rel_diff"] == 0
+    assert not res.loc["moved.csv", "identical"]
+    assert not res.loc["nan.csv", "identical"] and res.loc["nan.csv", "max_rel_diff"] == float(
+        "inf"
+    )
+
+
+def test_reproduce_matches_a_stored_study_exactly(study_settings: Settings, tmp_path: Path) -> None:
+    from metropulse.reproduce import reproduce
+
+    run_study(study_settings, ("tune", "cv", "final"), track=False)
+    res = reproduce(study_settings, out_root=tmp_path / "repro")
+    assert res["best_params_identical"]
+    assert res["tables_compared"] > 20 and res["tables_identical"] == res["tables_compared"], [
+        t for t in res["tables"] if not t["identical"]
+    ]

@@ -44,6 +44,10 @@ def main(argv: list[str] | None = None) -> int:
         "--track", action="store_true", help="log the run to MLflow (needs --extra tracking)"
     )
     sub.add_parser("serving", help="build compact app artifacts (data/serving/<profile>/)")
+    sub.add_parser(
+        "reproduce",
+        help="re-run tune, cv and final in a scratch dir and compare with the stored results",
+    )
     args = parser.parse_args(argv)
 
     settings = load_settings(args.profile)
@@ -70,6 +74,12 @@ def main(argv: list[str] | None = None) -> int:
         from metropulse.serving import build_serving
 
         print(json.dumps(build_serving(settings)))
+    elif args.command == "reproduce":
+        from metropulse.reproduce import reproduce
+
+        res = reproduce(settings)
+        print(json.dumps({k: res[k] for k in ("commit", "dirty", "best_params_identical",
+                                              "tables_compared", "tables_identical")}))  # fmt: skip
     elif args.command == "fleet":
         from metropulse.decision import run_fleet_study
         from metropulse.od import build_od

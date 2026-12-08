@@ -22,6 +22,7 @@ import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
@@ -82,10 +83,43 @@ def config_hash(settings: Settings) -> str:
     return hashlib.sha256(settings.model_dump_json().encode()).hexdigest()[:12]
 
 
+KEY_PACKAGES = (
+    "duckdb",
+    "pyarrow",
+    "pandas",
+    "numpy",
+    "lightgbm",
+    "statsmodels",
+    "scipy",
+    "ortools",
+)
+_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _file_sha256(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
+def _versions() -> dict[str, str | None]:
+    out: dict[str, str | None] = {}
+    for name in KEY_PACKAGES:
+        try:
+            out[name] = version(name)
+        except PackageNotFoundError:
+            out[name] = None  # optional extra not installed
+    return out
+
+
 def run_metadata(settings: Settings) -> dict[str, Any]:
+    """Everything needed to tie a result to its inputs: code (commit, dirty flag), config (hash
+    and seed), dependencies (key versions plus the uv.lock hash that pins all of them) and data
+    (hash of the bronze manifest, which lists every source file's SHA-256)."""
     return {"metropulse": __version__, **git_commit(), "config_sha256": config_hash(settings),
-            "profile": settings.profile, "python": platform.python_version(),
-            "platform": platform.platform(), "generated_at": datetime.now(UTC).isoformat(timespec="seconds")}  # fmt: skip
+            "seed": settings.seed, "profile": settings.profile,
+            "uv_lock_sha256": _file_sha256(_ROOT / "uv.lock"), "packages": _versions(),
+            "bronze_manifest_sha256": _file_sha256(settings.paths.data_dir / "bronze" / "_manifest.json"),
+            "python": platform.python_version(), "platform": platform.platform(),
+            "generated_at": datetime.now(UTC).isoformat(timespec="seconds")}  # fmt: skip
 
 
 @contextmanager
