@@ -451,6 +451,13 @@ def test_reproduce_matches_a_stored_study_exactly(study_settings: Settings, tmp_
 
     run_study(study_settings, ("tune", "cv", "final"), track=False)
     res = reproduce(study_settings, out_root=tmp_path / "repro")
+    again = reproduce(
+        study_settings, out_root=tmp_path / "repro", compare_only=True
+    )  # re-compare, no re-run
+    assert (
+        again["tables_identical"] == res["tables_identical"]
+        and again["run_commit"] == res["run_commit"]
+    )
     assert res["best_params_identical"]
     assert res["tables_compared"] > 20 and res["tables_identical"] == res["tables_compared"], [
         t for t in res["tables"] if not t["identical"]

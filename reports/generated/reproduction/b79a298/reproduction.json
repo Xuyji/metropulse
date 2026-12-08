@@ -1,0 +1,268 @@
+{
+  "commit": "b79a298214bd7997ecf3ad441b7b8ce156f8a857",
+  "dirty": false,
+  "stages": [
+    "tune",
+    "cv",
+    "final"
+  ],
+  "best_params_identical": true,
+  "tables_compared": 33,
+  "tables_identical": 33,
+  "tables": [
+    {
+      "table": "cv_borough.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_comparisons.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_fold.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_fold_horizon.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_hierarchy.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_horizon.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_hour_period.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_log_score.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_mase.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_overall.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_segment.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_stress.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "cv_timings.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.3671196687959263,
+      "identical": true,
+      "note": "contains wall-clock timings"
+    },
+    {
+      "table": "cv_zone.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_borough.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_comparisons.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_fold.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_fold_horizon.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_hierarchy.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_horizon.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_hour_period.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_log_score.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_mase.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_month.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_overall.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_segment.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_shap.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_stress.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_timings.csv",
+      "same_shape": true,
+      "max_rel_diff": 1176.1473991341213,
+      "identical": true,
+      "note": "contains wall-clock timings"
+    },
+    {
+      "table": "final_week.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "final_zone.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "tuning_summary.csv",
+      "same_shape": true,
+      "max_rel_diff": 0.0,
+      "identical": true,
+      "note": ""
+    },
+    {
+      "table": "tuning_trials.csv",
+      "same_shape": true,
+      "max_rel_diff": 1.4779768189489857,
+      "identical": true,
+      "note": "contains wall-clock timings"
+    }
+  ],
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "b79a298214bd7997ecf3ad441b7b8ce156f8a857",
+    "dirty": false,
+    "config_sha256": "8fd7959adcda",
+    "seed": 20230101,
+    "profile": "study",
+    "uv_lock_sha256": "b6eb01fcaacd18236d7ab21d6593a6c31f7b60ed657d9e06af5c2f1fc92d8bd8",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "fa5b3d8794e6f424ba53862cfd39d320e0f25456bd261d1da5bf162b6fb83105",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-08T04:43:52+00:00"
+  }
+}

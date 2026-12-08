@@ -83,33 +83,42 @@ def compare_tables(original: Path, rerun: Path, rtol: float = 1e-9) -> pd.DataFr
     return pd.DataFrame(rows)
 
 
-def reproduce(settings: Settings, out_root: Path | None = None) -> dict[str, Any]:
+def reproduce(
+    settings: Settings, out_root: Path | None = None, compare_only: bool = False
+) -> dict[str, Any]:
+    """Re-run tune, cv and final from a committed tree (or, with compare_only, re-use the scratch
+    outputs of an earlier run in out_root) and compare them with the stored results."""
     from metropulse.study import run_study
 
     code = git_commit()
     short = (code["commit"] or "uncommitted")[:7]
     root = out_root or settings.paths.data_dir / "reproduction" / short
-    s = _scratch(settings, root)
-    log("reproduce.start", commit=code["commit"], dirty=code["dirty"], root=str(root))
-    run_study(s, STAGES, track=False)
+    s = _scratch(settings, root) if not compare_only else settings.model_copy(update={"paths": settings.paths.model_copy(
+        update={"data_dir": root / "data", "reports_dir": root / "reports"})})  # fmt: skip
+    if not compare_only:
+        log("reproduce.start", commit=code["commit"], dirty=code["dirty"], root=str(root))
+        run_study(s, STAGES, track=False)
     original = settings.paths.reports_dir / "generated" / "actual" / settings.profile / "research"
     rerun = s.paths.reports_dir / "generated" / "actual" / settings.profile / "research"
     table = compare_tables(original, rerun)
     best_same = json.loads((original / "best_params.json").read_text("utf-8")) == json.loads(
         (rerun / "best_params.json").read_text("utf-8")
     )
-    report_dir = settings.paths.reports_dir / "generated" / "reproduction" / short
+    stage_runs = json.loads((rerun / "run.json").read_text("utf-8"))["stage_runs"]
+    run_commit = (stage_runs["final"]["commit"] or "uncommitted")[:7]
+    report_dir = settings.paths.reports_dir / "generated" / "reproduction" / run_commit
     result = {
-        "commit": code["commit"], "dirty": code["dirty"], "stages": list(STAGES),
+        "run_commit": stage_runs["final"]["commit"], "run_dirty": stage_runs["final"]["dirty"],
+        "compared_at_commit": code["commit"], "compared_dirty": code["dirty"], "stages": list(STAGES),
         "best_params_identical": best_same,
         "tables_compared": len(table), "tables_identical": int(table["identical"].sum()),
-        "tables": table.to_dict("records"),
-        "run": json.loads((rerun / "run.json").read_text("utf-8"))["stage_runs"]["final"],
+        "tables": table.to_dict("records"), "run": stage_runs["final"],
     }  # fmt: skip
     write_json(report_dir / "reproduction.json", result)
-    lines = [f"# Reproduction of the forecasting study at `{short}`", "",
-             f"- Stages re-run: {', '.join(STAGES)} (ablation and EDA not re-run).",
-             f"- Tree dirty at start: {code['dirty']}.",
+    lines = [f"# Reproduction of the forecasting study at `{run_commit}`", "",
+             f"- Stages re-run: {', '.join(STAGES)} (ablation and EDA not re-run), at commit `{run_commit}`, "
+             f"tree dirty at start: {stage_runs['final']['dirty']}.",
+             f"- Compared with the stored results by the code at commit `{short}` (dirty: {code['dirty']}).",
              f"- Tuned hyperparameters identical: {best_same}.",
              f"- Tables identical: {result['tables_identical']} of {result['tables_compared']}"
              " (wall-clock columns excluded; every other cell compared).", "",

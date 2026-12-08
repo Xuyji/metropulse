@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from metropulse.config import PROFILES, load_settings
 from metropulse.sources import planned_urls
@@ -54,9 +55,12 @@ def main(argv: list[str] | None = None) -> int:
         "experiments", help="development-period experiments (2024 only; 2025 untouched)"
     )
     ex.add_argument("--kind", action="append", choices=["point", "intervals"], help="default: both")
-    sub.add_parser(
+    rp = sub.add_parser(
         "reproduce",
         help="re-run tune, cv and final in a scratch dir and compare with the stored results",
+    )
+    rp.add_argument(
+        "--from", dest="from_dir", help="only compare: re-use an earlier run's scratch dir"
     )
     args = parser.parse_args(argv)
 
@@ -85,8 +89,6 @@ def main(argv: list[str] | None = None) -> int:
 
         print(json.dumps(build_serving(settings)))
     elif args.command == "site":
-        from pathlib import Path
-
         from metropulse.site import build as build_site
 
         path = build_site(settings, Path(__file__).resolve().parents[2] / "site")
@@ -101,8 +103,12 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "reproduce":
         from metropulse.reproduce import reproduce
 
-        res = reproduce(settings)
-        print(json.dumps({k: res[k] for k in ("commit", "dirty", "best_params_identical",
+        res = reproduce(
+            settings,
+            Path(args.from_dir) if args.from_dir else None,
+            compare_only=bool(args.from_dir),
+        )
+        print(json.dumps({k: res[k] for k in ("run_commit", "compared_at_commit", "best_params_identical",
                                               "tables_compared", "tables_identical")}))  # fmt: skip
     elif args.command == "fleet":
         from metropulse.decision import run_fleet_study
