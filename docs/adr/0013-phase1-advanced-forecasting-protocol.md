@@ -112,3 +112,10 @@ Timed on the first tuning fold (6,626,022 training rows; one fit at a fixed mid-
 3. **Round cap binding.** The shared 1,000-round cap binds for LightGBM and XGBoost at a 0.1
    learning rate. It stays part of the equal compute budget, and rounds are recorded for every
    fit.
+
+## Amendment made before any holdout result existed (2026-12-09)
+4. **One holdout for Phases 1 and 2.** Phase 2 (ADR-0014) changes the model after Phase 1. If
+   2026 were scored now, Phase 2 would have no unseen period left, because TLC's next month
+   appears only around late January 2027. The 2026-01..2026-10 period is therefore scored once,
+   after both phases' choices are frozen. The holdout stage refuses to run until the Phase 2
+   decision file exists. Nothing about 2026 had been computed when this was decided.
