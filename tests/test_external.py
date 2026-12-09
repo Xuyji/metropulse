@@ -207,11 +207,14 @@ def test_rain_uses_the_hourly_maximum_of_accumulating_reports(tmp_path: Path) ->
 
 
 def test_flight_times_of_2400_and_overnight_arrivals(tmp_path: Path) -> None:
-    csv = ("FlightDate,Origin,Dest,CRSDepTime,CRSArrTime\n"
-           "2025-01-01,JFK,LAX,2400,0300\n"      # midnight departure: next day 00:00
-           "2025-01-01,ORD,LGA,2300,0030\n"      # lands after midnight: next day 00:00
-           "2025-01-01,BOS,JFK,2200,2400\n"      # lands at 2400: next day 00:00
-           "2025-01-01,JFK,MIA,0815,1130\n")  # fmt: skip
+    csv = (
+        "FlightDate,Origin,Dest,CRSDepTime,CRSArrTime\n"
+        "2025-01-01,JFK,LAX,2400,0300\n"  # midnight departure: next day 00:00
+        "2025-01-01,ORD,LGA,2300,0030\n"  # lands after midnight: next day 00:00
+        "2025-01-01,BOS,JFK,2200,2400\n"  # lands at 2400: next day 00:00
+        "2025-01-01,JFK,MIA,0815,1130\n"
+        "2025-01-31,ORD,JFK,2300,0130\n"
+    )  # fmt: skip  (lands 1 Feb: not fetched)
     p = tmp_path / "bts" / "2025-01.zip"
     p.parent.mkdir(parents=True)
     with zipfile.ZipFile(p, "w") as z:
@@ -224,6 +227,8 @@ def test_flight_times_of_2400_and_overnight_arrivals(tmp_path: Path) -> None:
     assert (
         a.loc[a["hour"] == pd.Timestamp("2025-01-01 03:00"), "flights"].sum() == 0
     )  # real zero, not missing
+    assert a["hour"].max() == pd.Timestamp("2025-01-31 23:00")  # February: absent, not false zeros
+    assert len(a) == 2 * 31 * 24
 
 
 def test_events_without_a_usable_end_get_one_hour(tmp_path: Path) -> None:

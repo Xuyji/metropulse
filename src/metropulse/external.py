@@ -253,7 +253,7 @@ def fetch_congestion(raw: Path, m: list[dict[str, Any]]) -> pd.DataFrame:
 
 def fetch_airport(raw: Path, months: list[str], m: list[dict[str, Any]]) -> pd.DataFrame:
     use = ["FlightDate", "Origin", "Dest", "CRSDepTime", "CRSArrTime"]
-    frames = []
+    frames, fetched = [], []
     for month in months:
         y, mo = int(month[:4]), int(month[5:])
         try:
@@ -261,6 +261,7 @@ def fetch_airport(raw: Path, months: list[str], m: list[dict[str, Any]]) -> pd.D
         except urllib.error.HTTPError:
             log("phase2.fetch.missing", source="bts", month=month)
             continue
+        fetched.append(month)
         with zipfile.ZipFile(p) as z:
             name = next(n for n in z.namelist() if n.endswith(".csv"))
             d = pd.read_csv(
@@ -283,9 +284,15 @@ def fetch_airport(raw: Path, months: list[str], m: list[dict[str, Any]]) -> pd.D
             )
     f = pd.concat(frames, ignore_index=True)
     counts = f.groupby(["airport", "hour"]).size()
-    # Zero-flight hours are real zeros inside the months fetched; months not fetched stay absent.
-    covered = pd.date_range(f["hour"].min().floor("D"), f["hour"].max().ceil("D"), freq="h")
-    covered = covered[covered.to_period("M").isin(pd.PeriodIndex(f["hour"], freq="M").unique())]
+    # Zero-flight hours are real zeros inside the months fetched. A month not fetched stays absent
+    # (NaN downstream), even if overnight arrivals from the month before spill into its first day.
+    covered = pd.DatetimeIndex(
+        [
+            h
+            for mo in fetched
+            for h in pd.date_range(mo + "-01", periods=pd.Period(mo).days_in_month * 24, freq="h")
+        ]
+    )
     full = pd.MultiIndex.from_product([sorted(AIRPORT_ZONES), covered], names=["airport", "hour"])
     out = counts.reindex(full, fill_value=0).rename("flights").reset_index()
     out["available_at"] = out["hour"] - SCHEDULE_LEAD  # caveat in ADR-0014: near point-in-time
