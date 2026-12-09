@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import zipfile
 from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -13,7 +16,8 @@ from metropulse import external as ex
 HOURS = pd.date_range("2025-01-01", "2025-03-31 23:00", freq="h")
 
 
-def _tables(rng: np.random.Generator) -> dict[str, pd.DataFrame]:
+def _tables(rng: np.random.Generator, hours: pd.DatetimeIndex = HOURS) -> dict[str, pd.DataFrame]:
+    HOURS = hours
     n = len(HOURS)
     obs = pd.DataFrame({"hour": HOURS, "temp": rng.normal(5, 5, n), "precip": rng.exponential(0.2, n),
                         "wind": rng.normal(4, 1, n), "visibility": rng.normal(15, 2, n),
@@ -175,3 +179,71 @@ def test_add_external_missing_source_is_nan() -> None:
     out = ex.add_external(rows, {}, BOROUGHS, ["transit", "calendar_ext"])
     assert out[ex.GROUPS["transit"]].isna().all().all()
     assert out["observance"].notna().all()
+
+
+# ---------------------------------------------------------------- download parsers (offline)
+
+
+def test_rain_uses_the_hourly_maximum_of_accumulating_reports(tmp_path: Path) -> None:
+    lines = ["DATE|temperature|precipitation|wind_speed|visibility|snow_depth"]
+    for minute, mm in (
+        ("23", 0.0),
+        ("29", 6.0),
+        ("36", 19.3),
+        ("46", 28.1),
+        ("51", 29.5),
+        ("58", 0.5),
+    ):
+        lines.append(f"2024-07-18T01:{minute}:00|25|{mm}|2|16|")
+    for s in ex.STATIONS:
+        p = tmp_path / "ghcnh" / f"{s}_2024.psv"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("\n".join(lines), encoding="utf-8")
+    m: list[dict[str, object]] = []
+    w = ex.fetch_weather_obs(tmp_path, [2024], m)
+    assert w["hour"].tolist() == [pd.Timestamp("2024-07-17 21:00")]  # 01 UTC = 21 New York (EDT)
+    assert w["precip"].iloc[0] == pytest.approx(29.5)  # not the 83.4 a sum would give
+    assert len(m) == 3
+
+
+def test_flight_times_of_2400_and_overnight_arrivals(tmp_path: Path) -> None:
+    csv = ("FlightDate,Origin,Dest,CRSDepTime,CRSArrTime\n"
+           "2025-01-01,JFK,LAX,2400,0300\n"      # midnight departure: next day 00:00
+           "2025-01-01,ORD,LGA,2300,0030\n"      # lands after midnight: next day 00:00
+           "2025-01-01,BOS,JFK,2200,2400\n"      # lands at 2400: next day 00:00
+           "2025-01-01,JFK,MIA,0815,1130\n")  # fmt: skip
+    p = tmp_path / "bts" / "2025-01.zip"
+    p.parent.mkdir(parents=True)
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("On_Time.csv", csv)
+    a = ex.fetch_airport(tmp_path, ["2025-01"], [])
+    got = a[a["flights"] > 0].groupby(["airport", "hour"])["flights"].sum()
+    midnight = pd.Timestamp("2025-01-02 00:00")
+    assert got[("JFK", midnight)] == 2 and got[("LGA", midnight)] == 1
+    assert got[("JFK", pd.Timestamp("2025-01-01 08:00"))] == 1
+    assert (
+        a.loc[a["hour"] == pd.Timestamp("2025-01-01 03:00"), "flights"].sum() == 0
+    )  # real zero, not missing
+
+
+def test_events_without_a_usable_end_get_one_hour(tmp_path: Path) -> None:
+    rows = [{"event_id": "1", "start_date_time": "2025-03-01T10:00:00.000", "event_type": "Parade",
+             "event_borough": "Manhattan", "street_closure_type": "Full Street Closure"},
+            {"event_id": "2", "start_date_time": "2025-03-01T12:00:00.000", "end_date_time": "2025-03-01T11:00:00.000",
+             "event_type": "Street Event", "event_borough": "Queens", "street_closure_type": "Full Street Closure"},
+            {"event_id": "3", "start_date_time": "2025-03-01T09:00:00.000", "end_date_time": "2025-03-01T15:00:00.000",
+             "event_type": "Street Event", "event_borough": "Queens", "street_closure_type": "Full Street Closure"}]  # fmt: skip
+    for i, page in (("bkfu-528j", rows), ("tvpp-9vvx", [])):
+        p = tmp_path / "events" / f"{i}_00000000.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(page), encoding="utf-8")
+    e = ex.fetch_events(tmp_path, date(2025, 1, 1), [])
+    assert e.set_index("event_id")["end_imputed"].to_dict() == {"1": True, "2": True, "3": False}
+    assert (e.set_index("event_id")["end"]["1"]) == pd.Timestamp("2025-03-01 11:00")
+    rows_ = pd.DataFrame({"origin": [pd.Timestamp("2025-03-01 09:00")] * 2, "zone": [1, 2],
+                          "target_time": [pd.Timestamp("2025-03-01 10:00")] * 2})  # fmt: skip
+    f = ex.build_group("permitted_events", rows_, {"permitted_events": e}, BOROUGHS)
+    assert f["street_events_borough"].tolist() == [1, 1] and f["street_events_city"].tolist() == [
+        2,
+        2,
+    ]

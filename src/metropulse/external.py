@@ -157,8 +157,9 @@ def fetch_weather_obs(raw: Path, years: list[int], m: list[dict[str, Any]]) -> p
             frames.append(d)
     d = pd.concat(frames, ignore_index=True)
     d["hour"] = _local(d["DATE"], utc=True).dt.floor("h")
+    # Special reports carry the accumulation since the last routine one, so the max, not the sum.
     per_station = d.groupby(["station", "hour"]).agg(
-        temp=("temperature", "mean"), precip=("precipitation", "sum"), wind=("wind_speed", "mean"),
+        temp=("temperature", "mean"), precip=("precipitation", "max"), wind=("wind_speed", "mean"),
         visibility=("visibility", "mean"), snow_depth=("snow_depth", "max"))  # fmt: skip
     out = per_station.groupby("hour").mean().reset_index()  # mean over the three stations
     out["available_at"] = out["hour"] + OBS_DELAY
@@ -274,7 +275,7 @@ def fetch_airport(raw: Path, months: list[str], m: list[dict[str, Any]]) -> pd.D
         ):
             sel = d[side].isin(AIRPORT_ZONES)
             t = d.loc[sel, col].astype(float)
-            when = day[sel] + pd.to_timedelta((t // 100) % 24, unit="h")
+            when = day[sel] + pd.to_timedelta(t // 100, unit="h")  # 2400 = midnight = next day
             if other:  # arrival earlier on the clock than departure: it lands the next day
                 when += pd.to_timedelta((t < d.loc[sel, other].astype(float)).astype(int), unit="D")
             frames.append(
@@ -302,9 +303,14 @@ def fetch_events(raw: Path, start: date, m: list[dict[str, Any]]) -> pd.DataFram
     ]
     d = pd.concat(frames, ignore_index=True).drop_duplicates("event_id")
     d["start"] = pd.to_datetime(d["start_date_time"])
-    d["end"] = pd.to_datetime(d["end_date_time"]).clip(upper=d["start"] + timedelta(hours=72))
+    end = pd.to_datetime(d.get("end_date_time", pd.Series(pd.NaT, index=d.index)))
+    d["end_imputed"] = end.isna() | (end < d["start"])  # no or impossible end: assume one hour
+    d["end"] = end.where(~d["end_imputed"], d["start"] + timedelta(hours=1))
+    d["end"] = d["end"].clip(upper=d["start"] + timedelta(hours=72))
     d["available_at"] = d["start"] - EVENT_LEAD
-    return d[["event_id", "start", "end", "event_type", "event_borough", "available_at"]]
+    return d[
+        ["event_id", "start", "end", "end_imputed", "event_type", "event_borough", "available_at"]
+    ]
 
 
 def fetch_all(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
@@ -336,7 +342,10 @@ def fetch_all(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
         table.to_parquet(d / f"{name}.parquet")
         t = table["available_at"]
         manifest["tables"][name] = {"rows": len(table), "first": str(t.min()), "last": str(t.max()),
-                                    "bytes": sum(f["bytes"] for f in files), "files": len(files)}  # fmt: skip
+                                    "bytes": sum(f["bytes"] for f in files), "files": len(files),
+                                    "sha256": sha256(d / f"{name}.parquet")}  # fmt: skip
+        if "end_imputed" in table:
+            manifest["tables"][name]["end_imputed"] = int(table["end_imputed"].sum())
         log("phase2.fetch", source=name, rows=len(table))
     write_json(d / "_manifest.json", manifest)
     return manifest
@@ -344,7 +353,11 @@ def fetch_all(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
 
 def load_tables(settings: Settings) -> dict[str, pd.DataFrame]:
     d = ext_dir(settings)
-    return {p.stem: pd.read_parquet(p) for p in sorted(d.glob("*.parquet"))}
+    tables = {p.stem: pd.read_parquet(p) for p in sorted(d.glob("*.parquet"))}
+    for t in tables.values():  # parquet may round-trip as datetime64[us]; the panel is [ns]
+        for c in t.columns[t.dtypes.astype(str).str.startswith("datetime64")]:
+            t[c] = t[c].astype("datetime64[ns]")
+    return tables
 
 
 # ---------------------------------------------------------------- point-in-time features
@@ -355,8 +368,10 @@ def latest(
 ) -> pd.DataFrame:
     """For each time in `at`, the newest row with available_at <= that time (NaN if older than
     max_age, so a source outage is missing data, not a stale value)."""
-    keys = pd.DataFrame({"t": np.sort(at.unique())})
-    v = values.sort_values("available_at")[["available_at", *cols]]
+    keys = pd.DataFrame({"t": np.sort(at.unique())}).astype({"t": "datetime64[ns]"})
+    v = values.sort_values("available_at")[["available_at", *cols]].astype(
+        {"available_at": "datetime64[ns]"}
+    )
     j = pd.merge_asof(
         keys, v, left_on="t", right_on="available_at", tolerance=pd.Timedelta(max_age)
     )
@@ -522,7 +537,6 @@ def build_group(name: str, rows: pd.DataFrame, tables: dict[str, pd.DataFrame],
         return pd.DataFrame({"flights_zone": zone_flights, "flights_city": tot}, index=idx)
     if name == "permitted_events":
         e = tables["permitted_events"]
-        e = e[e["available_at"] <= e["start"]]  # by construction; kept explicit
         by_b = _hourly_counts(e["start"], e["end"], e["event_borough"])
         city = by_b.groupby(level=1).sum()
         key = pd.MultiIndex.from_arrays([z.map(boroughs).to_numpy(), t.to_numpy()])

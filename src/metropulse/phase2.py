@@ -11,8 +11,10 @@ only as a ceiling. Development data stops at research.dev_end, as in Phase 1.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +57,27 @@ def available_groups(tables: dict[str, pd.DataFrame]) -> list[str]:
     return [g for g in GROUPS if g in tables or g == "calendar_ext"]
 
 
+def tables_fingerprint(settings: Settings) -> str:
+    """Hash of every external table file: cached predictions are reused only for the same data."""
+    h = hashlib.sha256()
+    for p in sorted(ext_dir(settings).glob("*.parquet")):
+        h.update(p.name.encode() + p.read_bytes())
+    return h.hexdigest()
+
+
+def check_sources(manifest: dict[str, Any], tables: dict[str, pd.DataFrame]) -> None:
+    """Every pre-registered source must be present: a failed download may not silently shrink
+    the Bonferroni family. A group is dropped only by an ADR amendment (listed in UNAVAILABLE)."""
+    problems = {g: str(t["error"]) for g, t in manifest.get("tables", {}).items() if "error" in t}
+    for g in GROUPS:
+        if g != "calendar_ext" and g not in tables:
+            problems.setdefault(g, "no table")
+    if problems:
+        raise RuntimeError(
+            f"external sources missing or failed; fix or amend ADR-0014 first: {problems}"
+        )
+
+
 def arm_features(groups: list[str]) -> dict[str, list[str]]:
     arms = {BASE: list(FEATURES)}
     arms |= {g: [*FEATURES, *GROUPS[g]] for g in groups}
@@ -64,7 +87,7 @@ def arm_features(groups: list[str]) -> dict[str, list[str]]:
 
 
 def _fold_predictions(
-    settings: Settings, df: pd.DataFrame, arms: dict[str, list[str]], tag: str
+    settings: Settings, df: pd.DataFrame, arms: dict[str, list[str]], tag: str, data_hash: str
 ) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
     """Fit every arm on every selection fold (cached per fold; a changed arm set refits)."""
     r = _research(settings)
@@ -75,7 +98,8 @@ def _fold_predictions(
     for fold in dev_folds(r, "selection"):
         cache = work_dir(settings) / f"{tag}_{fold.name}.parquet"
         meta = cache.with_suffix(".json")
-        if cache.exists() and json.loads(meta.read_text("utf-8"))["arms"] == list(arms):
+        key = {"arms": arms, "data": data_hash}
+        if cache.exists() and json.loads(meta.read_text("utf-8")).get("key") == key:
             preds.append(pd.read_parquet(cache))
             costs += json.loads(meta.read_text("utf-8"))["costs"]
             continue
@@ -101,7 +125,7 @@ def _fold_predictions(
             )
             log("phase2.fit", fold=fold.name, arm=arm, seconds=round(mdl.fit_seconds, 1))
         test[keep].to_parquet(cache)
-        write_json(meta, {"arms": list(arms), "costs": c})
+        write_json(meta, {"key": key, "costs": c})
         preds.append(test[keep])
         costs += c
     return pd.concat(preds, ignore_index=True), costs
@@ -162,36 +186,38 @@ def coverage(df: pd.DataFrame, groups: list[str]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+Refit = Callable[[list[str]], tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]]
+
+
 def decide_groups(
-    settings: Settings, df: pd.DataFrame, comps: pd.DataFrame, acc: pd.DataFrame,
-    cost: pd.DataFrame, groups: list[str], alpha: float,
-) -> tuple[list[dict[str, Any]], list[str], dict[str, Any] | None, pd.DataFrame, pd.DataFrame]:  # fmt: skip
-    """ADR-0014: each group against the base; if two or more pass, the retained set must pass
-    too, else the single passing group with the lowest MAE is adopted."""
+    comps: pd.DataFrame, acc: pd.DataFrame, cost: pd.DataFrame, groups: list[str], refit: Refit
+) -> tuple[
+    list[dict[str, Any]], list[str], dict[str, Any] | None, pd.DataFrame, pd.DataFrame, pd.DataFrame
+]:
+    """ADR-0014: each group against the base. If two or more pass, `refit(retained)` fits them
+    together and returns (comparisons, accuracy, costs) for the arm "retained"; the set is adopted
+    only if it passes too, else the single passing group with the lowest MAE."""
     decision, _ = phase1.decide_candidates(comps, cost, acc, candidates=groups, base=BASE)
     passing = sorted((d["mae"], d["candidate"]) for d in decision if d["passes"])
     if len(passing) < 2:
-        return decision, [g for _, g in passing], None, comps, acc
+        return decision, [g for _, g in passing], None, comps, acc, cost
     retained = [g for _, g in passing]
-    cols = [c for g in retained for c in GROUPS[g]]
-    arms = {BASE: list(FEATURES), "retained": [*FEATURES, *cols]}
-    cpred, ccost = _fold_predictions(settings, df, arms, "retained")
-    ccomp = _compare_arms(settings, cpred, ["retained"], alpha)
-    cacc = _accuracy(cpred, [BASE, "retained"])
-    cdec, cwin = phase1.decide_candidates(
-        ccomp, _costs(ccost), cacc, candidates=["retained"], base=BASE
-    )
+    ccomp, cacc, ccost = refit(retained)
+    cdec, cwin = phase1.decide_candidates(ccomp, ccost, cacc, candidates=["retained"], base=BASE)
     adopted = retained if cwin == "retained" else [passing[0][1]]
-    combined = {"groups": retained, "decision": cdec[0]}
     comps = pd.concat([comps, ccomp], ignore_index=True)
     acc = pd.concat([acc, cacc[cacc["candidate"] == "retained"]], ignore_index=True)
-    return decision, adopted, combined, comps, acc
+    cost = pd.concat([cost, ccost[ccost["candidate"] == "retained"]], ignore_index=True)
+    return decision, adopted, {"groups": retained, "decision": cdec[0]}, comps, acc, cost
 
 
 def run_ablation(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     r = _research(settings)
     run_info = run_metadata(settings)
     tables = load_tables(settings)
+    manifest = json.loads((ext_dir(settings) / "_manifest.json").read_text("utf-8"))
+    check_sources(manifest, tables)
+    data_hash = tables_fingerprint(settings)
     groups = available_groups(tables)
     df = phase1.dev_frame(settings, geo)
     first = min(f.train_start for f in dev_folds(r, "selection"))
@@ -204,25 +230,34 @@ def run_ablation(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     coverage(df[test_rows], groups).to_csv(out / "coverage.csv", index=False)
 
     arms = arm_features(groups)
-    pred, costs = _fold_predictions(settings, df, arms, "ablate")
+    pred, costs = _fold_predictions(settings, df, arms, "ablate", data_hash)
     alpha = 0.05 / len(groups)  # Bonferroni over the groups eligible for adoption (ADR-0014)
     comps = _compare_arms(settings, pred, [a for a in arms if a != BASE], alpha)
     acc = _accuracy(pred, list(arms))
     cost = _costs(costs)
-    decision, adopted, combined, comps, acc = decide_groups(
-        settings, df, comps, acc, cost, groups, alpha
-    )
+
+    def refit(retained: list[str]) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+        cols = [c for g in retained for c in GROUPS[g]]
+        both = {BASE: list(FEATURES), "retained": [*FEATURES, *cols]}
+        cpred, ccost = _fold_predictions(settings, df, both, "retained", data_hash)
+        return (
+            _compare_arms(settings, cpred, ["retained"], alpha),
+            _accuracy(cpred, list(both)),
+            _costs(ccost),
+        )
+
+    decision, adopted, combined, comps, acc, cost = decide_groups(comps, acc, cost, groups, refit)
     comps.to_csv(out / "ablation_comparisons.csv", index=False)
     acc.to_csv(out / "ablation_accuracy.csv", index=False)
     cost.to_csv(out / "ablation_costs.csv", index=False)
-    manifest = json.loads((ext_dir(settings) / "_manifest.json").read_text("utf-8"))
     summary = {
         "rule": "ADR-0014: simultaneous all-zone interval vs base entirely below 1 (below 0.99 if fit "
         "time > 3x base); neither the low-volume nor the near-holiday interval entirely above 1",
         "family_size": len(groups), "groups_tested": groups, "unavailable": UNAVAILABLE,
         "decisions": decision, "combined": combined, "adopted": adopted,
         "adopted_columns": [c for g in adopted for c in GROUPS[g]],
-        "sources": manifest["tables"], "run": run_info, "test_period_used": False,
+        "sources": manifest["tables"], "external_data_sha256": data_hash, "run": run_info,
+        "test_period_used": False,
     }  # fmt: skip
     write_json(out / "phase2_summary.json", summary)
     log("phase2.ablate", adopted=adopted)

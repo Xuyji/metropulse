@@ -835,6 +835,29 @@ def run_drift(settings: Settings, df: pd.DataFrame, winner: str) -> dict[str, An
     return summary
 
 
+def holdout_preflight(
+    settings: Settings, geo: dict[str, Any], recipe: str, groups: list[str]
+) -> dict[str, Any]:
+    """Fit the frozen model (Phase 1 recipe + Phase 2 columns) on the last development fold,
+    before the holdout marker exists: an error here cannot use up the single look at 2026."""
+    from metropulse import external, phase2  # phase2 imports this module
+
+    r = _research(settings)
+    fold = dev_folds(r, "selection")[-1]
+    df = dev_frame(settings, geo)
+    df = df[df["target_date"] >= fold.train_start].reset_index(drop=True)
+    if groups:
+        df = external.add_external(
+            df, external.load_tables(settings), phase2.boroughs(settings), groups
+        )
+    extra = tuple(c for g in groups for c in external.GROUPS[g])
+    models, seconds, v_mae = fit_recipe(settings, recipe, df, fold.origin, extra)
+    test = df[fold.masks(df["target_date"])["test"]]
+    mae = float(np.mean(np.abs(predict_recipe(models, test) - test["target"].to_numpy(float))))
+    return {"fold": fold.name, "recipe": recipe, "external": groups, "fit_seconds": seconds,
+            "valid_mae": v_mae, "test_mae": mae, "dev_data_only": True}  # fmt: skip
+
+
 def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     """The single look at 2026-01..2026-10 (ADR-0013). Refuses to run twice."""
     r = _research(settings)
@@ -851,9 +874,13 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     winner = str(json.loads((out / "select_summary.json").read_text("utf-8"))["winner"])
     cadence = str(json.loads((out / "drift_summary.json").read_text("utf-8"))["adopted_cadence"])
     recipe = winner if winner in CADENCE_RECIPES else "lgb_incumbent"
+    # Development data only, and before the marker: an error here costs nothing.
+    preflight = holdout_preflight(settings, geo, recipe, groups)
+    write_json(out / "holdout_preflight.json", preflight)
     # Written before any 2026 value is read: a crash after this point cannot be followed by a
     # silent second attempt (re-running needs this file removed by hand, and saying so).
-    write_json(started, {"winner": winner, "cadence": cadence, "external": groups, "run": run_info})
+    write_json(started, {"winner": winner, "cadence": cadence, "external": groups,
+                         "preflight": preflight, "run": run_info})  # fmt: skip
     df = feature_frame(settings, geo, r.final_end)
     if groups:
         df = external.add_external(
