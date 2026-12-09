@@ -84,3 +84,23 @@ with its simultaneous interval, and the borough and holiday slices.
   rather than calling such a group useless.
 - The toll started in 2025-01, so for the first folds its training window is mostly before the
   toll. Its effect is estimated from few post-toll weeks.
+
+## Amendments made while fetching, before any ablation result existed (2026-12-09)
+1. **Observed weather delay.** Observations are grouped into local clock hours and treated as
+   available 2 h after the hour starts, so an hour is never used before it has fully passed.
+   This is stricter than the "+1 h" above.
+2. **Road closures: unavailable.** The NYC DOT closure datasets hold only current closures
+   (374 records still active on 2026-12-09, none with an issue date). The permit dataset with
+   history (`tqtj-sjs8`) refused API queries. The group is reported as unavailable and is not
+   approximated. The Bonferroni family is the number of groups actually tested (8).
+3. **Schedule lead.** Sports and BTS flight times are treated as known 30 days ahead. Real
+   schedules appear months ahead. Every horizon here is at most 24 h, so the choice never
+   decides whether a value is admitted; it only keeps `available_at` explicit.
+4. **Alert archive end.** The MTA alert archive stops at 2026-08-11. Alert counts are NaN, not
+   zero, for origins outside the archive.
+5. **Weather forecast archive.** The Open-Meteo day-2 series has nulls for mid-December 2023 to
+   January 2024. That falls before every selection fold's training window (earliest
+   2024-02-02).
+6. **Permitted events.** Only events that close a street are used: full street closures, and
+   sidewalk-and-street closures. Counts are by borough, because the records carry no
+   coordinates.

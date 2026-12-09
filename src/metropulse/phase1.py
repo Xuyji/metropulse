@@ -513,12 +513,14 @@ def _stack_weights(preds: list[pd.DataFrame]) -> np.ndarray | None:
 
 
 def decide_candidates(
-    comps: pd.DataFrame, cost: pd.DataFrame, acc: pd.DataFrame
-) -> tuple[list[dict[str, Any]], str]:
-    """ADOPT_RULE, applied mechanically. Returns per-candidate decisions and the winner."""
-    inc_fit = float(cost.loc[cost["candidate"] == "lgb_incumbent", "fit_seconds"].iloc[0])
+    comps: pd.DataFrame, cost: pd.DataFrame, acc: pd.DataFrame,
+    candidates: list[str] | None = None, base: str = "lgb_incumbent",
+) -> tuple[list[dict[str, Any]], str]:  # fmt: skip
+    """ADOPT_RULE (also ADR-0014's), applied mechanically. Returns per-candidate decisions and
+    the winner (`base` if none passes)."""
+    inc_fit = float(cost.loc[cost["candidate"] == base, "fit_seconds"].iloc[0])
     decision = []
-    for cand in CANDIDATES:
+    for cand in CANDIDATES if candidates is None else candidates:
         cc = {str(k): {kk: float(vv) for kk, vv in v.items() if isinstance(vv, int | float)}
               for k, v in comps[comps["candidate"] == cand].set_index("slice").to_dict("index").items()}  # fmt: skip
         fit_s = float(cost.loc[cost["candidate"] == cand, "fit_seconds"].iloc[0])
@@ -533,7 +535,7 @@ def decide_candidates(
             {"candidate": cand, "passes": bool(ok), "fit_time_ratio": fit_s / inc_fit, "mae": mae}
         )
     passing = sorted((d["mae"], d["candidate"]) for d in decision if d["passes"])
-    return decision, str(passing[0][1]) if passing else "lgb_incumbent"
+    return decision, str(passing[0][1]) if passing else base
 
 
 def choose_cadence(comps: list[dict[str, Any]]) -> str:
@@ -692,7 +694,9 @@ CADENCE_RECIPES = (
 )
 
 
-def recipe_specs(settings: Settings, name: str) -> list[tuple[str, dict[str, Any], list[str]]]:
+def recipe_specs(
+    settings: Settings, name: str, extra: tuple[str, ...] = ()
+) -> list[tuple[str, dict[str, Any], list[str]]]:
     """(family, params, features) for each model a recipe averages. Candidates that need fold-specific
     machinery (hurdle, ZIP, MinT, per-fold feature selection, stacking weights) are not cadence recipes."""
     inc = incumbent_params(settings)
@@ -713,11 +717,11 @@ def recipe_specs(settings: Settings, name: str) -> list[tuple[str, dict[str, Any
                   "ens_mean": [(f, tuned[f], FEATURES) for f in FAMILIES]}  # fmt: skip
     if name not in specs:
         raise ValueError(f"{name!r} is not a cadence recipe; choose one of {CADENCE_RECIPES}")
-    return specs[name]
+    return [(f, p, [*feats, *extra]) for f, p, feats in specs[name]]  # extra: Phase 2 columns
 
 
 def fit_recipe(
-    settings: Settings, name: str, df: pd.DataFrame, origin: date
+    settings: Settings, name: str, df: pd.DataFrame, origin: date, extra: tuple[str, ...] = ()
 ) -> tuple[list[Fitted], float, float]:
     """Fit a recipe at `origin` (364-day window, last 14 days for early stopping). Returns the
     models, their total fit seconds, and the recipe's MAE on its own validation window."""
@@ -725,7 +729,7 @@ def fit_recipe(
     m = make_fold(f"origin_{origin}", origin, r).masks(df["target_date"])
     fit, valid = df[m["fit"]], df[m["valid"]]
     models = [fit_model(f, p, fit, valid, feats, r.max_boosting_rounds, settings.seed)
-              for f, p, feats in recipe_specs(settings, name)]  # fmt: skip
+              for f, p, feats in recipe_specs(settings, name, extra)]  # fmt: skip
     v_mae = float(np.mean(np.abs(predict_recipe(models, valid) - valid["target"].to_numpy(float))))
     return models, sum(x.fit_seconds for x in models), v_mae
 
@@ -743,14 +747,15 @@ def _month_starts(start: date, end: date) -> list[date]:
 
 
 def cadence_predictions(settings: Settings, df: pd.DataFrame, name: str, start: date, end: date,
-                        cache: dict[date, tuple[list[Fitted], float, float]]) -> dict[str, Any]:  # fmt: skip
+                        cache: dict[date, tuple[list[Fitted], float, float]],
+                        extra: tuple[str, ...] = ()) -> dict[str, Any]:  # fmt: skip
     """Predictions for targets in [start, end] under four retraining cadences. Fits are cached by
     origin, so cadences that share an origin share the model."""
     period = df[(df["target_date"] >= start) & (df["target_date"] <= end)]
 
     def model_at(o: date) -> tuple[list[Fitted], float, float]:
         if o not in cache:
-            cache[o] = fit_recipe(settings, name, df, o)
+            cache[o] = fit_recipe(settings, name, df, o, extra)
             log("phase1.cadence_fit", recipe=name, origin=str(o), seconds=round(cache[o][1], 1))
         return cache[o]
 
@@ -838,14 +843,22 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     for m in (marker, started):
         if m.exists():
             raise RuntimeError(f"{m} exists: the unseen period was already scored once (ADR-0013)")
+    from metropulse import external, phase2  # phase2 imports this module
+
+    groups = phase2.adopted_groups(settings)  # refuses before the Phase 2 decision exists
+    extra = tuple(c for g in groups for c in external.GROUPS[g])
     run_info = run_metadata(settings)
     winner = str(json.loads((out / "select_summary.json").read_text("utf-8"))["winner"])
     cadence = str(json.loads((out / "drift_summary.json").read_text("utf-8"))["adopted_cadence"])
     recipe = winner if winner in CADENCE_RECIPES else "lgb_incumbent"
     # Written before any 2026 value is read: a crash after this point cannot be followed by a
     # silent second attempt (re-running needs this file removed by hand, and saying so).
-    write_json(started, {"winner": winner, "cadence": cadence, "run": run_info})
+    write_json(started, {"winner": winner, "cadence": cadence, "external": groups, "run": run_info})
     df = feature_frame(settings, geo, r.final_end)
+    if groups:
+        df = external.add_external(
+            df, external.load_tables(settings), phase2.boroughs(settings), groups
+        )
     start = r.dev_end + timedelta(days=1)
     inc = cadence_predictions(settings, df, "lgb_incumbent", start, r.final_end, {})
     p = inc["rows"][["zone", "horizon", "target_time", "target_date", "target", "borough_name",
@@ -855,8 +868,8 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     candidates = ["seasonal_naive", "hist_median_4wk"]
     p["seasonal_naive"] = with_fallback(seasonal_naive(p), p)
     p["hist_median_4wk"] = with_fallback(hist_median_4wk(p), p)
-    if recipe != "lgb_incumbent":
-        win = cadence_predictions(settings, df, recipe, start, r.final_end, {})
+    if recipe != "lgb_incumbent" or extra:  # the frozen model: Phase 1 recipe + Phase 2 columns
+        win = cadence_predictions(settings, df, recipe, start, r.final_end, {}, extra)
         p["winner_static"] = win["static"]
         candidates.append("winner_static")
         if cadence != "static":
@@ -891,7 +904,7 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     pd.DataFrame(acc).to_csv(out / "holdout_accuracy.csv", index=False)
     pd.DataFrame(comps).to_csv(out / "holdout_comparisons.csv", index=False)
     p.to_parquet(work_dir(settings) / "holdout_predictions.parquet")
-    result = {"period": [str(start), str(r.final_end)], "winner": winner, "recipe": recipe, "cadence": cadence,
+    result = {"period": [str(start), str(r.final_end)], "winner": winner, "recipe": recipe, "cadence": cadence, "external": groups,
               "rows": len(p), "comparisons": comps, "run": run_info, "scored_once": True}  # fmt: skip
     write_json(marker, result)
     log("phase1.holdout", winner=winner, rows=len(p))

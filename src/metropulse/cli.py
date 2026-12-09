@@ -57,6 +57,8 @@ def main(argv: list[str] | None = None) -> int:
         choices=["features", "hpo", "select", "drift", "holdout", "report"],
     )
     p1.add_argument("--family", choices=["lightgbm", "xgboost", "catboost"], help="for --stage hpo")
+    p2 = sub.add_parser("phase2", help="Phase 2 external data (ADR-0014); run stages in order")
+    p2.add_argument("--stage", required=True, choices=["fetch", "ablate", "report"])
     p1.add_argument(
         "--trials", type=int, help="override the pre-registered trial count (tests only)"
     )
@@ -132,6 +134,19 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(phase1.run_drift(settings, frame, winner)["adopted_cadence"]))
         else:
             print(len(frame), "feature rows cached")
+    elif args.command == "phase2":
+        from metropulse import phase2
+        from metropulse.serving import zones_geojson
+
+        geo = zones_geojson(settings.paths.data_dir / "bronze" / "taxi_zones.zip")
+        if args.stage == "fetch":
+            from metropulse.external import fetch_all
+
+            print(json.dumps(fetch_all(settings, geo)["tables"], default=str, indent=1))
+        elif args.stage == "ablate":
+            print(json.dumps(phase2.run_ablation(settings, geo)["adopted"]))
+        else:
+            print(phase2.write_report(settings))
     elif args.command == "experiments":
         from metropulse.experiments import run_experiments
         from metropulse.serving import zones_geojson

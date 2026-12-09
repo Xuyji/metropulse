@@ -68,8 +68,16 @@ def test_phase1_stages_run_in_order_and_holdout_runs_once(phase1_settings: Setti
     assert summary["feature_stability"]["mean_top5_jaccard"] >= 0
     drift = phase1.run_drift(s, df, summary["winner"])
     assert drift["adopted_cadence"] in {"static", "quarterly", "monthly", "triggered"}
+    with pytest.raises(RuntimeError, match="Phase 2 decision"):
+        phase1.run_holdout(s, geo)  # ADR-0013 amendment 4: not before Phase 2 is decided
+    assert not (phase1.out_dir(s) / "holdout_started.json").exists()  # the refusal spent nothing
+    from metropulse import phase2
+
+    phase2.out_dir(s).joinpath("phase2_summary.json").write_text(
+        json.dumps({"adopted": ["calendar_ext"]}), encoding="utf-8"
+    )
     hold = phase1.run_holdout(s, geo)
-    assert hold["scored_once"] and hold["rows"] > 0
+    assert hold["scored_once"] and hold["rows"] > 0 and hold["external"] == ["calendar_ext"]
     acc = pd.read_csv(out / "holdout_accuracy.csv")
     assert {"lgb_incumbent", "seasonal_naive"} <= set(acc["model"])
     with pytest.raises(RuntimeError, match="already scored once"):
