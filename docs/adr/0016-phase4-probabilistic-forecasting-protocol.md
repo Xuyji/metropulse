@@ -97,3 +97,25 @@ For every method:
 - Twelve evaluation months contain only a few holidays and severe-weather days, so regime
   results have wide intervals. They are reported with counts.
 - The holdout now waits for Phase 4 (ADR-0013 amendment 5).
+
+## Amendments made while building, before any Phase 4 result existed (2026-12-10)
+1. **Schedule from the profile.** The first point-model month is the first with a full
+   364-day training window (2024-01, not 2024-03), which gives two more months of residual
+   history. Evaluation stays 2025-01 to 2025-12. Quantile models run from 2024-12, so CQR has a
+   calibration month.
+2. **Observed snow.** GHCNh hourly rows give no snowfall amount in the columns kept. The
+   observed severe-weather slice is precipitation ≥ 2.5 mm/h, or any precipitation at or below
+   0 °C.
+3. **Quantile models stop on the quantile loss.** The shared fitter stopped LightGBM on
+   absolute error, which suits the median only. Quantile objectives now early-stop on their own
+   loss.
+4. **Holdout scope.** The holdout supports every residual-based method (`static`, `nb`,
+   `nb_conformal`, `regime`, `geo`, `weighted`, `aci`). If `qr` or `cqr` wins, the holdout
+   refuses before its start marker. Supporting them would mean refitting seven quantile models
+   through 2026, so they are not silently replaced.
+
+   The calibration history for the holdout is the frozen model's own out-of-sample predictions
+   for the 2025 evaluation months, one refit per month start. Through 2026, each month uses
+   only months already observed.
+5. **Fit time excludes system sleep** (see the Phase 1 fit-timing fix), so the cost columns
+   are compute time.

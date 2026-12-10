@@ -1,0 +1,128 @@
+"""Phase 4 runner (ADR-0016): schedule, selection rule, comparisons, and the stages end to end."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import pytest
+
+pytest.importorskip("xgboost")
+
+from metropulse import phase4
+from metropulse.config import Settings, load_settings
+from test_experiments import _geojson
+from test_phase1 import phase1_settings  # noqa: F401  (fixture)
+from test_research import study_settings  # noqa: F401  (fixture)
+
+
+def test_schedule_for_the_extended_profile() -> None:
+    first, eval_start, eval_end, qr_start = phase4.schedule(load_settings("extended"))
+    assert (first, eval_start, eval_end, qr_start) == (
+        date(2024, 1, 1),
+        date(2025, 1, 1),
+        date(2025, 12, 1),
+        date(2024, 12, 1),
+    )
+    assert eval_end <= date(2025, 12, 31)  # never the 2026 holdout
+
+
+def _table(cov: dict[tuple[str, str, str], float], wis: dict[str, float]) -> pd.DataFrame:
+    rows = []
+    for m in ["static", *phase4.CANDIDATES]:
+        for (sl, val) in (("all", "all"), ("near_holiday", "yes"), ("regime", "holiday"), ("regime", "normal"),
+                          ("observed_severe_weather", "yes"), ("unusual_demand_day", "yes")):  # fmt: skip
+            rows.append({"method": m, "slice": sl, "value": val, "cov_80": cov.get((m, sl, val), 0.80),
+                         "wis": wis.get(m, 10.0)})  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def _comps(high: dict[str, float]) -> pd.DataFrame:
+    return pd.DataFrame([{"method": m, "fw_ci_high": high.get(m, 1.01)} for m in phase4.CANDIDATES])
+
+
+@pytest.mark.parametrize(
+    ("cov", "wis", "high", "winner"),
+    [
+        ({}, {}, {}, "static"),  # nothing clearly better
+        ({}, {"geo": 9.0}, {"geo": 0.98}, "geo"),
+        (
+            {("geo", "all", "all"): 0.77},
+            {"geo": 9.0},
+            {"geo": 0.98},
+            "static",
+        ),  # under-covers overall
+        (
+            {("geo", "near_holiday", "yes"): 0.83},
+            {"geo": 9.0},
+            {"geo": 0.98},
+            "static",
+        ),  # off near holidays
+        (
+            {("geo", "observed_severe_weather", "yes"): 0.70},
+            {"geo": 9.0},
+            {"geo": 0.98},
+            "static",
+        ),  # worse in a regime
+        (
+            {},
+            {"geo": 9.0, "aci": 8.5},
+            {"geo": 0.98, "aci": 0.97},
+            "aci",
+        ),  # several pass: lowest WIS
+    ],
+)
+def test_selection_rule(cov: dict[tuple[str, str, str], float], wis: dict[str, float], high: dict[str, float],
+                        winner: str) -> None:  # fmt: skip
+    _, got = phase4.decide(_table(cov, wis), _comps(high))
+    assert got == winner
+
+
+def test_wis_comparison_interval() -> None:
+    rng = np.random.default_rng(0)
+    days = pd.date_range("2025-01-01", periods=200, freq="D")
+    base = rng.uniform(90, 110, len(days))
+    rows = [{"method": "static", "day": d, "wis": b} for d, b in zip(days, base, strict=True)]
+    rows += [
+        {"method": "geo", "day": d, "wis": b * 0.9 * rng.uniform(0.98, 1.02)}
+        for d, b in zip(days, base, strict=True)
+    ]
+    rows += [
+        {"method": "nb", "day": d, "wis": b * rng.uniform(0.9, 1.1)}
+        for d, b in zip(days, base, strict=True)
+    ]
+    c = phase4.compare_wis(pd.DataFrame(rows), 0).set_index("method").to_dict("index")
+    assert c["geo"]["fw_ci_high"] < 1 and c["geo"]["wis_ratio"] == pytest.approx(0.9, abs=0.01)
+    assert c["nb"]["fw_ci_low"] < 1 < c["nb"]["fw_ci_high"]
+
+
+def test_unusual_demand_days() -> None:
+    hours = pd.date_range("2025-01-01", "2025-03-31 23:00", freq="h")
+    p = pd.DataFrame({"hour": hours, "trips": 100})
+    p.loc[p["hour"].dt.normalize() == pd.Timestamp("2025-03-05"), "trips"] = 130
+    assert phase4.unusual_demand_days(p) == {pd.Timestamp("2025-03-05")}
+
+
+def test_phase4_stages_end_to_end(phase1_settings: Settings) -> None:  # noqa: F811
+    s = phase1_settings
+    geo: dict[str, Any] = _geojson()
+    phase4.run_predict(s, geo)
+    _, eval_start, _, _ = phase4.schedule(s)
+    assert (phase4.work_dir(s) / f"quantiles_{eval_start:%Y-%m}.parquet").exists()
+    summary = phase4.run_evaluate(s)
+    assert (
+        summary["winner"] in {"static", *phase4.CANDIDATES} and summary["test_period_used"] is False
+    )
+    overall = pd.read_csv(phase4.out_dir(s) / "overall.csv", index_col=0)
+    assert {"static", "nb", "nb_conformal", "regime", "geo", "weighted", "aci", "qr", "cqr"} <= set(
+        overall.index
+    )
+    assert overall["wis"].notna().all() and overall["cov_80"].between(0, 1).all()
+    assert (
+        json.loads((phase4.out_dir(s) / "phase4_summary.json").read_text("utf-8"))["winner"]
+        == summary["winner"]
+    )
+    assert phase4.adopted_method(s) == summary["winner"]

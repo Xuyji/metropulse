@@ -57,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
         choices=["features", "hpo", "select", "drift", "holdout", "report"],
     )
     p1.add_argument("--family", choices=["lightgbm", "xgboost", "catboost"], help="for --stage hpo")
+    p4 = sub.add_parser(
+        "phase4", help="Phase 4 uncertainty evaluation (ADR-0016); run stages in order"
+    )
+    p4.add_argument("--stage", required=True, choices=["predict", "evaluate"])
     p3 = sub.add_parser(
         "policy", help="Phase 3 congestion pricing study (ADR-0015); run stages in order"
     )
@@ -138,6 +142,15 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(phase1.run_drift(settings, frame, winner)["adopted_cadence"]))
         else:
             print(len(frame), "feature rows cached")
+    elif args.command == "phase4":
+        from metropulse import phase4
+        from metropulse.serving import zones_geojson
+
+        if args.stage == "predict":
+            geo = zones_geojson(settings.paths.data_dir / "bronze" / "taxi_zones.zip")
+            print(json.dumps(phase4.run_predict(settings, geo)))
+        else:
+            print(json.dumps(phase4.run_evaluate(settings)["winner"]))
     elif args.command == "policy":
         from metropulse.research import load_frames
 

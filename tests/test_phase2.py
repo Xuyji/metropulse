@@ -145,6 +145,11 @@ def test_holdout_preflight_failure_spends_nothing(
     phase2.out_dir(s).joinpath("phase2_summary.json").write_text(
         json.dumps({"adopted": []}), encoding="utf-8"
     )
+    from metropulse import phase4
+
+    (phase4.out_dir(s) / "phase4_summary.json").write_text(
+        json.dumps({"winner": "nb_conformal"}), encoding="utf-8"
+    )
 
     def boom(*a: Any, **k: Any) -> Any:
         raise RuntimeError("model failed to fit")

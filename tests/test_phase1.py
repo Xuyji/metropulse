@@ -76,8 +76,23 @@ def test_phase1_stages_run_in_order_and_holdout_runs_once(phase1_settings: Setti
     phase2.out_dir(s).joinpath("phase2_summary.json").write_text(
         json.dumps({"adopted": ["calendar_ext"]}), encoding="utf-8"
     )
+    from metropulse import phase4
+
+    p4 = phase4.out_dir(s) / "phase4_summary.json"
+    for method, why in ((None, "Phase 4 decision"), ("qr", "needs quantile models")):
+        if method:
+            p4.write_text(json.dumps({"winner": method}), encoding="utf-8")
+        with pytest.raises(RuntimeError, match=why):
+            phase1.run_holdout(s, geo)
+        assert not (phase1.out_dir(s) / "holdout_started.json").exists()  # nothing spent
+    p4.write_text(json.dumps({"winner": "nb_conformal"}), encoding="utf-8")
     hold = phase1.run_holdout(s, geo)
     assert hold["scored_once"] and hold["rows"] > 0 and hold["external"] == ["calendar_ext"]
+    assert 0 < hold["intervals"]["cov_80"] <= 1 and hold["intervals"]["wis"] > 0
+    assert (
+        json.loads((phase1.out_dir(s) / "holdout_intervals.json").read_text("utf-8"))["method"]
+        == "nb_conformal"
+    )
     acc = pd.read_csv(out / "holdout_accuracy.csv")
     assert {"lgb_incumbent", "seasonal_naive"} <= set(acc["model"])
     with pytest.raises(RuntimeError, match="already scored once"):

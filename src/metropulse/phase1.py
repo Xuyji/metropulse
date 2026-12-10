@@ -865,9 +865,12 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     for m in (marker, started):
         if m.exists():
             raise RuntimeError(f"{m} exists: the unseen period was already scored once (ADR-0013)")
-    from metropulse import external, phase2  # phase2 imports this module
+    from metropulse import external, phase2, phase4  # they import this module
+    from metropulse import probabilistic as pr
 
     groups = phase2.adopted_groups(settings)  # refuses before the Phase 2 decision exists
+    interval_method = phase4.adopted_method(settings)  # and before the Phase 4 decision
+    phase4.check_holdout_method(interval_method)
     extra = tuple(c for g in groups for c in external.GROUPS[g])
     run_info = run_metadata(settings)
     winner = str(json.loads((out / "select_summary.json").read_text("utf-8"))["winner"])
@@ -876,9 +879,13 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     # Development data only, and before the marker: an error here costs nothing.
     preflight = holdout_preflight(settings, geo, recipe, groups)
     write_json(out / "holdout_preflight.json", preflight)
+    calib = phase4.holdout_calibration(
+        settings, geo, recipe, groups
+    )  # 2025 residuals of the frozen model
+    calib.to_parquet(work_dir(settings) / "holdout_interval_calibration.parquet")
     # Written before any 2026 value is read: a crash after this point cannot be followed by a
     # silent second attempt (re-running needs this file removed by hand, and saying so).
-    write_json(started, {"winner": winner, "cadence": cadence, "external": groups,
+    write_json(started, {"winner": winner, "cadence": cadence, "external": groups, "interval_method": interval_method,
                          "preflight": preflight, "run": run_info})  # fmt: skip
     df = feature_frame(settings, geo, r.final_end)
     if groups:
@@ -927,10 +934,18 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
             acc.append({"slice": f"month {month}", "model": mdl, "rows": len(part),
                         "mae": float(np.abs(part[mdl].to_numpy(float) - y).mean()),
                         "wape": float(np.abs(part[mdl].to_numpy(float) - y).sum() / y.sum())})  # fmt: skip
+    # Intervals of the frozen model (ADR-0016), scored on the same single look.
+    final = next(c for c in ("winner_cadence", "winner_static", "lgb_incumbent") if c in p)
+    q = phase4.holdout_intervals(settings, interval_method, calib, p[["zone", "horizon", "target_time", "target_date", "target",
+                                                                      "borough_name", "segment"]].assign(pred=p[final]))  # fmt: skip
+    iscores = pr.scores(p["target"].to_numpy(float), q)
+    intervals = {"method": interval_method, "point_column": final, "all": pr.summarise(iscores),
+                 "by_month": {str(k): pr.summarise(g) for k, g in iscores.groupby(p["month"].to_numpy())}}  # fmt: skip
+    write_json(out / "holdout_intervals.json", intervals)
     pd.DataFrame(acc).to_csv(out / "holdout_accuracy.csv", index=False)
     pd.DataFrame(comps).to_csv(out / "holdout_comparisons.csv", index=False)
     p.to_parquet(work_dir(settings) / "holdout_predictions.parquet")
-    result = {"period": [str(start), str(r.final_end)], "winner": winner, "recipe": recipe, "cadence": cadence, "external": groups,
+    result = {"period": [str(start), str(r.final_end)], "winner": winner, "recipe": recipe, "cadence": cadence, "external": groups, "intervals": intervals["all"],
               "rows": len(p), "comparisons": comps, "run": run_info, "scored_once": True}  # fmt: skip
     write_json(marker, result)
     log("phase1.holdout", winner=winner, rows=len(p))
