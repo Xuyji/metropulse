@@ -85,3 +85,93 @@ def test_aggregate_assigns_units_and_filters_errors(two_months: Settings) -> Non
 def test_aggregate_never_reads_2026(study_settings: Settings, tmp_path: Path) -> None:  # noqa: F811
     s = study_settings.model_copy(update={"data": study_settings.data.model_copy(update={"start_month": "2025-11", "end_month": "2026-10"})})  # fmt: skip
     assert policy.study_months(s) == ["2025-11", "2025-12"]
+
+
+def _synthetic_aggregates(s: Settings, effect: float, seed: int = 0) -> pd.DataFrame:
+    """Daily units and flows for 2023-2025 with a known effect on the treated kind."""
+    import json
+
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    days = pd.date_range("2023-01-01", "2025-12-31", freq="D")
+    spec = ([(z, "Manhattan", "treated") for z in (4, 12, 13, 45, 48, 50, 68, 79)]
+            + [(z, b, "control") for z, b in ((33, "Brooklyn"), (65, "Brooklyn"), (66, "Brooklyn"), (97, "Brooklyn"),
+                                               (61, "Brooklyn"), (17, "Brooklyn"), (7, "Queens"), (82, "Queens"),
+                                               (95, "Queens"), (129, "Queens"), (69, "Bronx"), (78, "Bronx"),
+                                               (168, "Bronx"), (169, "Bronx"), (206, "Staten Island"), (221, "Staten Island"))]
+            + [(z, "Manhattan", "spill_mn") for z in (41, 42, 43)] + [(z, "Queens", "spill_air") for z in (132, 138)])  # fmt: skip
+    zones = pd.DataFrame([(z, b) for z, b, _ in spec], columns=["LocationID", "Borough"])
+    day_shock = rng.normal(0, 0.05, len(days))
+    rows, flows = [], []
+    for z, _, kind in spec:
+        level = rng.uniform(4, 7)
+        season = 0.1 * np.sin(2 * np.pi * days.dayofyear / 365.25) * (2 if kind == "treated" else 1)
+        eff = effect * ((kind == "treated") & (days >= policy.POLICY_START))
+        lam = np.exp(level + season + day_shock + eff + rng.normal(0, 0.03, len(days)))
+        trips = rng.poisson(lam)
+        rows.append(pd.DataFrame({"date": days.date, "pu": z, "kind": kind, "trips": trips,
+                                  "trips_overnight": rng.poisson(lam * 0.1), "wait_p50": rng.uniform(4, 6, len(days)),
+                                  "dur_p50_s": rng.uniform(900, 1100, len(days)), "within_miles": trips * 2.0,
+                                  "within_hours": trips * 0.2}))  # fmt: skip
+        flows.append(pd.DataFrame({"date": days.date, "pu": z, "do_class": "cbd" if kind == "treated" else "outer",
+                                   "overnight": False, "trips": trips,
+                                   "fee_trips": np.where(days >= policy.POLICY_START, trips if kind == "treated" else 0, 0),
+                                   "fee_sum": 0.0}))  # fmt: skip
+    out = policy.policy_dir(s)
+    pd.concat(rows, ignore_index=True).to_parquet(out / "units.parquet")
+    pd.concat(flows, ignore_index=True).to_parquet(out / "flows.parquet")
+    (out / "aggregate.json").write_text(json.dumps({"cbd_zones": [4, 12, 13, 45, 48, 50, 68, 79]}))
+    raw = s.paths.data_dir / "bronze" / "external" / "raw" / "policy"
+    raw.mkdir(parents=True, exist_ok=True)
+    months = pd.date_range("2024-01-01", "2025-08-01", freq="MS")
+    (raw / "cbd_speeds.json").write_text(json.dumps([{"month": m.isoformat(), "zone": z, "zonal_speed": str(v)}
+                                                     for m in months for z, v in (("CBD", 8.0 + (m.year == 2025)), ("Greater NYC", 16.0))]))  # fmt: skip
+    return zones
+
+
+def test_analysis_recovers_a_known_effect_end_to_end(
+    two_months: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from metropulse import policy_analysis as pa
+
+    monkeypatch.setattr(pa, "HEADLINE_REPS", 199)
+    monkeypatch.setattr(pa, "CHECK_REPS", 99)
+    s = two_months.model_copy(
+        update={
+            "paths": two_months.paths.model_copy(
+                update={"reports_dir": two_months.paths.data_dir / "reports"}
+            )
+        }
+    )
+    zones = _synthetic_aggregates(s, effect=-0.08)
+    res = pa.run(s, zones)
+    assert res["primary"]["ci_low"] <= -0.08 <= res["primary"]["ci_high"]
+    assert res["primary"]["wild_p"] < 0.05
+    assert res["sample"]["treated_zones"] == 8 and res["sample"]["control_zones"] == 16
+    assert res["checks"]["placebo_date_2024_01_07"]["wild_p"] > 0.05
+    assert (
+        res["checks"]["spillover_manhattan_north"]["ci_low"]
+        <= 0
+        <= res["checks"]["spillover_manhattan_north"]["ci_high"]
+    )
+    assert (
+        res["dr_did"]["supported"] is False
+    )  # treated zones are separated from controls on these covariates
+    assert res["descriptive"]["mta_speed_change_2025_vs_2024_pct"]["CBD"] == pytest.approx(12.5)
+    assert res["language"]["label"] in {"causal estimate", "difference-in-differences association"}
+    assert set(res["language"]["conditions"]) == {"parallel_trends_not_rejected", "anticipation_clean", "placebo_date_clean",
+                                                  "placebo_geography_clean", "weekend_sign_agrees"}  # fmt: skip
+    from metropulse import policy_report
+
+    report = policy_report.write_report(s).read_text("utf-8")
+    for section in (
+        "## Summary",
+        "## 3. Methodology",
+        "### Estimated effects",
+        "## 5. Assumption tests",
+        "## 7. Limitations",
+    ):
+        assert section in report
+    assert "nan" not in report  # every number rendered
+    assert len(list((pa.out_dir(s) / "figures").glob("*.png"))) == 6

@@ -210,9 +210,14 @@ def synth_weights(treated: np.ndarray, donors: np.ndarray) -> np.ndarray:
     return np.asarray(w / w.sum())
 
 
-def synth_control(panel: pd.DataFrame, treated: str, pre: np.ndarray) -> dict[str, Any]:
+def synth_control(
+    panel: pd.DataFrame, treated: str, pre: np.ndarray, post: np.ndarray | None = None
+) -> dict[str, Any]:
     """`panel`: time x units (treated column + donor columns). `pre`: boolean mask of fitting
-    periods. Returns the gap path, weights, and in-space placebo inference (Abadie et al. 2010)."""
+    periods; `post`: periods scored as post-treatment (default: all others; pass it explicitly to
+    leave out an announcement window). Returns the gap path, weights, and in-space placebo
+    inference (Abadie, Diamond & Hainmueller 2010)."""
+    post = ~pre if post is None else post
     donors = [c for c in panel.columns if c != treated]
 
     def run(unit: str, pool: list[str]) -> tuple[np.ndarray, np.ndarray]:
@@ -223,14 +228,15 @@ def synth_control(panel: pd.DataFrame, treated: str, pre: np.ndarray) -> dict[st
     gap, w = run(treated, donors)
 
     def ratio(g: np.ndarray) -> float:
-        return float(np.sqrt(np.mean(g[~pre] ** 2)) / np.sqrt(np.mean(g[pre] ** 2)))
+        return float(np.sqrt(np.mean(g[post] ** 2)) / np.sqrt(np.mean(g[pre] ** 2)))
 
     placebo = {u: ratio(run(u, [c for c in donors if c != u])[0]) for u in donors}
     r = ratio(gap)
     return {"gap": pd.Series(gap, index=panel.index), "weights": pd.Series(w, index=donors),
             "rmspe_ratio": r, "placebo_ratios": placebo,
             "p_value": (1 + sum(v >= r for v in placebo.values())) / (1 + len(placebo)),
-            "pre_rmspe": float(np.sqrt(np.mean(gap[pre] ** 2)))}  # fmt: skip
+            "pre_rmspe": float(np.sqrt(np.mean(gap[pre] ** 2))),
+            "post_mean_gap": float(np.mean(gap[post]))}  # fmt: skip
 
 
 # ---------------------------------------------------------------- interrupted time series

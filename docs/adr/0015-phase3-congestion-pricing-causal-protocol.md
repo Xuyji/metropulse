@@ -162,3 +162,12 @@ condition named. Descriptive before/after changes are always labelled descriptiv
    rule's "does not reject parallel trends" refers to the bootstrap test.
 3. **Collinearity is an error.** A regressor that the fixed effects absorb makes the estimator
    stop with an error rather than return an arbitrary least-squares solution.
+4. **Sample rules for log outcomes.** Fixed before any real outcome was computed.
+   - A zone enters the panel only if its unit averaged at least 20 trips a day before the
+     announcement (2024-11-14). Zones near zero make log changes noise.
+   - Zone-days with zero trips are dropped from log models; their count is reported. The
+     levels model keeps every day.
+   - Overnight model (0–5 h): at least 5 trips a night.
+   - Speed: zone-days with at least one hour of within-group driving.
+   - Synthetic control fitting window: 2023-01 to 2024-10. Post window: from 2025-01-05. The
+     announcement weeks are in neither.

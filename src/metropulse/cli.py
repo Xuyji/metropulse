@@ -57,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
         choices=["features", "hpo", "select", "drift", "holdout", "report"],
     )
     p1.add_argument("--family", choices=["lightgbm", "xgboost", "catboost"], help="for --stage hpo")
+    p3 = sub.add_parser(
+        "policy", help="Phase 3 congestion pricing study (ADR-0015); run stages in order"
+    )
+    p3.add_argument("--stage", required=True, choices=["aggregate", "analyse", "report"])
     p2 = sub.add_parser("phase2", help="Phase 2 external data (ADR-0014); run stages in order")
     p2.add_argument("--stage", required=True, choices=["fetch", "ablate", "report"])
     p1.add_argument(
@@ -134,6 +138,22 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(phase1.run_drift(settings, frame, winner)["adopted_cadence"]))
         else:
             print(len(frame), "feature rows cached")
+    elif args.command == "policy":
+        from metropulse.research import load_frames
+
+        _, zones = load_frames(settings)
+        if args.stage == "aggregate":
+            from metropulse.policy import aggregate
+
+            print(json.dumps(aggregate(settings, zones)))
+        elif args.stage == "analyse":
+            from metropulse.policy_analysis import run as run_policy
+
+            print(json.dumps(run_policy(settings, zones)["language"], default=str))
+        else:
+            from metropulse.policy_report import write_report as write_policy_report
+
+            print(write_policy_report(settings))
     elif args.command == "phase2":
         from metropulse import phase2
         from metropulse.serving import zones_geojson
