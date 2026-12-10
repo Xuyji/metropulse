@@ -38,10 +38,10 @@ def zone_panel(units: pd.DataFrame, treated_kind: str, control_kind: str = "cont
     """Zone-day panel of one treated kind against the control kind, eligible zones only."""
     u = units[units["kind"].isin([treated_kind, control_kind])].copy()
     u["date"] = pd.to_datetime(u["date"])
+    pre = u["date"] < ANNOUNCED
     pre_mean = (
-        u[u["date"] < ANNOUNCED].groupby("pu")["trips"].sum()
-        / u.loc[u["date"] < ANNOUNCED, "date"].nunique()
-    )
+        u[pre].groupby("pu")[value].sum() / u.loc[pre, "date"].nunique()
+    )  # on the analysed column
     keep = pre_mean[pre_mean >= min_daily].index
     u = u[u["pu"].isin(keep)].copy()
     u["zone"] = u["pu"]
@@ -59,7 +59,7 @@ def zone_panel(units: pd.DataFrame, treated_kind: str, control_kind: str = "cont
 
 def did(panel: pd.DataFrame, reps: int, seed: int, fe: tuple[str, ...] = ("zone", "date", "group_woy"),
         cluster: tuple[str, ...] = ("zone",), y: str = "y", weights: str | None = None) -> dict[str, Any]:  # fmt: skip
-    fit, yy, xx = causal.twfe(panel, y, ["treat_post"], list(fe), list(cluster), weights)
+    fit, yy, xx, absorb = causal.twfe(panel, y, ["treat_post"], list(fe), list(cluster), weights)
     row = fit.table().loc["treat_post"]
     out: dict[str, Any] = {k: float(row[k]) for k in ("coef", "se", "ci_low", "ci_high", "p")}
     out |= {"pct": float(np.expm1(row["coef"]) * 100) if y == "y" else float("nan"),
@@ -67,7 +67,9 @@ def did(panel: pd.DataFrame, reps: int, seed: int, fe: tuple[str, ...] = ("zone"
             "control_zones": int(panel.loc[panel["treated"] == 0, "zone"].nunique()),
             "obs": len(panel), "clusters": list(cluster)}  # fmt: skip
     if reps and weights is None:
-        out["wild_p"] = causal.wild_cluster_p(yy, xx, 0, panel[cluster[0]].to_numpy(), reps, seed)
+        out["wild_p"] = causal.wild_cluster_p(
+            yy, xx, 0, panel[cluster[0]].to_numpy(), reps, seed, absorb
+        )
     return out
 
 
@@ -117,7 +119,7 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
     )
 
     # 2. event study, parallel trends, breakdown
-    fit, names, yy, xx = causal.event_study(
+    fit, names, yy, xx, ev_absorb = causal.event_study(
         base, "y", "treated", "date", "group", [2023, 2025], ["zone", "date"], ["zone"]
     )
     ev = fit.table()
@@ -125,7 +127,7 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
     pre_idx = [i for i, n in enumerate(names) if n.startswith("m_2023")]
     pre_names = [names[i] for i in pre_idx]
     res["parallel_trends"] = {
-        "wild_bootstrap_p": causal.wild_cluster_wald_p(yy, xx, pre_idx, base["zone"].to_numpy(), HEADLINE_REPS, seed),
+        "wild_bootstrap_p": causal.wild_cluster_wald_p(yy, xx, pre_idx, base["zone"].to_numpy(), HEADLINE_REPS, seed, ev_absorb),
         "analytic": causal.wald(fit, pre_names),
         "max_abs_pre": float(ev.loc[pre_names, "coef"].abs().max()),
     }  # fmt: skip
@@ -135,7 +137,12 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
 
     # 3. synthetic control (weekly, toll-zone aggregate vs control zones)
     wk = weekly(base)
-    tr = wk[wk["treated"] == 1].groupby("week")["trips"].sum()
+    n_treated = wk.loc[wk["treated"] == 1, "zone"].nunique()
+    per_week = wk[wk["treated"] == 1].groupby("week")["trips"].agg(["sum", "count"])
+    complete = (
+        per_week["count"] == n_treated
+    )  # a week missing a toll-zone zone would dip artificially
+    tr = per_week.loc[complete, "sum"]
     donors = wk[wk["treated"] == 0].pivot(index="week", columns="zone", values="trips")
     sc_panel = pd.concat([tr.rename("toll_zone"), donors], axis=1).dropna(axis=1).astype(float)
     sc_panel = sc_panel.apply(np.log)
@@ -156,7 +163,7 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
     res["synthetic_control"] = {
         k: sc[k] for k in ("rmspe_ratio", "p_value", "pre_rmspe", "post_mean_gap")
     }
-    res["synthetic_control"] |= {"donors": int(sc_panel.shape[1] - 1),
+    res["synthetic_control"] |= {"weeks_dropped_incomplete": int((~complete).sum()), "donors": int(sc_panel.shape[1] - 1),
                                  "post_mean_gap_pct": float(np.expm1(sc["post_mean_gap"]) * 100)}  # fmt: skip
 
     # 4. interrupted time series (toll zone only: descriptive unless no coincident shock)
@@ -225,7 +232,7 @@ def _without(base: pd.DataFrame, drop: set[int], seed: int) -> Callable[[], dict
 
 
 def _placebo_date(base: pd.DataFrame, seed: int) -> dict[str, Any]:
-    p = base[base["date"] < pd.Timestamp("2025-01-01")].copy()
+    p = base[base["date"] < ANNOUNCED].copy()  # amendment 5: ends before the toll was announced
     p["post"] = (p["date"] >= pd.Timestamp("2024-01-07")).astype(float)
     p["treat_post"] = p["treated"] * p["post"]
     return did(p, CHECK_REPS, seed)

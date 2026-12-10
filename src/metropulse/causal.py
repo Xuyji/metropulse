@@ -18,22 +18,33 @@ from scipy import optimize, stats
 Z95 = float(stats.norm.ppf(0.975))
 
 
-def demean(
-    df: pd.DataFrame, cols: list[str], fe: list[str], tol: float = 1e-10, max_iter: int = 500
-) -> np.ndarray:
-    """Residualise `cols` on the fixed effects `fe` (alternating projections)."""
-    x = df[cols].to_numpy(float).copy()
-    codes = [pd.factorize(df[f])[0] for f in fe]
-    counts = [np.bincount(c) for c in codes]
-    for _ in range(max_iter):
-        before = x.copy()
-        for c, n in zip(codes, counts, strict=True):
-            sums = np.zeros((n.size, x.shape[1]))
-            np.add.at(sums, c, x)
-            x -= (sums / n[:, None])[c]
-        if np.max(np.abs(x - before)) < tol * (1 + np.max(np.abs(x))):
-            return x
-    raise RuntimeError("fixed-effect demeaning did not converge")
+class Demeaner:
+    """Residualises arrays on fixed effects by alternating projections. The group codes are
+    computed once, so bootstrap draws can be re-residualised cheaply."""
+
+    def __init__(self, df: pd.DataFrame, fe: list[str], weights: np.ndarray | None = None,
+                 tol: float = 1e-10, max_iter: int = 1000) -> None:  # fmt: skip
+        self.codes = [pd.factorize(df[f])[0] for f in fe]
+        self.w = np.ones(len(df)) if weights is None else np.asarray(weights, float)
+        self.counts = [np.bincount(c, weights=self.w) for c in self.codes]  # weighted group sizes
+        self.tol, self.max_iter = tol, max_iter
+
+    def __call__(self, x: np.ndarray) -> np.ndarray:
+        one = x.ndim == 1
+        r = np.array(x, dtype=float, copy=True).reshape(len(x), -1)
+        for _ in range(self.max_iter):
+            before = r.copy()
+            for c, n in zip(self.codes, self.counts, strict=True):
+                for j in range(r.shape[1]):
+                    r[:, j] -= (np.bincount(c, weights=self.w * r[:, j], minlength=n.size) / n)[c]
+            if np.max(np.abs(r - before)) < self.tol * (1 + np.max(np.abs(r))):
+                return r[:, 0] if one else r
+        raise RuntimeError("fixed-effect demeaning did not converge")
+
+
+def demean(df: pd.DataFrame, cols: list[str], fe: list[str]) -> np.ndarray:
+    """Residualise `cols` on the fixed effects `fe`."""
+    return Demeaner(df, fe)(df[cols].to_numpy(float))
 
 
 def _cluster_meat(xe: np.ndarray, groups: np.ndarray) -> tuple[np.ndarray, int]:
@@ -77,12 +88,13 @@ class Fit:
 
 
 def twfe(df: pd.DataFrame, y: str, regressors: list[str], fe: list[str], cluster: list[str],
-         weights: str | None = None) -> tuple[Fit, np.ndarray, np.ndarray]:  # fmt: skip
+         weights: str | None = None) -> tuple[Fit, np.ndarray, np.ndarray, Demeaner]:  # fmt: skip
     """OLS of y on regressors after absorbing `fe`. Returns the fit and the residualised (y, X)."""
-    w = np.sqrt(df[weights].to_numpy(float)) if weights else None
-    r = demean(df, [y, *regressors], fe)
-    if w is not None:
-        r = r * w[:, None]
+    wts = df[weights].to_numpy(float) if weights else None
+    absorb = Demeaner(df, fe, wts)  # WLS with fixed effects: the means are weighted too
+    r = absorb(df[[y, *regressors]].to_numpy(float))
+    if wts is not None:
+        r = r * np.sqrt(wts)[:, None]
     yy, xx = r[:, 0], r[:, 1:]
     rank = np.linalg.matrix_rank(xx)
     if rank < xx.shape[1]:  # lstsq would silently return one of infinitely many solutions
@@ -94,11 +106,11 @@ def twfe(df: pd.DataFrame, y: str, regressors: list[str], fe: list[str], cluster
     v = cluster_vcov(xx, e, [df[c].to_numpy() for c in cluster])
     fit = Fit(pd.Series(beta, index=regressors), pd.DataFrame(v, index=regressors, columns=regressors),
               len(df), int(df[cluster[0]].nunique()))  # fmt: skip
-    return fit, yy, xx
+    return fit, yy, xx, absorb
 
 
 def event_study(d: pd.DataFrame, y: str, treated: str, date: str, group: str, indicator_years: list[int],
-                fe: list[str], cluster: list[str]) -> tuple[Fit, list[str], np.ndarray, np.ndarray]:  # fmt: skip
+                fe: list[str], cluster: list[str]) -> tuple[Fit, list[str], np.ndarray, np.ndarray, Demeaner]:  # fmt: skip
     """Year-over-year event study (ADR-0015 amendment 1). Seasonality is a group x month-of-year
     effect estimated from every year; treated x month indicators exist only for `indicator_years`,
     so every other year is the baseline. With 2024 as baseline, a 2025 coefficient is the change
@@ -112,15 +124,22 @@ def event_study(d: pd.DataFrame, y: str, treated: str, date: str, group: str, in
         name = f"m_{m}"
         d[name] = d[treated].to_numpy(float) * (month == m).to_numpy()
         names.append(name)
-    fit, yy, xx = twfe(d, y, names, [*fe, "_g_moy"], cluster)
-    return fit, names, yy, xx
+    fit, yy, xx, absorb = twfe(d, y, names, [*fe, "_g_moy"], cluster)
+    return fit, names, yy, xx, absorb
 
 
 def wild_cluster_p(
-    yy: np.ndarray, xx: np.ndarray, j: int, groups: np.ndarray, reps: int, seed: int
+    yy: np.ndarray,
+    xx: np.ndarray,
+    j: int,
+    groups: np.ndarray,
+    reps: int,
+    seed: int,
+    absorb: Demeaner,
 ) -> float:
     """Restricted wild cluster bootstrap (WCR, Rademacher) p-value for H0: beta_j = 0 (Cameron,
-    Gelbach & Miller 2008). Works on the residualised data, so fixed effects are already absorbed."""
+    Gelbach & Miller 2008). Sign flips by cluster break the residuals' orthogonality to the other
+    fixed effects (e.g. dates), so every draw is re-residualised with `absorb` before the statistic."""
     codes, g = pd.factorize(groups)
     others = np.delete(xx, j, axis=1)
     if others.shape[1]:
@@ -141,12 +160,12 @@ def wild_cluster_p(
     hits = 0
     for _ in range(reps):
         s = rng.choice([-1.0, 1.0], size=len(g))[codes]
-        hits += abs(t_stat(fitted0 + e0 * s)) >= abs(t0)
+        hits += abs(t_stat(fitted0 + absorb(e0 * s))) >= abs(t0)
     return (hits + 1) / (reps + 1)
 
 
 def wild_cluster_wald_p(yy: np.ndarray, xx: np.ndarray, idx: list[int], groups: np.ndarray,
-                        reps: int, seed: int) -> float:  # fmt: skip
+                        reps: int, seed: int, absorb: Demeaner) -> float:  # fmt: skip
     """Restricted wild cluster bootstrap p-value for the joint H0: beta_idx = 0. The analytic
     cluster-robust Wald test over-rejects when the restrictions are many relative to clusters."""
     codes, g = pd.factorize(groups)
@@ -166,7 +185,8 @@ def wild_cluster_wald_p(yy: np.ndarray, xx: np.ndarray, idx: list[int], groups: 
     w0 = stat(yy)
     rng = np.random.default_rng(seed)
     hits = sum(
-        stat(fitted0 + e0 * rng.choice([-1.0, 1.0], size=len(g))[codes]) >= w0 for _ in range(reps)
+        stat(fitted0 + absorb(e0 * rng.choice([-1.0, 1.0], size=len(g))[codes])) >= w0
+        for _ in range(reps)
     )
     return (hits + 1) / (reps + 1)
 

@@ -57,11 +57,13 @@ def test_demean_matches_dummy_regression() -> None:
 @pytest.mark.parametrize("effect", [0.0, -0.08])
 def test_did_recovers_the_effect_with_group_seasonality(effect: float) -> None:
     d = _panel(effect)
-    fit, yy, xx = causal.twfe(d, "y", ["treat_post"], ["zone", "date", "group_woy"], ["zone"])
+    fit, yy, xx, absorb = causal.twfe(
+        d, "y", ["treat_post"], ["zone", "date", "group_woy"], ["zone"]
+    )
     t = fit.table().loc["treat_post"]
     assert t["ci_low"] <= effect <= t["ci_high"]
     assert abs(t["coef"] - effect) < 0.02
-    p = causal.wild_cluster_p(yy, xx, 0, d["zone"].to_numpy(), reps=199, seed=0)
+    p = causal.wild_cluster_p(yy, xx, 0, d["zone"].to_numpy(), reps=199, seed=0, absorb=absorb)
     assert (p > 0.05) if effect == 0 else (p < 0.05)
 
 
@@ -75,11 +77,13 @@ def test_two_way_clustering_is_wider_than_zone_only_with_common_daily_shocks() -
 
 def _pretrend_p(d: pd.DataFrame) -> tuple[float, float, causal.Fit]:
     """(analytic F p-value, wild-bootstrap p-value, fit) for the twelve 2023 placebo months."""
-    fit, names, yy, xx = causal.event_study(
+    fit, names, yy, xx, absorb = causal.event_study(
         d, "y", "treated", "date", "group", [2023, 2025], ["zone", "date"], ["zone"]
     )
     idx = [i for i, n in enumerate(names) if n.startswith("m_2023")]
-    boot = causal.wild_cluster_wald_p(yy, xx, idx, d["zone"].to_numpy(), reps=199, seed=0)
+    boot = causal.wild_cluster_wald_p(
+        yy, xx, idx, d["zone"].to_numpy(), reps=199, seed=0, absorb=absorb
+    )
     return causal.wald(fit, [names[i] for i in idx])["p_F"], boot, fit
 
 
@@ -162,3 +166,45 @@ def test_collinear_regressors_are_refused() -> None:
     d = _panel(0.0, n_t=4, n_c=4)
     with pytest.raises(ValueError, match="collinear"):  # `treated` is absorbed by the zone effects
         causal.twfe(d, "y", ["treat_post", "treated"], ["zone", "date"], ["zone"])
+
+
+def test_bootstrap_draws_are_re_absorbed() -> None:
+    d = _panel(0.0, seed=1, n_t=10, n_c=20)
+    _, yy, _, absorb = causal.twfe(d, "y", ["treat_post"], ["zone", "date", "group_woy"], ["zone"])
+    codes, g = pd.factorize(d["zone"])
+    flipped = yy * np.random.default_rng(0).choice([-1.0, 1.0], len(g))[codes]
+    before = pd.Series(flipped).groupby(d["date"].to_numpy()).mean().abs().max()
+    after = absorb(flipped)
+    assert before > 1e-3  # sign flips by zone leave a date component
+    for fe in ("zone", "date", "group_woy"):  # the draw used by the bootstrap has none left
+        assert pd.Series(after).groupby(d[fe].to_numpy()).mean().abs().max() < 1e-8
+
+
+def test_weighted_fixed_effects_match_dummy_wls() -> None:
+    rng = np.random.default_rng(6)
+    d = pd.DataFrame({"a": rng.integers(0, 6, 300), "b": rng.integers(0, 4, 300), "x": rng.normal(size=300),
+                      "w": rng.uniform(0.5, 5, 300)})  # fmt: skip
+    d["y"] = 1.5 * d["x"] + 0.4 * d["a"] - 0.3 * d["b"] + rng.normal(size=300)
+    d["g"] = np.arange(300) % 30
+    fit, *_ = causal.twfe(d, "y", ["x"], ["a", "b"], ["g"], weights="w")
+    dummies = pd.get_dummies(d[["a", "b"]].astype(str), drop_first=True).astype(float)
+    ref = sm.WLS(
+        d["y"], sm.add_constant(pd.concat([d[["x"]], dummies], axis=1)), weights=d["w"]
+    ).fit()
+    assert fit.coef["x"] == pytest.approx(ref.params["x"], abs=1e-8)
+
+
+def test_every_bootstrap_draw_goes_through_the_demeaner() -> None:
+    d = _panel(-0.05, seed=1, n_t=6, n_c=12)
+    _, yy, xx, absorb = causal.twfe(d, "y", ["treat_post"], ["zone", "date"], ["zone"])
+    calls: list[int] = []
+
+    class Spy(causal.Demeaner):
+        def __call__(self, x: np.ndarray) -> np.ndarray:
+            calls.append(1)
+            return absorb(x)
+
+    spy = Spy.__new__(Spy)
+    causal.wild_cluster_p(yy, xx, 0, d["zone"].to_numpy(), reps=7, seed=0, absorb=spy)
+    causal.wild_cluster_wald_p(yy, xx, [0], d["zone"].to_numpy(), reps=5, seed=0, absorb=spy)
+    assert len(calls) == 12

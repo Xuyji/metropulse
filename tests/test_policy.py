@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -175,3 +176,62 @@ def test_analysis_recovers_a_known_effect_end_to_end(
         assert section in report
     assert "nan" not in report  # every number rendered
     assert len(list((pa.out_dir(s) / "figures").glob("*.png"))) == 6
+
+
+def _passing_results() -> dict[str, Any]:
+    ok = {"coef": -0.05, "ci_low": -0.08, "ci_high": -0.02, "wild_p": 0.4}
+    return {"primary": {"coef": -0.05}, "parallel_trends": {"wild_bootstrap_p": 0.3},
+            "checks": {"anticipation_window_dropped": dict(ok), "placebo_date_2024_01_07": dict(ok),
+                       "placebo_geography_downtown_brooklyn": dict(ok), "weekends_only": dict(ok)}}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("change", "failed"),
+    [
+        (None, []),
+        (("parallel_trends", "wild_bootstrap_p", 0.01), ["parallel_trends_not_rejected"]),
+        (("anticipation_window_dropped", "ci_high", -0.06), ["anticipation_clean"]),
+        (("placebo_date_2024_01_07", "wild_p", 0.01), ["placebo_date_clean"]),
+        (("placebo_geography_downtown_brooklyn", "wild_p", 0.02), ["placebo_geography_clean"]),
+        (("weekends_only", "coef", 0.03), ["weekend_sign_agrees"]),
+    ],
+)
+def test_causal_language_rule(change: tuple[str, str, float] | None, failed: list[str]) -> None:
+    from metropulse.policy_analysis import language_verdict
+
+    res = _passing_results()
+    if change:
+        where, key, value = change
+        target = res["parallel_trends"] if where == "parallel_trends" else res["checks"][where]
+        target[key] = value
+    v = language_verdict(res)
+    assert v["failed"] == failed
+    assert v["label"] == (
+        "causal estimate" if not failed else "difference-in-differences association"
+    )
+
+
+def test_eligibility_uses_the_analysed_column_and_placebo_stops_at_announcement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from metropulse import policy_analysis as pa
+
+    days = pd.date_range("2024-06-01", "2025-03-31", freq="D")
+    rows = [(d, z, k, t, o) for d in days for z, k, t, o in ((1, "treated", 100, 20), (2, "treated", 100, 1),
+                                                           (3, "control", 100, 20), (4, "control", 100, 30))]  # fmt: skip
+    u = pd.DataFrame(rows, columns=["date", "pu", "kind", "trips", "trips_overnight"])
+    assert set(pa.zone_panel(u, "treated")["zone"]) == {1, 2, 3, 4}
+    assert set(pa.zone_panel(u, "treated", value="trips_overnight", min_daily=5)["zone"]) == {
+        1,
+        3,
+        4,
+    }  # zone 2: 1 a night
+    seen: list[pd.Timestamp] = []
+
+    def record(p: pd.DataFrame, *a: object, **k: object) -> dict[str, object]:
+        seen.append(p["date"].max())
+        return {}
+
+    monkeypatch.setattr(pa, "did", record)
+    pa._placebo_date(pa.zone_panel(u, "treated"), 0)
+    assert seen[0] < policy.ANNOUNCED

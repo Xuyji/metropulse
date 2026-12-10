@@ -171,3 +171,14 @@ condition named. Descriptive before/after changes are always labelled descriptiv
    - Speed: zone-days with at least one hour of within-group driving.
    - Synthetic control fitting window: 2023-01 to 2024-10. Post window: from 2025-01-05. The
      announcement weeks are in neither.
+5. **Placebo date ends before the announcement.** The placebo with a fake start on 2024-01-07
+   uses data up to 2024-11-13. Its "post" period would otherwise contain the weeks after the real
+   $9 toll was announced. Any anticipation would then show up as a failed placebo.
+6. **Inference details fixed in review.**
+   - Every wild-bootstrap draw is re-residualised on all fixed effects. Flipping signs by zone
+     otherwise leaves date and seasonal components in the bootstrap residuals.
+   - The volume-weighted check uses weighted means when absorbing fixed effects.
+   - Synthetic control keeps only weeks in which every toll-zone zone is complete, and reports
+     how many weeks that drops.
+   With draws re-residualised, the 20-dataset size check was repeated: the bootstrap rejected 5%
+   of flat datasets and the analytic F test 45%, as before. Amendment 2 stands.
