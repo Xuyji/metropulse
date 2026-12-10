@@ -27,6 +27,10 @@ METRICS = ["total_cost", "unmet_rate", "repositioning_cost", "utilization", "bor
            "low_volume_service_rate", "min_service_violations", "capacity_violations",
            "non_optimal_solves", "forecast_mae", "solve_seconds_mean", "solve_seconds_max"]  # fmt: skip
 MAX_SOLVE_SECONDS = 60.0
+TABLE = ["policy", "days", "total_cost", "unmet_rate", "repositioning_cost", "utilization",
+         "borough_disparity", "low_volume_service_rate", "min_service_violations",
+         "capacity_violations", "non_optimal_solves", "forecast_mae", "solve_seconds_mean",
+         "solve_seconds_max"]  # fmt: skip
 NOTE = ("SIMULATED: assumed fleet, costs and capacities on historical completed-trip demand. "
         "Differences are model what-ifs, not observed business impact.")  # fmt: skip
 
@@ -94,6 +98,13 @@ def analyse(rows: pd.DataFrame, hourly: pd.DataFrame, seed: int) -> dict[str, An
 
     g = rows.groupby(["experiment", "policy"])
     out["summary"] = g[METRICS].mean().join(g.size().rename("days")).reset_index()
+    # every policy on the same (stress) days, including the one simulated only there
+    on_stress = base.merge(_stress_days(rows), on=["window", "day"])
+    sg = on_stress.groupby("policy")
+    out["stress_summary"] = sg[METRICS].mean().join(sg.size().rename("days")).reset_index()
+    ref = base[base["policy"] == REFERENCE]
+    out["coverage"] = {"days": len(ref), "windows": int(ref["window"].nunique()),
+                       "stress_days": len(_stress_days(rows))}  # fmt: skip
 
     pairs = []
     for pol, part in by.items():
@@ -174,10 +185,14 @@ def _accuracy_link(a: pd.DataFrame, b: pd.DataFrame, seed: int) -> dict[str, Any
             "share_days_mae_better": float(np.mean(dm < 0)), "share_days_cost_better": float(np.mean(dc < 0))}  # fmt: skip
 
 
+def _stress_days(rows: pd.DataFrame) -> pd.DataFrame:
+    """Days simulated outside the base experiment: the first days of the stress windows."""
+    return rows[rows["experiment"] != "base"][["window", "day"]].drop_duplicates()
+
+
 def _pareto(rows: pd.DataFrame, hourly: pd.DataFrame) -> pd.DataFrame:
     """Three frontiers on the stress days; the base point comes from the base run on them."""
-    stress_days = rows[rows["experiment"] != "base"][["window", "day"]].drop_duplicates()
-    base = rows[rows["experiment"] == "base"].merge(stress_days, on=["window", "day"])
+    base = rows[rows["experiment"] == "base"].merge(_stress_days(rows), on=["window", "day"])
     out = []
     sweeps = [("pareto_w=", "plan_cost", "unmet_rate", "repositioning_cost"),
               ("pareto_lam=", "lam", "hourly_unmet_mean", "hourly_unmet_p95"),
@@ -296,7 +311,11 @@ def _md(df: pd.DataFrame, cols: list[str], digits: int = 3) -> str:
 
 def write_report(settings: Settings, res: dict[str, Any], figs: list[str]) -> Path:
     s = res["summary"]
-    base = s[s["experiment"] == "base"].sort_values("total_cost")
+    b = s[s["experiment"] == "base"]
+    base = b[b["days"] == b["days"].max()].sort_values("total_cost")  # policies on every base day
+    partial = sorted(set(b["policy"]) - set(base["policy"]))
+    stress = res["stress_summary"].sort_values("total_cost")
+    cov = res["coverage"]
     link = res["accuracy_link"]
     dec = res["decision"]
     text = f"""# Phase 5: forecast-driven fleet allocation (SIMULATED)
@@ -304,27 +323,14 @@ def write_report(settings: Settings, res: dict[str, Any], figs: list[str]) -> Pa
 > {NOTE} Protocol: docs/adr/0017-phase5-forecast-driven-fleet-allocation.md. The two
 > `oracle_hindsight*` rows know realised demand: hindsight benchmarks, never policies.
 
-## Base case: 86 days in 7 windows of 2025
-{
-        _md(
-            base,
-            [
-                "policy",
-                "total_cost",
-                "unmet_rate",
-                "repositioning_cost",
-                "utilization",
-                "borough_disparity",
-                "low_volume_service_rate",
-                "min_service_violations",
-                "capacity_violations",
-                "non_optimal_solves",
-                "forecast_mae",
-                "solve_seconds_mean",
-                "solve_seconds_max",
-            ],
-        )
-    }
+## Base case: {cov["days"]} days in {cov["windows"]} windows
+Means over every base day. Daily solve seconds are per planned hour, LP build included.
+{_md(base, TABLE)}
+
+## Stress days: every policy on the same {cov["stress_days"]} days
+Simulated only on these days: {", ".join(partial) or "none"} (ADR-0017 amendment 1). Compare
+it with this table, never with the base table above.
+{_md(stress, TABLE)}
 
 ## Pre-registered hypotheses (daily total cost, a - b; Holm over H1-H7)
 {
@@ -431,7 +437,16 @@ def run_analysis(settings: Settings) -> dict[str, Any]:
     rows, hourly = phase5.load_results(settings)
     res = analyse(rows, hourly, settings.seed)
     d = out_dir(settings)
-    for name in ("summary", "pairs", "hypotheses", "slices", "shocks", "ladder", "pareto"):
+    for name in (
+        "summary",
+        "stress_summary",
+        "pairs",
+        "hypotheses",
+        "slices",
+        "shocks",
+        "ladder",
+        "pareto",
+    ):
         res[name].to_csv(d / f"{name}.csv", index=False)
     rows.to_csv(d / "policy_days.csv", index=False)
     summary = {"provenance": "synthetic", "note": NOTE, "decision": res["decision"],

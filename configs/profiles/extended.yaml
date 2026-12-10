@@ -39,6 +39,8 @@ research:
   shap_sample: 50000
 
 optimization:                  # Phase 5 (ADR-0017). SIMULATED scenarios only; see docs/optimization.md
+  # Phase 5 uses od_months, the base values, the penalties and `windows`. Its experiment grids are
+  # fixed in phase5.experiments(); the *_grid keys below are only read by the older `fleet` command.
   od_months: ["2024-10", "2024-11", "2024-12"]   # OD flows + travel times, before every window
   eval_start: 2025-01-06
   eval_days: 14

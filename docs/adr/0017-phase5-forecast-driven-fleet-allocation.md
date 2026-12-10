@@ -81,7 +81,8 @@ the calibration PITs' empirical 0.9 quantile (per horizon) through the quantile 
 - **Metrics per day:** unmet rate, total simulated cost (u × unmet + repositioning cost:
   **primary**), repositioning cost and vehicles, utilisation, minimum-service violations,
   staging-capacity violations, non-optimal solves, borough service rates, their spread
-  (disparity), low-volume zone service rate, solver seconds per hour (mean and max), and the
+  (disparity), low-volume zone service rate, solver seconds per planned hour (mean and max,
+  LP build included), and the
   MAE of the first-hour forecast each policy used.
 - **Paired statistics:** differences on the same days. 95% intervals by cluster bootstrap with
   window × ISO week as the cluster (days within a week are dependent), 9,999 draws. p-values by
@@ -131,3 +132,9 @@ predictions to be saved.
    sensitivity covers the deterministic multi-period and single-period scenario policies only.
    The deterministic 3-hour LP takes about 2 s and the 30-scenario single-hour LP about 0.4 s.
 2. **The holdout's panel is never loaded.** The simulation cuts the panel at `research.dev_end`.
+3. **Cached simulations carry a fingerprint** (code review, 2026-12-10). Each (experiment,
+   window) result is reused only if its experiment settings, policies, window, `optimization:`
+   block, input files (panel, OD flows, Phase 4 forecasts by size and modification time) and
+   the optimizer and simulator code are unchanged; otherwise it is rerun, and the analysis
+   refuses stale results. A missing forecast for a zone with data stops the run instead of
+   counting as zero expected trips.

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -48,6 +49,28 @@ def test_holm_and_pareto_mask() -> None:
     assert phase5_analysis.pareto_mask(x, y).tolist() == [True, True, True, False]
 
 
+def _decide(rows: list[tuple[str, float, float, float, float]]) -> dict[str, object]:
+    """rows: (policy, diff, ci_low, ci_high, solve seconds per hour)."""
+    pairs = pd.DataFrame([(p, phase5_analysis.PRIMARY, d, lo, hi, 21) for p, d, lo, hi, _ in rows],
+                         columns=["policy", "metric", "diff", "ci_low", "ci_high", "days"])  # fmt: skip
+    base = pd.DataFrame([(p, s) for p, *_, s in rows] + [("lgb_point", 0.1)],
+                        columns=["policy", "solve_seconds_mean"])  # fmt: skip
+    return phase5_analysis.decide(base, pairs)
+
+
+def test_decide_adopts_only_a_clearly_cheaper_fast_non_oracle_policy() -> None:
+    clear = _decide([("lgb_cvar", -5, -8, -2, 1.0), ("lgb_stochastic", -3, -6, -1, 1.0)])
+    assert clear["adopted_policy"] == "lgb_cvar"
+    crossing = _decide([("lgb_cvar", -5, -9, 1, 1.0)])
+    assert crossing["adopted_policy"] == "lgb_point" and "contains zero" in str(crossing["reason"])
+    worse = _decide([("lgb_cvar", 2, 1, 3, 1.0)])
+    assert worse["adopted_policy"] == "lgb_point"
+    oracle = _decide([("oracle_hindsight", -50, -60, -40, 0.1), ("lgb_cvar", 2, 1, 3, 1.0)])
+    assert oracle["adopted_policy"] == "lgb_point"
+    slow = _decide([("lgb_stochastic_mp", -9, -12, -6, 61.0), ("lgb_cvar", -1, -2, -0.5, 1.0)])
+    assert slow["adopted_policy"] == "lgb_cvar" and slow["excluded_slow"] == ["lgb_stochastic_mp"]
+
+
 def test_paired_uses_matched_days_and_detects_a_shift() -> None:
     days = pd.date_range("2025-01-06", periods=28).strftime("%Y-%m-%d")
     rng = np.random.default_rng(1)
@@ -66,7 +89,7 @@ def test_paired_uses_matched_days_and_detects_a_shift() -> None:
 def _fake_predictions(settings: Settings, panel: pd.DataFrame) -> None:
     """Phase 4-shaped files: point = same hour last week (admissible at every horizon)."""
     y = wide(panel, "trips").reindex(columns=range(1, Z + 1)).fillna(0.0)
-    last_week = y.shift(168)
+    last_week = y.shift(168).fillna(0.0)
     for m in ("2023-05", "2023-06"):
         times = last_week.loc[m].index
         rows = []
@@ -168,6 +191,15 @@ def test_plans_use_only_forecasts_issued_before_the_hour(p5: Settings) -> None:
     assert not np.array_equal(win.fc.lgb(t, 6), _window(p5, early).fc.lgb(t, 6))
 
 
+def test_missing_forecast_for_a_zone_with_data_is_refused(p5: Settings) -> None:
+    preds = phase5.load_predictions(p5, pd.Timestamp("2023-05-01"), pd.Timestamp("2023-07-01"))
+    gap = (preds["zone"] == 2) & (preds["target_time"] == pd.Timestamp("2023-06-05 10:00"))
+    with pytest.raises(ValueError, match="no horizon-"):
+        _window(p5, preds[~gap])
+    absent = preds["zone"] == 200  # a zone with no data may lack forecasts
+    _window(p5, preds[~absent])
+
+
 def test_scenarios_are_crn_and_calibrated_on_the_past_only(p5: Settings) -> None:
     t = pd.Timestamp("2023-06-05 10:00")
     win = _window(p5)
@@ -208,6 +240,10 @@ def test_end_to_end_identical_inputs_and_labelled_outputs(
     np.testing.assert_allclose(m["demand_x"], 1.2 * m["demand_y"])
     assert (rows["non_optimal_solves"] == 0).all() and (rows["capacity_violations"] == 0).all()
     assert base.loc[base["policy"] == "oracle_hindsight", "forecast_mae"].eq(0).all()
+    lp = base[base["policy"] != "static_historical"]  # planners meet the low-volume requirement
+    assert lp["min_service_violations"].eq(0).all()
+    static = base[base["policy"] == "static_historical"]
+    assert static["min_service_violations"].gt(0).any()  # the requirement binds in these data
     assert len(hourly) == 24 * len(rows)
     summary = phase5_analysis.run_analysis(p5)
     assert summary["provenance"] == "synthetic"
@@ -218,3 +254,35 @@ def test_end_to_end_identical_inputs_and_labelled_outputs(
     hyp = pd.read_csv(out / "hypotheses.csv")
     assert len(hyp) == 7 and (hyp["p_holm"] >= hyp["p"]).all()
     assert pd.read_csv(out / "pareto.csv")["nondominated"].any()
+
+
+def test_cached_results_are_rerun_when_their_inputs_change(
+    p5: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def one(base: phase5.Cfg) -> list[tuple[str, phase5.Cfg, tuple[str, ...]]]:
+        return [("base", dataclasses.replace(base, S=3, H=2), ("lgb_point", "median_4wk"))]
+
+    monkeypatch.setattr(phase5, "experiments", one)
+    first = phase5.run_simulations(p5)
+    assert first["ran"] == 3 and phase5.run_simulations(p5)["ran"] == 0
+    monkeypatch.setattr(
+        phase5,
+        "experiments",
+        lambda b: [("base", dataclasses.replace(b, S=4, H=2), ("lgb_point", "median_4wk"))],
+    )
+    with pytest.raises(FileNotFoundError, match="stale"):
+        phase5.load_results(p5)
+    assert phase5.run_simulations(p5)["ran"] == 3  # settings changed: every task reruns
+    pred = phase4.work_dir(p5) / "point_2023-06.parquet"
+    pd.read_parquet(pred).to_parquet(pred)  # same forecasts, rewritten: treated as new inputs
+    assert phase5.run_simulations(p5)["ran"] == 3
+
+
+def test_tasks_run_in_separate_worker_processes(p5: Settings) -> None:
+    """The --jobs path: run_task must pickle and run in a spawned process (Windows)."""
+    for f in phase5.sim_dir(p5).glob("base__summer_2025.*"):
+        f.unlink()
+    with ProcessPoolExecutor(2) as ex:
+        path = ex.submit(phase5.run_task, p5, "base", "summer_2025").result()
+    assert path.exists() and path.with_suffix(".json").exists()
+    assert phase5.is_current(p5, "base", "summer_2025")

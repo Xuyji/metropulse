@@ -8,6 +8,8 @@ predictions for 2025; each plan uses only forecasts issued at or before the prev
 from __future__ import annotations
 
 import dataclasses
+import hashlib
+import json
 import time
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
@@ -19,14 +21,14 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
-from metropulse import phase4
+from metropulse import allocation, decision, fleet, phase4
 from metropulse import probabilistic as pr
 from metropulse.allocation import Planner, Risk, sparse_flows
 from metropulse.config import FleetWindow, Settings
 from metropulse.contracts import check
 from metropulse.decision import Inputs, day_metrics
 from metropulse.fleet import Arcs, HourInputs, Params, Plan, simulate_day, solve_target
-from metropulse.od import Network, load_network, require_optimization
+from metropulse.od import Network, load_network, od_dir, require_optimization
 from metropulse.ops import log
 from metropulse.warehouse import N_ZONES
 
@@ -37,20 +39,31 @@ CALIBRATION_WEEKS = 4
 RAMP = 1e-3 * np.arange(len(TAUS))  # strictly increasing knots, so the PIT is well defined
 AIRPORTS = (1, 132, 138)
 
-# policy -> forecast source, scenario count key, periods key, risk kind (ADR-0017 table)
-POLICIES: dict[str, dict[str, str]] = {
-    "static_historical": {"src": "static"},
-    "seasonal_naive": {"src": "seasonal"},
-    "median_4wk": {"src": "median"},
-    "lgb_point": {"src": "lgb"},
-    "lgb_stochastic": {"src": "scen", "S": "S"},
-    "lgb_robust_box": {"src": "box"},
-    "lgb_robust_minimax": {"src": "scen", "S": "S", "risk": "minimax"},
-    "lgb_cvar": {"src": "scen", "S": "S", "risk": "cvar"},
-    "lgb_point_mp": {"src": "lgb", "H": "H"},
-    "lgb_stochastic_mp": {"src": "scen", "S": "S_mp", "H": "H", "recourse": "serve"},
-    "oracle_hindsight": {"src": "oracle"},
-    "oracle_hindsight_mp": {"src": "oracle", "H": "H"},
+
+@dataclass(frozen=True)
+class PolicySpec:
+    """One row of the ADR-0017 policy table."""
+
+    src: str  # static | seasonal | median | lgb | box | scen | oracle
+    scenarios: str = ""  # Cfg field with the scenario count ("S" or "S_mp"); "" = one
+    lookahead: bool = False  # plan Cfg.H hours instead of one
+    risk: str = "mean"
+    recourse_moves: bool = True  # False: no repositioning after the first hour (amendment 1)
+
+
+POLICIES: dict[str, PolicySpec] = {
+    "static_historical": PolicySpec("static"),
+    "seasonal_naive": PolicySpec("seasonal"),
+    "median_4wk": PolicySpec("median"),
+    "lgb_point": PolicySpec("lgb"),
+    "lgb_stochastic": PolicySpec("scen", "S"),
+    "lgb_robust_box": PolicySpec("box"),
+    "lgb_robust_minimax": PolicySpec("scen", "S", risk="minimax"),
+    "lgb_cvar": PolicySpec("scen", "S", risk="cvar"),
+    "lgb_point_mp": PolicySpec("lgb", lookahead=True),
+    "lgb_stochastic_mp": PolicySpec("scen", "S_mp", lookahead=True, recourse_moves=False),
+    "oracle_hindsight": PolicySpec("oracle"),
+    "oracle_hindsight_mp": PolicySpec("oracle", lookahead=True),
 }
 ORACLES = ("oracle_hindsight", "oracle_hindsight_mp")
 
@@ -155,11 +168,22 @@ def load_predictions(settings: Settings, first: pd.Timestamp, end: pd.Timestamp)
     return df[(df["target_time"] >= first) & (df["target_time"] < end)]
 
 
+def window_span(w: FleetWindow) -> tuple[pd.Timestamp, pd.Timestamp, pd.Timestamp]:
+    """(calibration start, window start, end): the end leaves a day for the longest lookahead."""
+    start = pd.Timestamp(w.start)
+    return (
+        start - pd.Timedelta(weeks=CALIBRATION_WEEKS),
+        start,
+        start + pd.Timedelta(days=w.days + 1),
+    )
+
+
 class Forecasts:
     """Point, quantile and scenario forecasts for one window, plus its calibration PITs."""
 
     def __init__(self, preds: pd.DataFrame, y: pd.DataFrame, cal_start: pd.Timestamp,
-                 start: pd.Timestamp, end: pd.Timestamp, seed: int) -> None:  # fmt: skip
+                 start: pd.Timestamp, end: pd.Timestamp, seed: int,
+                 covered: npt.NDArray[np.bool_]) -> None:  # fmt: skip
         self.times = pd.date_range(cal_start, end, freq="h", inclusive="left")
         self.start, self.seed = start, seed
         zones = pd.RangeIndex(1, N_ZONES + 1)
@@ -169,7 +193,13 @@ class Forecasts:
         for h in HORIZONS:
             part = preds[preds["horizon"] == h].set_index(["target_time", "zone"])
             full = pd.MultiIndex.from_product([self.times, zones])
-            part = part.reindex(full).fillna(0.0)  # zones without data: no forecast demand
+            part = part.reindex(full)
+            gaps = part[["pred", *qcols]].isna().any(axis=1).to_numpy()
+            gaps = gaps.reshape(len(self.times), N_ZONES)[:, covered]
+            if gaps.any():  # a missing forecast must not pass for "zero trips expected"
+                first = self.times[np.flatnonzero(gaps.any(axis=1))[0]]
+                raise ValueError(f"no horizon-{h} forecast for zones with data at {first}")
+            part = part.fillna(0.0)  # zones absent from the panel: no demand, no forecast
             self.point[h] = part["pred"].to_numpy(float).reshape(len(self.times), N_ZONES)
             self.quant[h] = (
                 part[qcols].to_numpy(float).reshape(len(self.times), N_ZONES, len(qcols))
@@ -258,12 +288,10 @@ class Window:
         self.inputs = Inputs(panel, opt.model_copy(update={"eval_start": w.start, "eval_days": w.days,
                                                            "calibration_weeks": CALIBRATION_WEEKS}),
                              net, settings.seed)  # fmt: skip
-        start = pd.Timestamp(w.start)
+        cal, start, end = window_span(w)
         self.days = [start + pd.Timedelta(days=i) for i in range(w.days)]
-        end = start + pd.Timedelta(days=w.days + 1)  # room for the longest lookahead
-        cal = start - pd.Timedelta(weeks=CALIBRATION_WEEKS)
         self.fc = Forecasts(load_predictions(settings, cal, end), self.inputs.y, cal, start, end,
-                            settings.seed)  # fmt: skip
+                            settings.seed, self.inputs.covered)  # fmt: skip
         self.y = np.nan_to_num(self.inputs.y.reindex(self.fc.times).to_numpy(float), nan=0.0)
         self.f_med = np.nan_to_num(self.inputs.f.reindex(self.fc.times).to_numpy(float), nan=0.0)
         self.f_seas = np.nan_to_num(
@@ -314,14 +342,14 @@ class Window:
         out: dict[str, Callable[[Vec, HourInputs], Plan]] = {}
         for name in names:
             spec = POLICIES[name]
-            if spec["src"] == "static":
+            if spec.src == "static":
                 out[name] = self._static(arcs, c, plan_p)
                 continue
-            n_s = getattr(cfg, spec["S"]) if "S" in spec else 1
-            n_h = cfg.H if "H" in spec else 1
-            risk = Risk(spec.get("risk", "mean"), cfg.alpha, cfg.lam)
-            out[name] = LPPolicy(planner, sources[spec["src"]], n_s, n_h, risk, requirement,
-                                 self.inputs.zone_cap, spec.get("recourse") != "serve")  # fmt: skip
+            n_s = int(getattr(cfg, spec.scenarios)) if spec.scenarios else 1
+            n_h = cfg.H if spec.lookahead else 1
+            risk = Risk(spec.risk, cfg.alpha, cfg.lam)
+            out[name] = LPPolicy(planner, sources[spec.src], n_s, n_h, risk, requirement,
+                                 self.inputs.zone_cap, spec.recourse_moves)  # fmt: skip
         return out
 
     def _static(self, arcs: Arcs, c: float, p: Params) -> Callable[[Vec, HourInputs], Plan]:
@@ -370,6 +398,7 @@ def simulate(win: Window, cfg: Cfg, names: tuple[str, ...], days: list[pd.Timest
                          "total_cost": opt.unmet_penalty * m["unmet"] + m["repositioning_cost"],
                          "forecast_mae": float(np.mean([d["forecast_mae"] for d in diags])),
                          "capacity_violations": float(sum(d["capacity_violations"] for d in diags)),
+                         # per planned hour, LP build included
                          "solve_seconds_mean": float(np.mean(solve)), "solve_seconds_max": float(np.max(solve)),
                          "variables_mean": float(np.mean([d["variables"] for d in diags])),
                          "unmet_hour_max": float(max(unmet_h)), "wall_seconds": time.perf_counter() - t0})  # fmt: skip
@@ -405,9 +434,53 @@ def tasks(settings: Settings) -> list[tuple[str, str]]:
     return out
 
 
+def _stat(path: Path) -> list[Any]:
+    st = path.stat() if path.exists() else None
+    return [path.name, st.st_size if st else None, st.st_mtime_ns if st else None]
+
+
+def fingerprint(settings: Settings, label: str, window: str) -> str:
+    """Everything a cached task depends on: its configuration and policies, the profile's
+    optimization block, the input files (panel, OD flows, Phase 4 forecasts by size and
+    modification time) and the optimizer and simulator code."""
+    opt = require_optimization(settings)
+    cfg, names = {lab: (c, n) for lab, c, n in experiments(base_cfg(settings))}[label]
+    w = next(x for x in opt.windows if x.name == window)
+    cal, _, end = window_span(w)
+    gold = settings.paths.data_dir / "gold" / settings.profile
+    files = [_stat(gold / "panel.parquet")] + [_stat(f) for f in sorted(od_dir(settings).glob("*"))]
+    for m in pd.period_range(cal, end - pd.Timedelta(hours=1), freq="M"):
+        files += [
+            _stat(phase4.work_dir(settings) / f"{kind}_{m}.parquet")
+            for kind in ("point", "quantiles")
+        ]
+    sources = (allocation.__file__, fleet.__file__, decision.__file__, __file__)
+    code = [hashlib.sha256(Path(f).read_bytes()).hexdigest() for f in sources if f]
+    payload = {"label": label, "window": w.model_dump(mode="json"), "cfg": dataclasses.asdict(cfg),
+               "policies": list(names), "optimization": opt.model_dump(mode="json"),
+               "dev_end": str(settings.research.dev_end) if settings.research else None,
+               "files": files, "code": code}  # fmt: skip
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def task_file(settings: Settings, label: str, window: str, kind: str) -> Path:
+    """kind: "parquet" (policy-days), "hourly.parquet" or "json" (completion marker). Labels
+    contain dots ("rho=0.8"), so names are built here, never with Path.with_suffix."""
+    return sim_dir(settings) / f"{label}__{window}.{kind}"
+
+
+def is_current(settings: Settings, label: str, window: str) -> bool:
+    marker = task_file(settings, label, window, "json")
+    if not (marker.exists() and task_file(settings, label, window, "parquet").exists()):
+        return False
+    return bool(
+        json.loads(marker.read_text("utf-8"))["fingerprint"] == fingerprint(settings, label, window)
+    )
+
+
 def run_task(settings: Settings, label: str, window: str) -> Path:
-    path = sim_dir(settings) / f"{label}__{window}.parquet"
-    if path.exists():
+    path = task_file(settings, label, window, "parquet")
+    if is_current(settings, label, window):
         return path
     opt = require_optimization(settings)
     gold = settings.paths.data_dir / "gold" / settings.profile
@@ -423,17 +496,22 @@ def run_task(settings: Settings, label: str, window: str) -> Path:
     days = win.days if label == "base" else win.days[:STRESS_DAYS]
     t0 = time.perf_counter()
     rows, hourly = simulate(win, cfg, names, days, label)
-    hourly.to_parquet(sim_dir(settings) / f"{label}__{window}.hourly.parquet", index=False)
-    rows.to_parquet(path, index=False)  # written last: its presence marks the task complete
+    hourly.to_parquet(task_file(settings, label, window, "hourly.parquet"), index=False)
+    rows.to_parquet(path, index=False)
+    marker = {
+        "fingerprint": fingerprint(settings, label, window),
+        "seconds": round(time.perf_counter() - t0, 1),
+    }
+    task_file(settings, label, window, "json").write_text(
+        json.dumps(marker), encoding="utf-8"
+    )  # last: task complete
     log("phase5.task", experiment=label, window=window, days=len(days),
         seconds=round(time.perf_counter() - t0, 1))  # fmt: skip
     return path
 
 
 def run_simulations(settings: Settings, jobs: int = 1) -> dict[str, Any]:
-    todo = [
-        t for t in tasks(settings) if not (sim_dir(settings) / f"{t[0]}__{t[1]}.parquet").exists()
-    ]
+    todo = [t for t in tasks(settings) if not is_current(settings, *t)]
     if jobs <= 1:
         for label, window in todo:
             run_task(settings, label, window)
@@ -445,10 +523,12 @@ def run_simulations(settings: Settings, jobs: int = 1) -> dict[str, Any]:
 
 
 def load_results(settings: Settings) -> tuple[pd.DataFrame, pd.DataFrame]:
-    files = [sim_dir(settings) / f"{lab}__{w}.parquet" for lab, w in tasks(settings)]
-    if missing := [f.name for f in files if not f.exists()]:
-        raise FileNotFoundError(f"{len(missing)} Phase 5 simulations missing, e.g. {missing[0]}")
-    rows = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
-    hourly = pd.concat([pd.read_parquet(f.with_name(f.stem + ".hourly.parquet")) for f in files],
+    todo = tasks(settings)
+    if stale := [f"{lab}__{w}" for lab, w in todo if not is_current(settings, lab, w)]:
+        raise FileNotFoundError(f"{len(stale)} Phase 5 simulations missing or stale (inputs, "
+                                f"settings or code changed), e.g. {stale[0]}: rerun --stage simulate")  # fmt: skip
+    rows = pd.concat([pd.read_parquet(task_file(settings, lab, w, "parquet")) for lab, w in todo],
+                     ignore_index=True)  # fmt: skip
+    hourly = pd.concat([pd.read_parquet(task_file(settings, lab, w, "hourly.parquet")) for lab, w in todo],
                        ignore_index=True)  # fmt: skip
     return rows, hourly

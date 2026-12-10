@@ -99,3 +99,19 @@ def test_sparse_flows_keep_most_mass_and_renormalise() -> None:
         kept = np.where(dense > 0, full, 0).sum(axis=1)
         assert (kept >= 0.9 - 1e-12).all()
         assert (dense > 0).sum() < full.size
+
+
+def test_switching_off_later_repositioning_removes_that_recourse() -> None:
+    """Hour 0 needs every vehicle in zone 1; hour 1's demand is in zone 2. With recourse the
+    plan expects to move vehicles in hour 1; without it, it cannot, so its cost is higher."""
+    p = _planner(cost=0.01)
+    state = np.zeros(Z)
+    state[0] = 10
+    demand = np.zeros((1, 2, Z))
+    demand[0, 0, 0] = 25  # = capacity of 10 vehicles in zone 1
+    demand[0, 1, 1] = 25
+    ms = np.zeros((2, Z))
+    on = p.solve(state, demand, ms, [8, 9])
+    off = p.solve(state, demand, ms, [8, 9], recourse_moves=False)
+    assert on.diagnostics["status"] == off.diagnostics["status"] == "optimal"
+    assert off.diagnostics["objective"] > on.diagnostics["objective"] + 1.0
