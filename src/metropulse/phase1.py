@@ -747,9 +747,10 @@ def _month_starts(start: date, end: date) -> list[date]:
 
 def cadence_predictions(settings: Settings, df: pd.DataFrame, name: str, start: date, end: date,
                         cache: dict[date, tuple[list[Fitted], float, float]],
-                        extra: tuple[str, ...] = ()) -> dict[str, Any]:  # fmt: skip
-    """Predictions for targets in [start, end] under four retraining cadences. Fits are cached by
-    origin, so cadences that share an origin share the model."""
+                        extra: tuple[str, ...] = (),
+                        cadences: tuple[str, ...] = ("static", "quarterly", "monthly", "triggered")) -> dict[str, Any]:  # fmt: skip
+    """Predictions for targets in [start, end] under the requested retraining cadences (all four
+    by default). Fits are cached by origin, so cadences that share an origin share the model."""
     period = df[(df["target_date"] >= start) & (df["target_date"] <= end)]
 
     def model_at(o: date) -> tuple[list[Fitted], float, float]:
@@ -768,11 +769,11 @@ def cadence_predictions(settings: Settings, df: pd.DataFrame, name: str, start: 
 
     months = _month_starts(start, end)
     quarters = [m for m in months if m.month in (1, 4, 7, 10)] or [start]
-    out: dict[str, Any] = {
-        "static": scheduled([start]),
-        "quarterly": scheduled(quarters),
-        "monthly": scheduled(months),
-    }
+    plans = {"static": [start], "quarterly": quarters, "monthly": months}
+    out: dict[str, Any] = {c: scheduled(o) for c, o in plans.items() if c in cadences}
+    out["rows"] = period
+    if "triggered" not in cadences:
+        return out
 
     # Error-triggered (plan_trigger_origins): refit when recent error exceeds the model's own
     # validation error, using only targets observed before each weekly check.
@@ -880,8 +881,8 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     preflight = holdout_preflight(settings, geo, recipe, groups)
     write_json(out / "holdout_preflight.json", preflight)
     calib = phase4.holdout_calibration(
-        settings, geo, recipe, groups
-    )  # 2025 residuals of the frozen model
+        settings, geo, recipe, groups, cadence
+    )  # on the adopted cadence
     calib.to_parquet(work_dir(settings) / "holdout_interval_calibration.parquet")
     # Written before any 2026 value is read: a crash after this point cannot be followed by a
     # silent second attempt (re-running needs this file removed by hand, and saying so).

@@ -62,6 +62,13 @@ def months(start: date, end: date) -> list[date]:
     return out
 
 
+def usable_history(rows: pd.DataFrame, month_start: date, max_horizon: int) -> pd.DataFrame:
+    """Residuals observed by the earliest forecast of the month: that forecast is issued
+    `max_horizon` hours before the month starts, so later targets are not yet known (ADR-0016)."""
+    cut = pd.Timestamp(month_start) - pd.Timedelta(hours=max_horizon)
+    return rows[rows["target_time"] <= cut]
+
+
 def _month_end(m: date) -> date:
     return add_months(m, 1) - timedelta(days=1)
 
@@ -240,8 +247,11 @@ def run_evaluate(settings: Settings) -> dict[str, Any]:
     acis = {"aci": pr.ACI(0.005), "aci_g0.001": pr.ACI(0.001), "aci_g0.02": pr.ACI(0.02)}
     acc: dict[str, list[pd.DataFrame]] = {"daily": [], "zone": [], "slices": []}
     pit_bins = np.zeros(10)
+    max_h = max(_research(settings).horizons)
     for m in months(eval_start, eval_end):
-        hist = pd.concat([p for k, p in point.items() if k < m], ignore_index=True)
+        hist = usable_history(
+            pd.concat([p for k, p in point.items() if k < m], ignore_index=True), m, max_h
+        )
         test = point[m].reset_index(drop=True)
         y = test["target"].to_numpy(float)
         slices = _eval_slices(test, tables, unusual, stress)
@@ -422,15 +432,16 @@ def _interval_rows(settings: Settings, rows: pd.DataFrame) -> pd.DataFrame:
     return r
 
 
-def holdout_calibration(
-    settings: Settings, geo_json: dict[str, Any], recipe: str, groups: list[str]
-) -> pd.DataFrame:
-    """The frozen model's own out-of-sample predictions for the development evaluation months
-    (one refit per month start). Development data only: run before the holdout marker."""
+def holdout_calibration(settings: Settings, geo_json: dict[str, Any], recipe: str, groups: list[str],
+                        cadence: str) -> pd.DataFrame:  # fmt: skip
+    """The frozen model's own out-of-sample predictions over the development evaluation months,
+    retrained on the adopted cadence from the first evaluation month, as it will be through the
+    holdout. (A model refitted monthly has smaller errors than a static one ageing for ten
+    months; intervals calibrated on it would under-cover.) Development data only."""
     from metropulse import phase2
 
     r = _research(settings)
-    _, eval_start, eval_end, _ = schedule(settings)
+    _, eval_start, _, _ = schedule(settings)
     df = phase1.dev_frame(settings, geo_json)
     df = df[df["target_date"] >= eval_start - timedelta(days=r.train_window_days)].reset_index(
         drop=True
@@ -440,18 +451,17 @@ def holdout_calibration(
             df, external.load_tables(settings), phase2.boroughs(settings), groups
         )
     extra = tuple(c for g in groups for c in external.GROUPS[g])
-    rows = []
-    for m in months(eval_start, eval_end):
-        models, _, _ = phase1.fit_recipe(settings, recipe, df, m, extra)
-        mask = make_fold(f"cal_{m}", m, r, test_end=_month_end(m)).masks(df["target_date"])
-        test = df[mask["test"]][
-            ["zone", "horizon", "target_time", "target_date", "target", "borough_name"]
-        ].copy()
-        test["pred"] = np.maximum(phase1.predict_recipe(models, df[mask["test"]]), 0.0)
-        test["segment"] = test["zone"].map(segments_from(df[mask["train"]])).fillna("under_1_per_h")
-        rows.append(test)
-        log("phase4.holdout_calibration", month=str(m))
-    return _interval_rows(settings, pd.concat(rows, ignore_index=True))
+    res = phase1.cadence_predictions(
+        settings, df, recipe, eval_start, r.dev_end, {}, extra, cadences=(cadence,)
+    )
+    rows = res["rows"][
+        ["zone", "horizon", "target_time", "target_date", "target", "borough_name"]
+    ].copy()
+    rows["pred"] = np.maximum(res[cadence], 0.0)
+    train = df[make_fold("cal", eval_start, r).masks(df["target_date"])["train"]]
+    rows["segment"] = rows["zone"].map(segments_from(train)).fillna("under_1_per_h")
+    log("phase4.holdout_calibration", cadence=cadence, rows=len(rows))
+    return _interval_rows(settings, rows.reset_index(drop=True))
 
 
 def holdout_intervals(
@@ -466,8 +476,9 @@ def holdout_intervals(
     out = np.empty((len(t), len(pr.TAUS)))
     for m in sorted(month.unique()):
         start = m.to_timestamp().date()
-        seen = t[pd.to_datetime(t["target_date"]).dt.date < start]
-        hist = pd.concat([calib, seen], ignore_index=True)
+        hist = usable_history(
+            pd.concat([calib, t], ignore_index=True), start, max(_research(settings).horizons)
+        )
         part = (month == m).to_numpy()
         rows = t[part].reset_index(drop=True)
         out[part] = aci(hist, rows) if aci is not None else pr.METHODS[method](hist, rows)

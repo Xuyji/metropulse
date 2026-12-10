@@ -225,3 +225,15 @@ def test_trigger_refits_only_after_real_degradation_and_cooldown() -> None:
     assert phase1.plan_trigger_origins(start, end, lambda o, t: 11.4, lambda o: 10.0) == [
         start
     ]  # below 1.15x
+
+
+def test_cadence_predictions_fit_only_the_requested_cadence(phase1_settings: Settings) -> None:
+    s = phase1_settings
+    df = phase1.dev_frame(s, _geojson())
+    cache: dict[Any, Any] = {}
+    r = s.research
+    assert r is not None
+    res = phase1.cadence_predictions(
+        s, df, "lgb_incumbent", r.selection_origins[0], r.dev_end, cache, cadences=("static",)
+    )
+    assert set(res) == {"static", "rows"} and len(cache) == 1  # one fit, not one per cadence origin

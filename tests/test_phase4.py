@@ -126,3 +126,33 @@ def test_phase4_stages_end_to_end(phase1_settings: Settings) -> None:  # noqa: F
         == summary["winner"]
     )
     assert phase4.adopted_method(s) == summary["winner"]
+
+
+def test_holdout_intervals_use_only_residuals_already_observed(study_settings: Settings) -> None:  # noqa: F811
+    rng = np.random.default_rng(0)
+    times = pd.date_range("2023-01-01", "2023-03-31 23:00", freq="h")
+    rows = pd.DataFrame([(z, t, h) for z in range(1, 7) for t in times for h in (1, 24)],
+                        columns=["zone", "target_time", "horizon"])  # fmt: skip
+    rows["target_date"] = rows["target_time"].dt.date
+    rows["pred"] = rng.uniform(5, 50, len(rows))
+    rows["target"] = rng.poisson(rows["pred"]).astype(float)
+    rows["borough_name"] = np.where(rows["zone"] % 2, "Manhattan", "Queens")
+    rows["segment"] = "10_50_per_h"
+    jan = rows["target_time"] < pd.Timestamp("2023-02-01")
+    calib = phase4._interval_rows(study_settings, rows[jan].reset_index(drop=True))
+    test = rows[~jan].reset_index(drop=True)
+    march = (test["target_time"] >= pd.Timestamp("2023-03-01")).to_numpy()
+    base = phase4.holdout_intervals(study_settings, "nb_conformal", calib, test)
+    unseen = (
+        test.copy()
+    )  # targets in the 24 h before March: not observed by March's first 24-h forecast
+    late = (unseen["target_time"] > pd.Timestamp("2023-03-01") - pd.Timedelta(hours=24)) & ~march
+    unseen.loc[late, "target"] *= 50
+    assert np.array_equal(
+        base[march], phase4.holdout_intervals(study_settings, "nb_conformal", calib, unseen)[march]
+    )
+    seen = test.copy()  # earlier February targets were observed: they must count
+    seen.loc[(seen["target_time"] < pd.Timestamp("2023-02-20")).to_numpy(), "target"] *= 50
+    assert not np.array_equal(
+        base[march], phase4.holdout_intervals(study_settings, "nb_conformal", calib, seen)[march]
+    )

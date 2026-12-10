@@ -168,3 +168,21 @@ def test_anomaly_detection_false_alarms_and_power() -> None:
 def test_benjamini_hochberg() -> None:
     p = np.array([0.001, 0.008, 0.039, 0.041, 0.042, 0.06, 0.074, 0.205, 0.212, 0.216])
     assert pr.benjamini_hochberg(p, 0.05).tolist() == [True, True] + [False] * 8
+
+
+def test_order_statistic_matches_conformal_and_aci_is_fast() -> None:
+    import time
+
+    s = np.sort(np.random.default_rng(2).exponential(size=998))
+    for level in (0.5, 0.8, 0.95):
+        assert pr.order_statistic(s, level) == pytest.approx(conformal_quantile(s, 1 - level))
+    assert pr.order_statistic(s, 0.0) == 0.0 and pr.order_statistic(s, 0.9995) == pytest.approx(
+        2 * s[-1]
+    )
+    hist, test = _split(_counts(n_zones=40, hours=60_000 // 40 + 200), 0.97)  # ~58k history rows
+    big = pd.concat(
+        [hist] * 30, ignore_index=True
+    )  # ~1.7M history rows: np.quantile per row took minutes
+    t0 = time.perf_counter()
+    pr.ACI(0.005)(big, test.head(5000))
+    assert time.perf_counter() - t0 < 20

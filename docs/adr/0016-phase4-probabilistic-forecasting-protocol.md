@@ -119,3 +119,12 @@ For every method:
    only months already observed.
 5. **Fit time excludes system sleep** (see the Phase 1 fit-timing fix), so the cost columns
    are compute time.
+6. **History cut at the longest horizon** (code review). "Every residual before the month"
+   included the 24 hours before month start, which the month's first 24-hour forecast cannot
+   have seen. Calibration history, in development and in the holdout, now ends at month start
+   minus the longest horizon. A test rewrites those 24 hours and requires the next month's
+   intervals to be unchanged.
+7. **Holdout calibration on the adopted cadence** (code review). The 2025 calibration residuals
+   now come from the frozen model retrained on the adopted cadence from 2025-01, as it will be
+   through 2026. A model refitted every month has smaller errors than one ageing for ten months,
+   and intervals calibrated on it would under-cover.

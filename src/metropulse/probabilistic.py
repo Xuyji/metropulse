@@ -179,6 +179,17 @@ def weighted(history: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
     return _symmetric(test["pred"].to_numpy(float), nb_sd(test, alpha), q)
 
 
+def order_statistic(sorted_scores: np.ndarray, level: float) -> float:
+    """Conformal quantile of already-sorted scores in constant time: the ceil((n+1) level)-th
+    smallest. Level <= 0 gives 0; beyond the data (level near or above 1) gives twice the
+    largest score, a finite stand-in for the infinite interval conformal theory prescribes."""
+    n = len(sorted_scores)
+    if level <= 0:
+        return 0.0
+    k = math.ceil((n + 1) * level)
+    return float(sorted_scores[-1]) * 2 if k > n else float(sorted_scores[k - 1])
+
+
 class ACI:
     """Adaptive conformal inference (Gibbs & Candes 2021) on the normalised score, one online
     miscoverage level per (zone, horizon, nominal level). State persists across calls, so it can
@@ -220,11 +231,7 @@ class ACI:
             for lvl in LEVELS:
                 a = self.state.get((*key, lvl), 1 - lvl)
                 level = 1.0 - a
-                h = (
-                    float(s[-1]) * 2
-                    if level >= 1
-                    else (0.0 if level <= 0 else float(np.quantile(s, level)))
-                )
+                h = order_statistic(s, level)
                 half[lvl][i] = h
                 missed[lvl] = bool(abs(y[i] - pred[i]) > h * sd[i])
             queue.append((tt[i], missed))
