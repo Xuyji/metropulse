@@ -70,3 +70,18 @@ def test_search_spaces_produce_valid_parameters() -> None:
             assert p  # every sampled configuration is complete
             if family == "catboost":
                 assert str(p["loss_function"]).split(":")[0] in {"Tweedie", "Poisson", "RMSE"}
+
+
+def test_lightgbm_quantile_models_stop_on_quantile_loss() -> None:
+    rng = np.random.default_rng(0)
+    n = 4000
+    d = pd.DataFrame({"x": rng.uniform(0, 10, n)})
+    d["target"] = d["x"] + rng.exponential(2, n)
+    fit, valid = d.iloc[:3000], d.iloc[3000:]
+    m = fit_model("lightgbm", {"objective": "quantile", "alpha": 0.9, "learning_rate": 0.05,
+                                         "num_leaves": 7, "min_data_in_leaf": 20}, fit, valid, ["x"], 300, 0)  # fmt: skip
+    assert set(m.model.best_score["valid_0"]) == {
+        "quantile"
+    }  # early stopping watched the quantile loss
+    below = valid["target"].to_numpy() <= predict(m, valid)
+    assert abs(float(np.mean(below)) - 0.9) < 0.04

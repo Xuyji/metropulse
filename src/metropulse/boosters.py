@@ -48,7 +48,9 @@ def fit_model(family: str, params: dict[str, Any], fit: pd.DataFrame, valid: pd.
     if family == "lightgbm":
         import lightgbm as lgb
 
-        full = {**params, "metric": "l1", "verbosity": -1, "seed": seed, "deterministic": True,
+        # quantile objectives stop on their own loss; every other objective on absolute error
+        metric = "quantile" if params.get("objective") == "quantile" else "l1"
+        full = {**params, "metric": metric, "verbosity": -1, "seed": seed, "deterministic": True,
                 "force_row_wise": True, **({"num_threads": threads} if threads else {})}  # fmt: skip
         tr = lgb.Dataset(fit[features], fit["target"], categorical_feature=cats)
         va = lgb.Dataset(valid[features], valid["target"], reference=tr)
