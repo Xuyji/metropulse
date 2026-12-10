@@ -1,0 +1,220 @@
+"""Phase 5 tests: forecast plumbing, point-in-time use, statistics and an end-to-end run
+(synthetic panel and network; outputs are SIMULATED by design)."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+from gold_io import write_gold
+from metropulse import phase4, phase5, phase5_analysis
+from metropulse import probabilistic as pr
+from metropulse.config import Settings, load_settings
+from metropulse.features import wide
+from metropulse.od import od_dir
+from test_fleet import Z
+from test_research import synthetic_panel
+
+MULT = np.array([0.5, 0.7, 0.85, 1.0, 1.15, 1.3, 1.6])
+
+
+def test_pit_round_trip_monotone_and_floored() -> None:
+    rng = np.random.default_rng(0)
+    q = np.sort(rng.gamma(2, 5, (50, 7)), axis=1)
+    y = rng.gamma(2, 5, 50) * rng.choice([0.2, 1, 3], 50)  # includes values beyond the knots
+    v = phase5.to_pit(q, y)
+    np.testing.assert_allclose(phase5.from_pit(q, v), y, rtol=1e-9, atol=1e-9)
+    grid = np.linspace(-0.5, 1.5, 41)
+    out = phase5.from_pit(np.broadcast_to(q[0], (41, 7)), grid)
+    assert (np.diff(out) >= -1e-12).all() and (out >= 0).all()
+    np.testing.assert_allclose(phase5.from_pit(q, np.full(50, 0.5)), q[:, 3] + 3e-3)
+
+
+def test_freshest_admissible_horizon() -> None:
+    assert [phase5.horizon_for(k) for k in (0, 1, 5, 6, 23)] == [1, 6, 6, 24, 24]
+    with pytest.raises(ValueError):
+        phase5.horizon_for(24)
+
+
+def test_holm_and_pareto_mask() -> None:
+    assert phase5_analysis.holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
+    x, y = np.array([1.0, 2, 3, 2.5]), np.array([3.0, 2, 1, 2.5])
+    assert phase5_analysis.pareto_mask(x, y).tolist() == [True, True, True, False]
+
+
+def test_paired_uses_matched_days_and_detects_a_shift() -> None:
+    days = pd.date_range("2025-01-06", periods=28).strftime("%Y-%m-%d")
+    rng = np.random.default_rng(1)
+    b = pd.DataFrame({"window": "w", "day": days, "m": rng.normal(0, 1, 28)})
+    a = b.assign(m=b["m"] - 0.5)
+    r = phase5_analysis.paired(a, b, "m", seed=0, reps=999)
+    assert r["diff"] == pytest.approx(-0.5) and r["ci_high"] < 0 and r["clusters"] == 4
+    assert r["p"] == pytest.approx(2 / 16, abs=0.03)  # 4 clusters: 16 sign patterns, 2 as extreme
+    same = phase5_analysis.paired(b, b, "m", seed=0, reps=999)
+    assert same["diff"] == 0 and same["p"] == 1.0
+
+
+# ---------------------------------------------------------------- end to end
+
+
+def _fake_predictions(settings: Settings, panel: pd.DataFrame) -> None:
+    """Phase 4-shaped files: point = same hour last week (admissible at every horizon)."""
+    y = wide(panel, "trips").reindex(columns=range(1, Z + 1)).fillna(0.0)
+    last_week = y.shift(168)
+    for m in ("2023-05", "2023-06"):
+        times = last_week.loc[m].index
+        rows = []
+        for h in phase5.HORIZONS:
+            block = last_week.loc[m].stack().rename("pred").reset_index()
+            block.columns = ["target_time", "zone", "pred"]
+            rows.append(block.assign(horizon=h))
+        point = pd.concat(rows, ignore_index=True).fillna(0.0)
+        point = point[point["target_time"].isin(times)].reset_index(drop=True)
+        point.to_parquet(phase4.work_dir(settings) / f"point_{m}.parquet")
+        q = pd.DataFrame({f"q{t}": point["pred"] * k + k for t, k in zip(pr.TAUS, MULT, strict=True)},
+                         index=point.index)  # fmt: skip
+        q.to_parquet(phase4.work_dir(settings) / f"quantiles_{m}.parquet")
+
+
+@pytest.fixture(scope="module")
+def p5(tmp_path_factory: pytest.TempPathFactory) -> Settings:
+    root = tmp_path_factory.mktemp("p5")
+    cfg = root / "configs"
+    (cfg / "profiles").mkdir(parents=True)
+    real = Path(__file__).parents[1] / "configs"
+    (cfg / "base.yaml").write_text((real / "base.yaml").read_text("utf-8"), encoding="utf-8")
+    profile = {
+        "data": {"start_month": "2023-01", "end_month": "2023-06", "sample_fraction": 1.0},
+        "compute": {"threads": 2, "memory_limit": "2GB"},
+        "paths": {"data_dir": (root / "data").as_posix(), "reports_dir": (root / "reports").as_posix()},
+        "model": {"train_end": "2023-04-30", "calib_end": "2023-05-31"},
+        "optimization": {
+            "od_months": ["2023-04"], "eval_start": "2023-06-05", "eval_days": 1, "sensitivity_days": 1,
+            "calibration_weeks": 4, "scenarios": 3, "fleet_multiplier": 1.0, "fleet_multiplier_grid": [1.0],
+            "reposition_cost_per_minute": 0.5, "reposition_cost_grid": [0.5], "unmet_penalty": 10.0,
+            "max_reposition_minutes": 20, "min_pair_trips": 20, "min_service_ratio": 0.5,
+            "min_service_grid": [0.5], "low_volume_threshold": 1.0, "zone_capacity_multiple": 3.0,
+            "demand_shock_grid": [1.0], "min_service_penalty": 100.0,
+            "windows": [{"name": "winter_2025", "start": "2023-06-05", "days": 2},
+                        {"name": "summer_2025", "start": "2023-06-12", "days": 1},
+                        {"name": "year_end_2025", "start": "2023-06-19", "days": 1}],
+        },
+    }  # fmt: skip
+    (cfg / "profiles" / "small.yaml").write_text(yaml.safe_dump(profile), encoding="utf-8")
+    settings = load_settings("small", cfg)
+    gold = settings.paths.data_dir / "gold" / "small"
+    gold.mkdir(parents=True)
+    panel = synthetic_panel()
+    write_gold(panel, gold / "panel.parquet", "panel")
+    zones = pd.DataFrame({"LocationID": range(1, Z + 1), "Borough": ["Manhattan", "Queens"] * 131 + ["Bronx"],
+                          "Zone": "z", "service_zone": "Boro Zone"})  # fmt: skip
+    write_gold(zones, gold / "zones.parquet", "zones")
+    od = od_dir(settings)
+    zs = range(1, 7)
+    pd.DataFrame([(i, j, 50, 8.0 + abs(i - j)) for i in zs for j in zs],
+                 columns=["pu", "dest", "trips", "median_minutes"]).to_parquet(od / "od_pairs.parquet")  # fmt: skip
+    pd.DataFrame([(i, j, h, 5) for i in zs for j in zs for h in range(24)],
+                 columns=["pu", "dest", "hod", "trips"]).to_parquet(od / "od_hourly.parquet")  # fmt: skip
+    (od / "od_summary.json").write_text(
+        json.dumps({"mean_trip_minutes": 18.0, "mean_wait_minutes": 4.0})
+    )
+    _fake_predictions(settings, panel)
+    return settings
+
+
+def _window(
+    settings: Settings, preds: pd.DataFrame | None = None, panel: pd.DataFrame | None = None
+) -> phase5.Window:
+    from metropulse.od import load_network
+
+    gold = settings.paths.data_dir / "gold" / "small"
+    panel = pd.read_parquet(gold / "panel.parquet") if panel is None else panel
+    net = load_network(settings, pd.read_parquet(gold / "zones.parquet"))
+    assert settings.optimization is not None
+    w = settings.optimization.windows[0]
+    if preds is None:
+        return phase5.Window(settings, panel, net, w)
+    orig = phase5.load_predictions
+    phase5.load_predictions = lambda s, a, b: preds[
+        (preds["target_time"] >= a) & (preds["target_time"] < b)
+    ]  # type: ignore[assignment]
+    try:
+        return phase5.Window(settings, panel, net, w)
+    finally:
+        phase5.load_predictions = orig  # type: ignore[assignment]
+
+
+def test_plans_use_only_forecasts_issued_before_the_hour(p5: Settings) -> None:
+    t = pd.Timestamp("2023-06-05 10:00")
+    win = _window(p5)
+    preds = phase5.load_predictions(p5, pd.Timestamp("2023-05-01"), pd.Timestamp("2023-07-01"))
+    issued_late = preds["target_time"] - pd.to_timedelta(preds["horizon"], "h") >= t  # origin >= t
+    tampered = preds.copy()
+    qcols = [c for c in preds if c.startswith("q")]
+    tampered.loc[issued_late, ["pred", *qcols]] *= 100
+    late = _window(p5, tampered)
+    np.testing.assert_array_equal(win.fc.lgb(t, 6), late.fc.lgb(t, 6))
+    np.testing.assert_array_equal(win.fc.box(t, 6), late.fc.box(t, 6))
+    np.testing.assert_array_equal(win.fc.scenarios(t, 6, 5), late.fc.scenarios(t, 6, 5))
+    # and the forecasts that were issued in time do matter
+    early = preds.copy()
+    early.loc[~issued_late, "pred"] += 1
+    assert not np.array_equal(win.fc.lgb(t, 6), _window(p5, early).fc.lgb(t, 6))
+
+
+def test_scenarios_are_crn_and_calibrated_on_the_past_only(p5: Settings) -> None:
+    t = pd.Timestamp("2023-06-05 10:00")
+    win = _window(p5)
+    np.testing.assert_array_equal(win.fc.scenarios(t, 3, 5), win.fc.scenarios(t, 3, 5))
+    assert not np.array_equal(
+        win.fc.scenarios(t, 3, 5), win.fc.scenarios(t + pd.Timedelta(hours=1), 3, 5)
+    )
+    panel = pd.read_parquet(p5.paths.data_dir / "gold" / "small" / "panel.parquet")
+    panel.loc[panel["hour"] >= pd.Timestamp("2023-06-05"), "trips"] *= 50  # the future
+    np.testing.assert_array_equal(
+        win.fc.scenarios(t, 3, 5), _window(p5, panel=panel).fc.scenarios(t, 3, 5)
+    )
+    assert win.fc.n_cal == 4 * 168
+
+
+def test_end_to_end_identical_inputs_and_labelled_outputs(
+    p5: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def small(base: phase5.Cfg) -> list[tuple[str, phase5.Cfg, tuple[str, ...]]]:
+        b = dataclasses.replace(base, S=4, S_mp=2, H=2)
+        r = dataclasses.replace
+        return [
+            ("base", b, tuple(phase5.POLICIES)),
+            ("shock=city_up", r(b, shock="city_up"), phase5.CORE),
+            ("rho=0.0", r(b, rho=0.0), ("lgb_point", "lgb_stochastic")),
+            ("pareto_w=2.0", r(b, plan_cost=2.0), ("median_4wk", "lgb_point")),
+            ("pareto_lam=0.0", r(b, lam=0.0), ("lgb_cvar",)),
+        ]
+
+    monkeypatch.setattr(phase5, "experiments", small)
+    assert phase5.run_simulations(p5) == {"tasks": 3 + 4 * 3, "ran": 15}
+    assert phase5.run_simulations(p5)["ran"] == 0  # cached: a stopped run resumes
+    rows, hourly = phase5.load_results(p5)
+    base = rows[rows["experiment"] == "base"]
+    assert base.groupby(["window", "day"])["demand"].nunique().eq(1).all()
+    shocked = rows[rows["experiment"] == "shock=city_up"]
+    m = shocked.merge(base, on=["window", "day", "policy"])
+    np.testing.assert_allclose(m["demand_x"], 1.2 * m["demand_y"])
+    assert (rows["non_optimal_solves"] == 0).all() and (rows["capacity_violations"] == 0).all()
+    assert base.loc[base["policy"] == "oracle_hindsight", "forecast_mae"].eq(0).all()
+    assert len(hourly) == 24 * len(rows)
+    summary = phase5_analysis.run_analysis(p5)
+    assert summary["provenance"] == "synthetic"
+    assert summary["decision"]["adopted_policy"] not in phase5.ORACLES
+    out = phase5_analysis.out_dir(p5)
+    report = (out / "phase5_report.md").read_text("utf-8")
+    assert "SIMULATED" in report and "hindsight" in report
+    hyp = pd.read_csv(out / "hypotheses.csv")
+    assert len(hyp) == 7 and (hyp["p_holm"] >= hyp["p"]).all()
+    assert pd.read_csv(out / "pareto.csv")["nondominated"].any()

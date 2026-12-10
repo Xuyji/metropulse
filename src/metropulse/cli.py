@@ -61,6 +61,11 @@ def main(argv: list[str] | None = None) -> int:
         "phase4", help="Phase 4 uncertainty evaluation (ADR-0016); run stages in order"
     )
     p4.add_argument("--stage", required=True, choices=["predict", "evaluate"])
+    p5 = sub.add_parser(
+        "phase5", help="Phase 5 SIMULATED forecast-driven fleet allocation (ADR-0017)"
+    )
+    p5.add_argument("--stage", required=True, choices=["od", "simulate", "analyse"])
+    p5.add_argument("--jobs", type=int, default=1, help="parallel (experiment, window) tasks")
     p3 = sub.add_parser(
         "policy", help="Phase 3 congestion pricing study (ADR-0015); run stages in order"
     )
@@ -151,6 +156,19 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(phase4.run_predict(settings, geo)))
         else:
             print(json.dumps(phase4.run_evaluate(settings)["winner"]))
+    elif args.command == "phase5":
+        if args.stage == "od":
+            from metropulse.od import build_od
+
+            print(json.dumps(build_od(settings)))
+        elif args.stage == "simulate":
+            from metropulse import phase5
+
+            print(json.dumps(phase5.run_simulations(settings, args.jobs)))
+        else:
+            from metropulse import phase5_analysis
+
+            print(json.dumps(phase5_analysis.run_analysis(settings)["decision"], default=str))
     elif args.command == "policy":
         from metropulse.research import load_frames
 

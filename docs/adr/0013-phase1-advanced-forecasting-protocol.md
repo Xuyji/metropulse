@@ -123,3 +123,7 @@ Timed on the first tuning fold (6,626,022 training rows; one fit at a fixed mid-
    is frozen before the single scoring of 2026 and reported there next to the point forecast.
    The Phase 3 extension with 2026 trips runs only after the holdout has been scored. No 2026
    value had been computed when this was decided.
+6. **Phase 5 adds no holdout choice** (2026-12-10). The fleet-allocation policies (ADR-0017)
+   are selected on 2025 simulations. Their 2026 simulation runs only after the holdout has been
+   scored, from the holdout's forecasts, and is reported as an extension. No 2026 value had been
+   computed when this was decided.

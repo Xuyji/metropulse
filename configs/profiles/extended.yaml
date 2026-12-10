@@ -37,3 +37,32 @@ research:
   bootstrap_reps: 2000
   bootstrap_block_days: 7
   shap_sample: 50000
+
+optimization:                  # Phase 5 (ADR-0017). SIMULATED scenarios only; see docs/optimization.md
+  od_months: ["2024-10", "2024-11", "2024-12"]   # OD flows + travel times, before every window
+  eval_start: 2025-01-06
+  eval_days: 14
+  sensitivity_days: 7
+  calibration_weeks: 4         # Phase 5 overrides to 4 weeks for every window (quantiles start 2024-12)
+  scenarios: 30
+  fleet_multiplier: 1.0
+  fleet_multiplier_grid: [0.75, 1.0, 1.25]
+  reposition_cost_per_minute: 0.5    # abstract cost units, not dollars
+  reposition_cost_grid: [0.1, 0.5, 2.0]
+  unmet_penalty: 10.0
+  max_reposition_minutes: 20
+  min_pair_trips: 20
+  min_service_ratio: 0.5
+  min_service_grid: [0.0, 0.5, 0.8]
+  low_volume_threshold: 10
+  zone_capacity_multiple: 3.0
+  demand_shock_grid: [1.0, 1.2]
+  min_service_penalty: 100.0
+  windows:                     # Mondays, no DST days; year end stops 2025-12-30 so lookahead stays in 2025
+    - {name: winter_2025, start: 2025-01-06, days: 14}
+    - {name: late_winter_2025, start: 2025-02-10, days: 14}
+    - {name: spring_2025, start: 2025-04-07, days: 14}
+    - {name: summer_2025, start: 2025-07-07, days: 14}
+    - {name: fall_2025, start: 2025-10-06, days: 14}
+    - {name: thanksgiving_2025, start: 2025-11-24, days: 7}
+    - {name: year_end_2025, start: 2025-12-22, days: 9}
