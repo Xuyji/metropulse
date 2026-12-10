@@ -240,3 +240,13 @@ def test_run_metadata_is_taken_before_the_step_writes(
     first = warehouse.build(s)
     assert first["run"] == {"outputs_existed": False}  # taken before the step wrote anything
     assert warehouse.build(s)["run"] == {"outputs_existed": True}
+
+
+def test_active_seconds_advances_with_wall_time() -> None:
+    import time
+
+    from metropulse.ops import active_seconds
+
+    a, w = active_seconds(), time.perf_counter()
+    time.sleep(0.2)  # a process sleep, not a system sleep: both clocks advance
+    assert active_seconds() - a == pytest.approx(time.perf_counter() - w, abs=0.05)

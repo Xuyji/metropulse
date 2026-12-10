@@ -19,6 +19,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -167,3 +168,17 @@ def atomic_dir(path: Path) -> Iterator[Path]:
 def write_json(path: Path, obj: Any) -> None:
     with atomic_path(path) as tmp:
         tmp.write_text(json.dumps(obj, indent=2, default=str), encoding="utf-8")
+
+
+def active_seconds() -> float:
+    """A clock that does not advance while the computer sleeps, for timing model fits.
+    Windows: QueryUnbiasedInterruptTime (100 ns units, excludes sleep and hibernation); on Linux
+    and macOS time.monotonic does not count suspend. time.perf_counter does count it on Windows,
+    and an overnight sleep once recorded a 500-second fit as 46,108 seconds."""
+    if sys.platform == "win32":
+        import ctypes
+
+        t = ctypes.c_ulonglong()
+        if ctypes.windll.kernel32.QueryUnbiasedInterruptTime(ctypes.byref(t)):
+            return t.value / 1e7
+    return time.monotonic()

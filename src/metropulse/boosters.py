@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from metropulse.features import CATEGORICAL
+from metropulse.ops import active_seconds
 
 FAMILIES = ("lightgbm", "xgboost", "catboost")
 PATIENCE = 50
@@ -41,7 +42,7 @@ def _cats(df: pd.DataFrame, features: list[str]) -> pd.DataFrame:
 
 def fit_model(family: str, params: dict[str, Any], fit: pd.DataFrame, valid: pd.DataFrame,
               features: list[str], max_rounds: int, seed: int, threads: int = 0) -> Fitted:  # fmt: skip
-    t0 = time.perf_counter()
+    t0 = active_seconds()
     cats = [c for c in CATEGORICAL if c in features]
     model: Any
     if family == "lightgbm":
@@ -82,7 +83,7 @@ def fit_model(family: str, params: dict[str, Any], fit: pd.DataFrame, valid: pd.
         rounds = int(model.get_best_iteration()) + 1
     else:
         raise ValueError(f"unknown family {family!r}")
-    return Fitted(family, model, rounds, time.perf_counter() - t0, list(features), dict(params))
+    return Fitted(family, model, rounds, active_seconds() - t0, list(features), dict(params))
 
 
 def predict(m: Fitted, df: pd.DataFrame) -> np.ndarray:

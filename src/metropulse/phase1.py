@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import math
-import time
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -44,7 +43,7 @@ from metropulse.hierarchy import (
     summing_matrix,
     wls_structural,
 )
-from metropulse.ops import log, run_metadata, write_json
+from metropulse.ops import active_seconds, log, run_metadata, write_json
 from metropulse.research import _research, load_frames, prepare, segments_from
 
 KNN = ["knn_y_origin", "knn_y_roll24"]
@@ -225,7 +224,7 @@ def _shap_shares(m: Fitted, rows: pd.DataFrame, n: int, seed: int) -> pd.Series:
 def _hurdle(params: dict[str, Any], fit: pd.DataFrame, valid: pd.DataFrame, test: pd.DataFrame,
             feats: list[str], r: Any, seed: int) -> tuple[np.ndarray, float]:  # fmt: skip
     """P(y > 0) from a binary LightGBM x E[y | y > 0] from a LightGBM on positive rows."""
-    t0 = time.perf_counter()
+    t0 = active_seconds()
     clf_params = {
         "objective": "binary",
         "learning_rate": 0.1,
@@ -237,7 +236,7 @@ def _hurdle(params: dict[str, Any], fit: pd.DataFrame, valid: pd.DataFrame, test
     cnt = fit_model("lightgbm", params, fit[fit["target"] > 0], valid[valid["target"] > 0], feats,
                     r.max_boosting_rounds, seed)  # fmt: skip
     p = np.clip(predict(clf, test), 0, 1)  # binary objective: predict returns a probability
-    return p * predict(cnt, test), time.perf_counter() - t0
+    return p * predict(cnt, test), active_seconds() - t0
 
 
 def _positive(d: pd.DataFrame) -> pd.DataFrame:
@@ -255,7 +254,7 @@ def _zip_glm(fit: pd.DataFrame, test: pd.DataFrame, seed: int) -> tuple[np.ndarr
     """Zero-inflated Poisson GLM (statsmodels) on the count-model design; fit on <= 300k rows."""
     from statsmodels.discrete.count_model import ZeroInflatedPoisson
 
-    t0 = time.perf_counter()
+    t0 = active_seconds()
     sample = fit.sample(min(300_000, len(fit)), random_state=seed)
     x, xt = design(sample), design(test)
     try:
@@ -268,7 +267,7 @@ def _zip_glm(fit: pd.DataFrame, test: pd.DataFrame, seed: int) -> tuple[np.ndarr
         status = "converged" if res.mle_retvals.get("converged", False) else "not converged"
     except (np.linalg.LinAlgError, ValueError) as e:
         pred, status = np.full(len(test), np.nan), f"failed: {e}"
-    return np.clip(np.nan_to_num(pred, nan=0.0), 0, None), time.perf_counter() - t0, status
+    return np.clip(np.nan_to_num(pred, nan=0.0), 0, None), active_seconds() - t0, status
 
 
 def _aggregate_base(settings: Settings, panel: pd.DataFrame, zones: pd.DataFrame, level: str, fold: Fold,
