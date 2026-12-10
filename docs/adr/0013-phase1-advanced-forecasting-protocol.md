@@ -119,3 +119,7 @@ Timed on the first tuning fold (6,626,022 training rows; one fit at a fixed mid-
    appears only around late January 2027. The 2026-01..2026-10 period is therefore scored once,
    after both phases' choices are frozen. The holdout stage refuses to run until the Phase 2
    decision file exists. Nothing about 2026 had been computed when this was decided.
+5. **The holdout also waits for Phase 4** (2026-12-10). The interval method chosen under ADR-0016
+   is frozen before the single scoring of 2026 and reported there next to the point forecast.
+   The Phase 3 extension with 2026 trips runs only after the holdout has been scored. No 2026
+   value had been computed when this was decided.
