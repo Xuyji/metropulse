@@ -140,3 +140,25 @@ A result is called **causal** only if three conditions hold:
 
 Otherwise it is reported as a **difference-in-differences association**, with the failed
 condition named. Descriptive before/after changes are always labelled descriptive.
+
+## Amendments made on synthetic data, before any real outcome was computed (2026-12-09)
+1. **Event study is year over year.** With one treated-by-month indicator for every month, the
+   indicators absorb the group-specific seasonality that the week-of-year terms are meant to
+   remove. The two are only weakly separated, by the reference month alone. On synthetic data
+   with a flat true trend, every pre-period coefficient traced the seasonal cycle (up to 0.033).
+   The event study therefore uses:
+   - group-by-month-of-year seasonal effects, estimated from all three years;
+   - treated-by-month indicators for 2023 and 2025 only, with 2024 as the baseline year.
+
+   A 2025 coefficient is the change relative to the same month of 2024. A 2023 coefficient is a
+   placebo: did the groups differ between 2023 and 2024 with no policy? The twelve 2023
+   coefficients are the parallel-trends test. The announcement window (Nov–Dec 2024) sits in the
+   baseline year; it is examined by the dropped-window robustness check. The primary DiD keeps
+   group-by-week-of-year effects: with a single post indicator it is not affected.
+2. **The parallel-trends test of record is a wild cluster bootstrap.** Restricted, Rademacher,
+   9,999 draws. On 20 synthetic datasets with no pre-trend (60 zone clusters, 12 restrictions),
+   the analytic cluster-robust F test rejected 45% of the time at the 5% level. The bootstrap
+   rejected 5%. The analytic F is still reported, labelled as known to over-reject. The language
+   rule's "does not reject parallel trends" refers to the bootstrap test.
+3. **Collinearity is an error.** A regressor that the fixed effects absorb makes the estimator
+   stop with an error rather than return an arbitrary least-squares solution.
