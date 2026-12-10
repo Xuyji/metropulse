@@ -147,7 +147,10 @@ def load_predictions(settings: Settings, first: pd.Timestamp, end: pd.Timestamp)
                 f"Phase 4 predictions for {m} missing: run `phase4 --stage predict`"
             )
         p = pd.read_parquet(point, columns=["zone", "horizon", "target_time", "pred"])
-        frames.append(p.join(pd.read_parquet(quant)))
+        q = pd.read_parquet(quant)
+        if not q.index.equals(p.index):  # both come from the same fold's test rows (phase4)
+            raise ValueError(f"Phase 4 point and quantile rows for {m} do not match")
+        frames.append(p.join(q))
     df = pd.concat(frames)
     return df[(df["target_time"] >= first) & (df["target_time"] < end)]
 
