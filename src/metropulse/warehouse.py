@@ -176,6 +176,21 @@ def sql_hashes(sample_fraction: float, wait_keep: int) -> dict[str, str]:
     return {k: hashlib.sha256(v.encode()).hexdigest() for k, v in texts.items()}
 
 
+def panel_sorted(path: Path) -> bool:
+    """True if the file's rows are in (zone, hour) order: the order consumers and the Parquet
+    row-group statistics rely on, which an order-insensitive fingerprint cannot see."""
+    import numpy as np
+    import pyarrow.parquet as pq
+
+    t = pq.read_table(path, columns=["zone", "hour"])
+    z = t.column("zone").to_numpy()
+    h = t.column("hour").to_numpy().astype("int64")
+    if len(z) < 2:
+        return True
+    dz, dh = np.diff(z), np.diff(h)
+    return bool(((dz > 0) | ((dz == 0) & (dh > 0))).all())
+
+
 def fingerprint(con: duckdb.DuckDBPyConnection, table: str) -> dict[str, Any]:
     """Order-insensitive content fingerprint: row count and the sum of row hashes."""
     n, h = con.execute(
@@ -187,9 +202,11 @@ def fingerprint(con: duckdb.DuckDBPyConnection, table: str) -> dict[str, Any]:
 # ---------------------------------------------------------------- incremental per-month parts
 
 
-def _part_key(f: Path, sample_fraction: float, wait_keep: int) -> str:
+def _part_key(f: Path, sample_fraction: float, wait_keep: int, manifest: dict[str, Any]) -> str:
+    """Size and modification time catch a changed file; the ingest manifest's SHA-256 (when the
+    file is listed) also catches a rewrite that keeps both."""
     st = f.stat()
-    payload = {"file": f.name, "size": st.st_size, "mtime_ns": st.st_mtime_ns, "duckdb": duckdb.__version__,
+    payload = {"sha256": manifest.get(f.name, {}).get("sha256"),"file": f.name, "size": st.st_size, "mtime_ns": st.st_mtime_ns, "duckdb": duckdb.__version__,
                "sql": sql_hashes(sample_fraction, wait_keep)}  # fmt: skip
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
@@ -202,10 +219,14 @@ def build_parts(
     per-month result depends on another file. A part is rebuilt only when its key (file size
     and modification time, SQL, sampling, DuckDB version) changed."""
     rebuilt, reused = [], []
+    mpath = files[0].parent / "_manifest.json" if files else None
+    manifest = (
+        json.loads(mpath.read_text("utf-8")).get("files", {}) if mpath and mpath.exists() else {}
+    )
     for f in files:
         month = f.stem.rsplit("_", 1)[-1]
         d = parts_dir / month
-        key = _part_key(f, settings.data.sample_fraction, wait_keep)
+        key = _part_key(f, settings.data.sample_fraction, wait_keep, manifest)
         marker = d / "key.json"
         if marker.exists() and json.loads(marker.read_text("utf-8"))["key"] == key:
             reused.append(month)
@@ -287,7 +308,12 @@ def build(
             )
             for table in ("panel", "wait_sample", "zones"):
                 tmp = stack.enter_context(atomic_path(gold / f"{table}.parquet"))
-                con.execute(f"COPY {table} TO '{tmp.as_posix()}' (FORMAT parquet)")
+                # The panel's order is written explicitly: with preserve_insertion_order off,
+                # COPY may reorder rows even from an ORDER BY table (ADR-0019 E1).
+                src_sql = "(SELECT * FROM panel ORDER BY zone, hour)" if table == "panel" else table
+                con.execute(f"COPY {src_sql} TO '{tmp.as_posix()}' (FORMAT parquet)")
+                if table == "panel" and not panel_sorted(tmp):
+                    raise RuntimeError("panel.parquet is not sorted by (zone, hour)")
                 check(
                     table, tmp, complete=True
                 )  # nothing that breaks the contract replaces the previous output

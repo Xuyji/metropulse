@@ -54,8 +54,8 @@ class DataConfig(_Strict):
 class ComputeConfig(_Strict):
     threads: int = Field(ge=1)
     memory_limit: str = Field(pattern=r"^\d+(MB|GB)$")
-    # DuckDB: False lets large CREATE/COPY stream without keeping row order (ADR-0019 E1);
-    # outputs are unchanged where order matters (the panel is ORDER BY zone, hour).
+    # DuckDB: False lets large CREATE/COPY stream without keeping row order (ADR-0019 E1). The
+    # panel is still written in (zone, hour) order by an explicit sorted COPY, checked on write.
     preserve_insertion_order: bool = True
 
 

@@ -101,14 +101,17 @@ def case_build(arg: dict[str, Any]) -> dict[str, Any]:
 
 
 def case_explain(arg: dict[str, Any]) -> dict[str, Any]:
-    """E1: DuckDB profile of the heavy warehouse statements on the 7-month pilot."""
+    """E1: DuckDB profile of the warehouse statements as the build runs them (materialised with
+    CREATE TABLE ... AS, so nothing can be pruned; a count(*) wrapper let DuckDB drop unused
+    aggregates). Operator time is summed over threads, so it can exceed wall time."""
     import duckdb
 
     from metropulse import warehouse as wh
     from metropulse.sources import month_range
 
-    s = _settings(PILOT, Path(tempfile.mkdtemp(dir=ROOT / "data")))
-    files = [ROOT / "data" / "bronze" / f"fhvhv_tripdata_{m}.parquet" for m in month_range(*PILOT)]
+    months = tuple(arg.get("months", PILOT))
+    s = _settings(months, Path(tempfile.mkdtemp(dir=ROOT / "data")))
+    files = [ROOT / "data" / "bronze" / f"fhvhv_tripdata_{m}.parquet" for m in month_range(*months)]
     con = duckdb.connect()
     con.execute(f"SET threads={s.compute.threads}; SET memory_limit='{s.compute.memory_limit}'")
     con.execute("SET enable_progress_bar=false")
@@ -119,9 +122,10 @@ def case_explain(arg: dict[str, Any]) -> dict[str, Any]:
         prof = Path(tempfile.mkdtemp(dir=ROOT / "data")) / "p.json"
         con.execute(f"PRAGMA enable_profiling='json'; PRAGMA profiling_output='{prof.as_posix()}'")
         t = time.perf_counter()
-        con.execute(f"SELECT count(*) FROM ({sql})").fetchall()
+        con.execute(f"CREATE TABLE bench_{name} AS {sql}")
         secs = time.perf_counter() - t
         con.execute("PRAGMA disable_profiling")
+        con.execute(f"DROP TABLE bench_{name}")
         tree = json.loads(prof.read_text("utf-8"))
         ops: list[dict[str, Any]] = []
 
@@ -134,8 +138,11 @@ def case_explain(arg: dict[str, Any]) -> dict[str, Any]:
         for c in tree.get("children", []):
             walk(c)
         out[name] = {
-            "seconds": secs,
-            "top_operators": sorted(ops, key=lambda o: -float(o["seconds"] or 0))[:6],
+            "wall_seconds": secs,
+            "operators": [o["operator"] for o in ops],
+            "top_operators_time_summed_over_threads": sorted(
+                ops, key=lambda o: -float(o["seconds"] or 0)
+            )[:6],
         }
     return out
 
@@ -305,20 +312,50 @@ def case_features(arg: dict[str, Any]) -> dict[str, Any]:
 
 
 def case_lgb_threads(arg: dict[str, Any]) -> dict[str, Any]:
+    """The ADR-0011 training case (1 M rows, fixed rounds, deterministic) with only
+    num_threads changed."""
     import lightgbm as lgb
     from run import TRAIN_ROUNDS, _features
 
-    df, feats, params = _features(12)
-    sample = df.sample(1_000_000, random_state=0)
-    ds = lgb.Dataset(sample[feats], sample["target"], free_raw_data=False)
+    from metropulse.features import CATEGORICAL
+
+    df, feats, info = _features(12)
+    sample = df.sample(n=min(1_000_000, len(df)), random_state=0)
+    params = {**info.pop("params"), "verbosity": -1, "seed": 0, "deterministic": True,
+              "force_row_wise": True, "num_threads": arg["threads"]}  # fmt: skip
+    ds = lgb.Dataset(
+        sample[feats], sample["target"], categorical_feature=[c for c in CATEGORICAL if c in feats]
+    )
     t = time.perf_counter()
-    lgb.train({**params, "num_threads": arg["threads"], "verbose": -1}, ds, TRAIN_ROUNDS)
-    return {
-        "threads": arg["threads"],
-        "rows": len(sample),
-        "rounds": TRAIN_ROUNDS,
-        "fit_seconds": time.perf_counter() - t,
-    }
+    lgb.train(params, ds, num_boost_round=TRAIN_ROUNDS)
+    return {"threads": arg["threads"], "rows": len(sample), "rounds": TRAIN_ROUNDS,
+            "fit_seconds": time.perf_counter() - t}  # fmt: skip
+
+
+# ---------------------------------------------------------------- E9: Phase 5 worker processes
+
+
+def case_phase5_jobs(arg: dict[str, Any]) -> dict[str, Any]:
+    """The same three Phase 5 simulation tasks (the S=10 experiment on the stress windows),
+    sequential or in `jobs` worker processes, against a scratch cache. Needs the Phase 4
+    predictions and the Phase 5 OD network; reports why it skipped otherwise."""
+    from metropulse import phase4, phase5
+    from metropulse.config import load_settings
+    from metropulse.od import od_dir
+
+    s = load_settings("extended")
+    if not (phase4.work_dir(s) / "point_2025-01.parquet").exists():
+        return {"skipped": "Phase 4 predictions missing (run phase4 --stage predict)"}
+    if not (od_dir(s) / "od_pairs.parquet").exists():
+        return {"skipped": "Phase 5 OD network missing (run phase5 --stage od)"}
+    os.environ["METROPULSE_PHASE5_SIM_DIR"] = tempfile.mkdtemp(
+        dir=ROOT / "data"
+    )  # inherited by workers
+    only = [("S=10", w) for w in phase5.STRESS_WINDOWS]
+    t = time.perf_counter()
+    res = phase5.run_simulations(s, arg["jobs"], only)
+    return {"jobs": arg["jobs"], "tasks": res["ran"], "seconds": time.perf_counter() - t,
+            "note": "peak memory is the parent process only; workers are separate processes"}  # fmt: skip
 
 
 # ---------------------------------------------------------------- E11: PySpark local mode
@@ -340,7 +377,7 @@ def case_spark(arg: dict[str, Any]) -> dict[str, Any]:
     spark = (SparkSession.builder.master(f"local[{arg['threads']}]").appName("metropulse-phase7")
              .config("spark.driver.memory", arg.get("driver_memory", "16g"))
              .config("spark.sql.shuffle.partitions", str(arg["threads"] * 2))
-             .config("spark.sql.execution.arrow.pyspark.enabled", "true").getOrCreate())  # fmt: skip
+             .config("spark.sql.session.timeZone", "UTC").config("spark.sql.execution.arrow.pyspark.enabled", "true").getOrCreate())  # fmt: skip
     startup = time.perf_counter() - t
     jvm_pid = int(spark.sparkContext._jvm.java.lang.ProcessHandle.current().pid())  # type: ignore[union-attr]
     t = time.perf_counter()
@@ -350,6 +387,8 @@ def case_spark(arg: dict[str, Any]) -> dict[str, Any]:
            .count())  # fmt: skip
     rows = agg.collect()
     spark_s = time.perf_counter() - t
+    agg = agg.cache()
+    agg.count()  # materialised once, so the conversions below time conversion only
     spark_total, spark_groups = sum(r["count"] for r in rows), len(rows)
     arrow = {}
     for on in ("true", "false"):
@@ -378,7 +417,8 @@ def case_spark(arg: dict[str, Any]) -> dict[str, Any]:
 
 
 CASES = {"build": case_build, "explain": case_explain, "layout": case_layout, "pushdown": case_pushdown,
-         "features": case_features, "lgb_threads": case_lgb_threads, "spark": case_spark}  # fmt: skip
+         "features": case_features,
+    "phase5_jobs": case_phase5_jobs, "lgb_threads": case_lgb_threads, "spark": case_spark}  # fmt: skip
 
 
 def plan(exps: list[str]) -> list[tuple[str, str, str, dict[str, Any]]]:
@@ -425,6 +465,9 @@ def plan(exps: list[str]) -> list[tuple[str, str, str, dict[str, Any]]]:
                 )
         for th in (1, 2, 4, 8, 16):
             add(("E9", "lgb_threads", f"LightGBM 1M rows, {th} threads", {"threads": th}))
+    if "E9" in exps:  # after Phase 5's inputs exist; skips with a reason otherwise
+        for jobs in (1, 2, 4):
+            add(("E9", "phase5_jobs", f"Phase 5, 3 tasks, {jobs} worker(s)", {"jobs": jobs}))
     if "E10" in exps:
         for size in (1, 3, 7, 12, 24, 36):
             for r in range(2 if size <= 12 else 1):
@@ -436,16 +479,11 @@ def plan(exps: list[str]) -> list[tuple[str, str, str, dict[str, Any]]]:
                         {"months": MONTHS_BY_SIZE[size], "rep": r},
                     )
                 )
-    if "E11" in exps:
-        for size in (1, 7, 36):
-            add(
-                (
-                    "E11",
-                    "spark",
-                    f"{size} months, local[12]",
-                    {"months": MONTHS_BY_SIZE[size], "threads": 12},
-                )
-            )
+    if "E11" in exps:  # March 2025 has the spring-forward hour: parity must hold across DST
+        spark_months = [("1 month (DST)", ("2025-03", "2025-03"))]
+        spark_months += [(f"{n} months", MONTHS_BY_SIZE[n]) for n in (7, 36)]
+        for label, months in spark_months:
+            add(("E11", "spark", f"{label}, local[12]", {"months": months, "threads": 12}))
     return jobs
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import os
 import time
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
@@ -411,7 +412,14 @@ def simulate(win: Window, cfg: Cfg, names: tuple[str, ...], days: list[pd.Timest
 
 
 def sim_dir(settings: Settings) -> Path:
-    d = settings.paths.data_dir / "gold" / settings.profile / "phase5"
+    # METROPULSE_PHASE5_SIM_DIR: a scratch cache for benchmarks (ADR-0019 E9), so timing runs
+    # never touch or reuse the real simulation results
+    override = os.environ.get("METROPULSE_PHASE5_SIM_DIR")
+    d = (
+        Path(override)
+        if override
+        else settings.paths.data_dir / "gold" / settings.profile / "phase5"
+    )
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -510,8 +518,10 @@ def run_task(settings: Settings, label: str, window: str) -> Path:
     return path
 
 
-def run_simulations(settings: Settings, jobs: int = 1) -> dict[str, Any]:
-    todo = [t for t in tasks(settings) if not is_current(settings, *t)]
+def run_simulations(settings: Settings, jobs: int = 1,
+                    only: list[tuple[str, str]] | None = None) -> dict[str, Any]:  # fmt: skip
+    """Run every (experiment, window) task not already current; `only` restricts the set."""
+    todo = [t for t in (only or tasks(settings)) if not is_current(settings, *t)]
     if jobs <= 1:
         for label, window in todo:
             run_task(settings, label, window)

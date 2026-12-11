@@ -50,3 +50,23 @@ duration, inference latency, disk usage.
 - The incremental build changes how the warehouse runs, so its equality to the full build is
   tested on synthetic data in CI and verified on the real 36 months before it is used.
 - Benchmarks wait for an idle machine: they run after the Phase 2–6 pipeline stages.
+
+## Amendments from code review, before any Phase 7 measurement (2026-12-10)
+1. **Row order is part of "identical outputs".** With `preserve_insertion_order` off, DuckDB
+   wrote an `ORDER BY` table to Parquet out of order (probe), and the order-insensitive
+   fingerprint could not see it. The panel is now written by an explicit sorted query, and
+   the build refuses to replace it unless the file is in (zone, hour) order.
+2. **E1 profiles the real statements.** A `count(*)` wrapper let DuckDB prune the aggregates
+   (a one-month data-quality "scan" took 0.03 s instead of 2.2 s). Statements are profiled
+   as `CREATE TABLE ... AS`; operator time is reported as summed over threads.
+3. **Spark: UTC session time zone, cached result, a DST month.** Hours are grouped on naive
+   wall-clock values as in DuckDB; the aggregate is cached before timing pandas conversion
+   with and without Arrow; parity is checked on March 2025 (spring-forward) as well.
+4. **E9 includes Phase 5 worker processes** (1, 2, 4) on three fixed tasks against a scratch
+   cache; it runs once the Phase 4 predictions and the Phase 5 network exist and reports a
+   skip otherwise.
+5. **Incremental part keys** also include the ingest manifest's SHA-256 of the file.
+6. **Known limit of the point-in-time check (pre-existing design).** The upstream-flow graph
+   weights are estimated from 2023-01..03 and used for every origin, including those months.
+   The check compares features built from cut panels; it cannot see a fixed input estimated
+   from later data. It affects only the earliest training rows.
