@@ -29,6 +29,7 @@ from metropulse.api.schemas import (
     Health,
     HistoryResponse,
     ModelHealthResponse,
+    MonitoringResponse,
     MonthlyVolume,
     MonthlyVolumeResponse,
     PolicyResult,
@@ -269,6 +270,17 @@ def model_health() -> ModelHealthResponse:
                                model_versions=h["versions"], weekly=h["weekly"], drift=h["drift"], alerts=h["alerts"],
                                retrain_triggers=h["triggers"], anomalies=h["anomalies"],
                                data_quality=h["data_quality"], experiments=h["experiments"])  # fmt: skip
+
+
+@app.get("/monitoring", response_model=MonitoringResponse, tags=["health"])
+def monitoring() -> MonitoringResponse:
+    """Phase 6 monitoring replay of 2024-2025 (historical replay, not a live feed)."""
+    m = store().monitoring()
+    sources = m.pop("sources")
+    m["schema_months"] = m.pop("schema")  # `schema` shadows a pydantic attribute
+    return MonitoringResponse(provenance="evaluation", sources=sources,
+                              note="Thresholds set on 2024 variability with a budget of one false alert per 26 weeks per family; see ADR-0018.",
+                              **m)  # fmt: skip
 
 
 @app.get("/optimization/bounds", tags=["optimization"])

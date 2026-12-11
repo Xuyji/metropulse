@@ -7,18 +7,27 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from metropulse.ui.monitoring_view import render as render_monitoring
 from metropulse.ui.theme import SEQ, SERIES, TEXT2, badge, get, load, page
 
-page("ML Observability", "Monitoring replay of the reliability model over its test window, plus data quality "
+page("ML Observability", "Monitoring replays (Phase 6 platform and the earlier pilot monitor), plus data quality "
      "and experiment history. Historical replay: no live traffic.")  # fmt: skip
 
+st.header("Monitoring replay 2024-2025 (Phase 6)")
+render_monitoring()
+
+st.divider()
+st.header("Pilot reliability monitor (historical benchmark)")
+st.caption(
+    "The earlier monitor with conventional thresholds, kept for comparison (docs/monitoring.md)."
+)
 h = load(lambda: get("/model-health"), "model health")
 if not h:
     st.stop()
 badge("evaluation", h["sources"])
 st.caption(h["note"])
 
-st.header("Model versions")
+st.subheader("Model versions")
 st.dataframe(pd.DataFrame(h["model_versions"]), hide_index=True, width="stretch")
 
 weekly = pd.DataFrame(h["weekly"])

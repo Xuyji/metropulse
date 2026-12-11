@@ -127,3 +127,6 @@ Timed on the first tuning fold (6,626,022 training rows; one fit at a fixed mid-
    are selected on 2025 simulations. Their 2026 simulation runs only after the holdout has been
    scored, from the holdout's forecasts, and is reported as an extension. No 2026 value had been
    computed when this was decided.
+7. **Phase 6 adds no holdout choice** (2026-12-10). Monitoring thresholds are set on 2024 and
+   checked on 2025 (ADR-0018). Replaying the monitor on 2026 runs only after the holdout has
+   been scored, as an extension. No 2026 value had been computed when this was decided.

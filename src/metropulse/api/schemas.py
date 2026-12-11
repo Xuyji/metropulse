@@ -172,6 +172,26 @@ class ScenarioResponse(Envelope):
     runtime_seconds: float
 
 
+class MonitoringResponse(Envelope):
+    """Phase 6 monitoring replay: thresholds set on 2024 variability (ADR-0018)."""
+
+    summary: dict[str, Any]
+    timeline: list[dict[str, Any]]
+    feature_drift: list[dict[str, Any]]
+    concept_daily: list[dict[str, Any]]
+    coverage: list[dict[str, Any]]
+    completeness: list[dict[str, Any]]
+    validity: list[dict[str, Any]]
+    slices: list[dict[str, Any]]
+    anomalies: list[dict[str, Any]]
+    schema_months: list[dict[str, Any]]
+    skew: list[dict[str, Any]]
+    methods: list[dict[str, Any]]
+    gates: list[dict[str, Any]]
+    registry_events: list[dict[str, Any]]
+    lifecycle: dict[str, Any]
+
+
 class ModelHealthResponse(Envelope):
     model_versions: list[dict[str, Any]]
     weekly: list[dict[str, Any]]

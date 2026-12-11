@@ -61,6 +61,10 @@ def main(argv: list[str] | None = None) -> int:
         "phase4", help="Phase 4 uncertainty evaluation (ADR-0016); run stages in order"
     )
     p4.add_argument("--stage", required=True, choices=["predict", "evaluate"])
+    p6 = sub.add_parser(
+        "phase6", help="Phase 6 monitoring replay, lifecycle and quality gates (ADR-0018)"
+    )
+    p6.add_argument("--stage", required=True, choices=["monitor", "lifecycle", "gates", "report"])
     p5 = sub.add_parser(
         "phase5", help="Phase 5 SIMULATED forecast-driven fleet allocation (ADR-0017)"
     )
@@ -156,6 +160,33 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(phase4.run_predict(settings, geo)))
         else:
             print(json.dumps(phase4.run_evaluate(settings)["winner"]))
+    elif args.command == "phase6":
+        if args.stage == "monitor":
+            from metropulse import phase6
+
+            print(
+                json.dumps(
+                    {
+                        "primary_drift_statistic": phase6.run_monitor(settings)[
+                            "primary_drift_statistic"
+                        ]
+                    }
+                )
+            )
+        else:
+            from metropulse import lifecycle
+
+            if args.stage == "lifecycle":
+                from metropulse.serving import zones_geojson
+
+                geo = zones_geojson(settings.paths.data_dir / "bronze" / "taxi_zones.zip")
+                print(json.dumps(lifecycle.run_lifecycle(settings, geo)["refits"]))
+            elif args.stage == "gates":
+                ok, table = lifecycle.run_gates(settings)
+                print(table.to_string(index=False))
+                return 0 if ok else 1  # non-zero on any failed gate, so CI can block on it
+            else:
+                print(lifecycle.write_report(settings))
     elif args.command == "phase5":
         if args.stage == "od":
             from metropulse.od import build_od

@@ -623,6 +623,28 @@
         }
       }
     },
+    "/monitoring": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Monitoring",
+        "description": "Phase 6 monitoring replay of 2024-2025 (historical replay, not a live feed).",
+        "operationId": "monitoring_monitoring_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/optimization/bounds": {
       "get": {
         "tags": [
@@ -1091,6 +1113,177 @@
           "experiments"
         ],
         "title": "ModelHealthResponse"
+      },
+      "MonitoringResponse": {
+        "properties": {
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "historical",
+              "forecast",
+              "evaluation",
+              "simulated",
+              "reference"
+            ],
+            "title": "Provenance"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Artifacts the numbers were read from"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Summary"
+          },
+          "timeline": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Timeline"
+          },
+          "feature_drift": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Feature Drift"
+          },
+          "concept_daily": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Concept Daily"
+          },
+          "coverage": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Coverage"
+          },
+          "completeness": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Completeness"
+          },
+          "validity": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Validity"
+          },
+          "slices": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Slices"
+          },
+          "anomalies": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Anomalies"
+          },
+          "schema_months": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Schema Months"
+          },
+          "skew": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Skew"
+          },
+          "methods": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Methods"
+          },
+          "gates": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Gates"
+          },
+          "registry_events": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Registry Events"
+          },
+          "lifecycle": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Lifecycle"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provenance",
+          "sources",
+          "summary",
+          "timeline",
+          "feature_drift",
+          "concept_daily",
+          "coverage",
+          "completeness",
+          "validity",
+          "slices",
+          "anomalies",
+          "schema_months",
+          "skew",
+          "methods",
+          "gates",
+          "registry_events",
+          "lifecycle"
+        ],
+        "title": "MonitoringResponse",
+        "description": "Phase 6 monitoring replay: thresholds set on 2024 variability (ADR-0018)."
       },
       "MonthlyVolume": {
         "properties": {

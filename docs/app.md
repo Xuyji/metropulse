@@ -25,7 +25,7 @@ serving manifest with the SHA-256 of every input file.
 | Geospatial Intelligence | zone choropleths (mean trips, median wait by year and hour), predicted vs actual maps on one colour scale, wait-time histograms, OD flow arcs | serving, gold OD |
 | Forecasting Lab | model comparison with block-bootstrap intervals (CV or final), forecast vs actual with the 80% band, zone error map | research, serving |
 | Decision Optimizer | runs the simulator for a chosen day, fleet, shock, cost and minimum service; policy table, tradeoff, allocation maps; precomputed sensitivity | `POST /optimization/scenarios`, fleet |
-| ML Observability | model versions, weekly coverage, anomaly rate, PSI drift heatmap, alerts and retrain triggers, data-quality counts, MLflow runs | reliability, warehouse runs, MLflow |
+| ML Observability | Phase 6 replay: alerts by family and week, CUSUM, calibrated coverage band, drift-method comparison, slice flags, anomalies, schema, skew, gates, retraining backtest, champion-challenger and registry events; then the pilot monitor (model versions, weekly coverage, PSI heatmap, alerts), data-quality counts, MLflow runs | phase6 (`GET /monitoring`), reliability, warehouse runs, MLflow |
 | Research & Methodology | the project's own docs rendered in place, reproduction commands, provenance manifest | docs/ |
 
 The 80% band on forecasts comes from residual quantiles of the tuned model on the 2024 selection
@@ -44,6 +44,7 @@ Interactive docs at `http://localhost:8000/docs`; the spec is committed as `docs
 | `GET /volume/monthly`, `GET /waits/{id}`, `GET /od/flows?origin=&top=` | historical |
 | `GET /forecasts?zone_id=&horizon=&start=&end=`, `GET /forecasts/snapshot`, `GET /forecasts/range` | forecast |
 | `GET /metrics/tables`, `GET /metrics/tables/{name}` (whitelisted), `GET /metrics/intervals`, `GET /model-health` | evaluation |
+| `GET /monitoring` (Phase 6 replay; profile from `METROPULSE_MONITORING_PROFILE`, default `extended`) | evaluation |
 | `GET /optimization/bounds`, `POST /optimization/scenarios` | simulated |
 
 Errors: 422 for invalid input (with the reason), 404 for unknown tables or empty ranges, 503 when an

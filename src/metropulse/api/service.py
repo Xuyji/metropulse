@@ -62,6 +62,8 @@ class Store:
         self.research = self.reports / "actual" / p / "research"
         self.fleet = self.reports / "synthetic" / p / "fleet"
         self.reliability = self.reports / "actual" / self.reliability_profile / "reliability"
+        self.monitoring_profile = os.environ.get("METROPULSE_MONITORING_PROFILE", "extended")
+        self.phase6 = self.reports / "actual" / self.monitoring_profile / "phase6"
 
     # ---- plumbing -------------------------------------------------------------------------
     def _need(self, path: Path, how: str) -> Path:
@@ -249,6 +251,59 @@ class Store:
             "experiments": self.experiments(),
             "sources": [self.rel(rel / "summary.json"), self.rel(rel / "demand_weekly.csv")],
         }
+
+    def monitoring(self) -> dict[str, Any]:
+        """Phase 6 monitoring replay (ADR-0018). The monitor stage is required; lifecycle and
+        gates appear once their stages have run."""
+        d = self.phase6
+        summary = json.loads(self._need(d / "phase6_monitor.json",
+                                        f"metropulse --profile {self.monitoring_profile} phase6 --stage monitor").read_text("utf-8"))  # fmt: skip
+        summary.pop("run", None)
+
+        def records(t: pd.DataFrame) -> list[dict[str, Any]]:
+            out: list[dict[str, Any]] = json.loads(t.to_json(orient="records", date_format="iso"))
+            return out  # NaN becomes null
+
+        def csv(name: str, cols: list[str] | None = None) -> list[dict[str, Any]]:
+            path = d / name
+            if not path.exists():
+                return []
+            t = pd.read_csv(path)
+            return records(t[cols] if cols else t)
+
+        primary = summary["primary_drift_statistic"]
+        fam = (
+            pd.read_csv(d / "feature_drift_families.csv")
+            if (d / "feature_drift_families.csv").exists()
+            else pd.DataFrame()
+        )
+        life = d / "phase6_lifecycle.json"
+        lifecycle = json.loads(life.read_text("utf-8")) if life.exists() else {}
+        lifecycle.pop("run", None)
+        slices = (
+            pd.read_csv(d / "slice_flags.csv")
+            if (d / "slice_flags.csv").exists()
+            else pd.DataFrame()
+        )
+        return {
+            "summary": summary,
+            "timeline": csv("alert_timeline.csv"),
+            "feature_drift": records(fam[fam["method"] == primary]) if not fam.empty else [],
+            "concept_daily": csv("concept_daily.csv", ["day", "log_skill_z", "log_skill_cusum", "log_skill_alarm",
+                                                       "bias_z", "bias_cusum", "bias_alarm"]),
+            "coverage": csv("coverage_weekly.csv"),
+            "completeness": csv("completeness_weekly.csv"),
+            "validity": csv("validity_monthly.csv"),
+            "slices": records(slices[slices["flag"]]) if not slices.empty else [],
+            "anomalies": csv("anomalies_weekly.csv"),
+            "schema": csv("schema.csv"),
+            "skew": csv("skew.csv"),
+            "methods": csv("method_comparison.csv"),
+            "gates": csv("gates.csv"),
+            "registry_events": csv("registry_events.csv"),
+            "lifecycle": lifecycle,
+            "sources": [self.rel(d / "phase6_monitor.json"), self.rel(d / "alert_timeline.csv")],
+        }  # fmt: skip
 
     def experiments(self, limit: int = 300) -> list[dict[str, Any]]:
         db = self.data / "mlflow" / "mlflow.db"
