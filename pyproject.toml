@@ -30,6 +30,9 @@ boost = ["xgboost>=2.1,<4", "catboost>=1.2,<2", "optuna>=4,<6"]  # Phase 1 model
 api = ["fastapi>=0.115,<1", "uvicorn>=0.32,<1", "httpx>=0.27,<1"]
 app = ["streamlit>=1.40,<2", "plotly>=5.24,<7", "pydeck>=0.9,<1", "httpx>=0.27,<1"]
 geo = ["pyshp>=2.3,<4", "pyproj>=3.6,<4"]  # builds taxi-zone GeoJSON for the app
+spark = [
+    "pyspark>=4.0,<5",
+]
 
 [project.scripts]
 metropulse = "metropulse.cli:main"

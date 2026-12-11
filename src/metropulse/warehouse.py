@@ -13,6 +13,7 @@ Rules (docs/data_quality.md has the rationale):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from contextlib import ExitStack
@@ -22,11 +23,12 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import duckdb
+import pandas as pd
 
 from metropulse.config import Settings
 from metropulse.contracts import check
 from metropulse.ingest import bronze_dir
-from metropulse.ops import atomic_path, log, run_metadata, write_json
+from metropulse.ops import atomic_dir, atomic_path, log, run_metadata, write_json
 from metropulse.sources import month_range
 
 NYC = ZoneInfo("America/New_York")
@@ -74,16 +76,169 @@ def hour_status(start: datetime, end: datetime) -> list[tuple[datetime, str]]:
     return out
 
 
-def _connect(settings: Settings, db_path: Path) -> duckdb.DuckDBPyConnection:
+def _connect(settings: Settings, db_path: Path | str) -> duckdb.DuckDBPyConnection:
     con = duckdb.connect(str(db_path))
     con.execute(f"SET threads={settings.compute.threads}")
     con.execute(f"SET memory_limit='{settings.compute.memory_limit}'")
     con.execute("SET enable_progress_bar=false")
+    con.execute(
+        f"SET preserve_insertion_order={str(settings.compute.preserve_insertion_order).lower()}"
+    )
     return con
 
 
-def build(settings: Settings, bronze: Path | None = None) -> dict[str, Any]:
-    """Build silver/gold tables from bronze Parquet. Returns the run record (also written to disk)."""
+# ---------------------------------------------------------------- the SQL (shared by both builds)
+
+
+def silver_sql(files: list[Path], sample_fraction: float) -> str:
+    file_list = ", ".join(f"'{f.as_posix()}'" for f in files)
+    keep = int(sample_fraction * 1_000_000)
+    # Deterministic hash sample (same rows every run, any thread count).
+    sample = (
+        ""
+        if keep >= 1_000_000
+        else f"AND hash(pickup_datetime, request_datetime, PULocationID, DOLocationID, trip_time)"
+        f" % 1000000 < {keep}"
+    )
+    return f"""
+        CREATE OR REPLACE VIEW silver_trips AS
+        SELECT *, {REJECT_SQL} AS reject_reason
+        FROM (
+          SELECT hvfhs_license_num, request_datetime, on_scene_datetime, pickup_datetime,
+                 dropoff_datetime, PULocationID::INTEGER AS PULocationID,
+                 DOLocationID::INTEGER AS DOLocationID, trip_miles, trip_time, base_passenger_fare,
+                 regexp_extract(filename, '(\\d{{4}}-\\d{{2}})\\.parquet$', 1) AS file_month
+          FROM read_parquet([{file_list}], filename = true, union_by_name = true)
+          WHERE TRUE {sample}
+        )"""
+
+
+def _dq_sql() -> str:
+    flag_cols = ",\n".join(
+        f"count(*) FILTER (WHERE {cond}) AS {name}" for name, cond in FLAG_SQL.items()
+    )
+    return f"""
+        SELECT file_month AS month, count(*) AS input_rows,
+               count(*) FILTER (WHERE reject_reason IS NULL) AS accepted_rows,
+               count(*) FILTER (WHERE reject_reason = 'missing_pickup_time') AS rej_missing_pickup_time,
+               count(*) FILTER (WHERE reject_reason = 'invalid_pickup_zone') AS rej_invalid_pickup_zone,
+               count(*) FILTER (WHERE reject_reason = 'pickup_outside_file_month') AS rej_pickup_outside_file_month,
+               {flag_cols}
+        FROM silver_trips GROUP BY ALL ORDER BY month"""  # fmt: skip
+
+
+def _zone_hour_select() -> str:
+    return f"""
+        SELECT PULocationID AS zone, date_trunc('hour', pickup_datetime) AS hour,
+               count(*) AS trips,
+               count(wait_s) AS wait_n,
+               quantile_cont(wait_s, 0.1) AS wait_p10,
+               quantile_cont(wait_s, 0.5) AS wait_p50,
+               quantile_cont(wait_s, 0.9) AS wait_p90
+        FROM (SELECT *, CASE WHEN epoch(pickup_datetime - request_datetime) BETWEEN 0 AND {MAX_WAIT_S}
+                             THEN epoch(pickup_datetime - request_datetime) END AS wait_s
+              FROM silver_trips WHERE reject_reason IS NULL)
+        GROUP BY ALL"""
+
+
+def _wait_select(wait_keep: int) -> str:
+    return f"""
+        SELECT PULocationID AS zone, hvfhs_license_num AS license, request_datetime,
+               epoch(pickup_datetime - request_datetime) AS wait_s
+        FROM silver_trips
+        WHERE reject_reason IS NULL
+          AND epoch(pickup_datetime - request_datetime) BETWEEN 0 AND {MAX_WAIT_S}
+          AND hash(request_datetime, pickup_datetime, PULocationID, trip_time) % 1000000 < {wait_keep}
+          AND strftime(request_datetime, '%Y-%m') = file_month"""
+
+
+def _panel_sql() -> str:
+    """Built at call time: N_ZONES is read when the build runs."""
+    return f"""
+        CREATE TABLE panel AS
+        WITH city AS (SELECT hour, sum(trips) AS city_trips FROM zone_hour GROUP BY hour),
+             grid AS (SELECT z.zone, h.hour, h.dst_status
+                      FROM range(1, {N_ZONES + 1}) z(zone), hours h)
+        SELECT g.zone::INTEGER AS zone, g.hour,
+               CASE WHEN g.dst_status <> 'ok' THEN g.dst_status
+                    WHEN coalesce(c.city_trips, 0) = 0 THEN 'no_data' ELSE 'ok' END AS status,
+               CASE WHEN g.dst_status = 'ok' AND coalesce(c.city_trips, 0) > 0
+                    THEN coalesce(zh.trips, 0) END AS trips,
+               zh.wait_n, zh.wait_p10, zh.wait_p50, zh.wait_p90
+        FROM grid g LEFT JOIN city c USING (hour) LEFT JOIN zone_hour zh USING (zone, hour)
+        ORDER BY zone, hour"""
+
+
+def sql_hashes(sample_fraction: float, wait_keep: int) -> dict[str, str]:
+    """SHA-256 of every statement the build runs (recorded in the run record)."""
+    texts = {"silver": silver_sql([Path("<file>")], sample_fraction), "data_quality": _dq_sql(),
+             "zone_hour": _zone_hour_select(), "panel": _panel_sql(), "wait_sample": _wait_select(wait_keep)}  # fmt: skip
+    return {k: hashlib.sha256(v.encode()).hexdigest() for k, v in texts.items()}
+
+
+def fingerprint(con: duckdb.DuckDBPyConnection, table: str) -> dict[str, Any]:
+    """Order-insensitive content fingerprint: row count and the sum of row hashes."""
+    n, h = con.execute(
+        f"SELECT count(*), coalesce(sum(hash(t))::HUGEINT, 0) FROM {table} t"
+    ).fetchone()  # type: ignore[misc]
+    return {"rows": int(n), "hash_sum": str(h)}
+
+
+# ---------------------------------------------------------------- incremental per-month parts
+
+
+def _part_key(f: Path, sample_fraction: float, wait_keep: int) -> str:
+    st = f.stat()
+    payload = {"file": f.name, "size": st.st_size, "mtime_ns": st.st_mtime_ns, "duckdb": duckdb.__version__,
+               "sql": sql_hashes(sample_fraction, wait_keep)}  # fmt: skip
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def build_parts(
+    settings: Settings, files: list[Path], parts_dir: Path, wait_keep: int
+) -> dict[str, list[str]]:
+    """Per month: zone-hour aggregates, data-quality counts and the wait sample from that
+    month's file alone. Correct because trips outside their file's month are rejected, so no
+    per-month result depends on another file. A part is rebuilt only when its key (file size
+    and modification time, SQL, sampling, DuckDB version) changed."""
+    rebuilt, reused = [], []
+    for f in files:
+        month = f.stem.rsplit("_", 1)[-1]
+        d = parts_dir / month
+        key = _part_key(f, settings.data.sample_fraction, wait_keep)
+        marker = d / "key.json"
+        if marker.exists() and json.loads(marker.read_text("utf-8"))["key"] == key:
+            reused.append(month)
+            continue
+        with atomic_dir(d) as tmp:
+            con = _connect(settings, ":memory:")
+            try:
+                con.execute(silver_sql([f], settings.data.sample_fraction))
+                con.execute(_dq_sql()).df().to_json(tmp / "dq.json", orient="records")
+                con.execute(
+                    f"COPY ({_zone_hour_select()}) TO '{(tmp / 'zone_hour.parquet').as_posix()}' (FORMAT parquet)"
+                )
+                con.execute(
+                    f"COPY ({_wait_select(wait_keep)}) TO '{(tmp / 'wait.parquet').as_posix()}' (FORMAT parquet)"
+                )
+            finally:
+                con.close()
+            (tmp / "key.json").write_text(
+                json.dumps({"key": key}), encoding="utf-8"
+            )  # last: part complete
+        rebuilt.append(month)
+    return {"rebuilt": rebuilt, "reused": reused}
+
+
+# ---------------------------------------------------------------- build
+
+
+def build(
+    settings: Settings, bronze: Path | None = None, incremental: bool = False
+) -> dict[str, Any]:
+    """Build silver/gold tables from bronze Parquet. Returns the run record (also written to disk).
+    `incremental` reuses unchanged per-month parts (ADR-0019 E4); outputs are identical to a
+    full build (same SQL; checked by table fingerprints in the tests)."""
     started = time.perf_counter()
     run_info = run_metadata(settings)  # at the start: describes the code that ran, not its outputs
     src = bronze or bronze_dir(settings)
@@ -93,56 +248,27 @@ def build(settings: Settings, bronze: Path | None = None) -> dict[str, Any]:
         raise FileNotFoundError(f"bronze files missing (run `metropulse ingest`): {missing}")
     gold = settings.paths.data_dir / "gold" / settings.profile
     gold.mkdir(parents=True, exist_ok=True)
+    wait_keep = int(settings.model.wait_sample_fraction * 1_000_000)
+    parts: dict[str, list[str]] = {}
     # Every output is built under a temporary name and moved into place only if the whole build
     # succeeds: an interrupted run leaves the previous warehouse and gold files untouched.
     with ExitStack() as stack:
         con = _connect(settings, stack.enter_context(atomic_path(gold / "warehouse.duckdb")))
         try:
-            file_list = ", ".join(f"'{f.as_posix()}'" for f in files)
-            keep = int(settings.data.sample_fraction * 1_000_000)
-            # Deterministic hash sample (same rows every run, any thread count).
-            sample = (
-                ""
-                if keep >= 1_000_000
-                else f"AND hash(pickup_datetime, request_datetime, PULocationID, DOLocationID, trip_time)"
-                f" % 1000000 < {keep}"
-            )
-            con.execute(f"""
-                    CREATE VIEW silver_trips AS
-                    SELECT *, {REJECT_SQL} AS reject_reason
-                    FROM (
-                      SELECT hvfhs_license_num, request_datetime, on_scene_datetime, pickup_datetime,
-                             dropoff_datetime, PULocationID::INTEGER AS PULocationID,
-                             DOLocationID::INTEGER AS DOLocationID, trip_miles, trip_time, base_passenger_fare,
-                             regexp_extract(filename, '(\\d{{4}}-\\d{{2}})\\.parquet$', 1) AS file_month
-                      FROM read_parquet([{file_list}], filename = true, union_by_name = true)
-                      WHERE TRUE {sample}
-                    )""")
-
-            flag_cols = ",\n".join(
-                f"count(*) FILTER (WHERE {cond}) AS {name}" for name, cond in FLAG_SQL.items()
-            )
-            dq = con.execute(f"""
-                    SELECT file_month AS month, count(*) AS input_rows,
-                           count(*) FILTER (WHERE reject_reason IS NULL) AS accepted_rows,
-                           count(*) FILTER (WHERE reject_reason = 'missing_pickup_time') AS rej_missing_pickup_time,
-                           count(*) FILTER (WHERE reject_reason = 'invalid_pickup_zone') AS rej_invalid_pickup_zone,
-                           count(*) FILTER (WHERE reject_reason = 'pickup_outside_file_month') AS rej_pickup_outside_file_month,
-                           {flag_cols}
-                    FROM silver_trips GROUP BY ALL ORDER BY month""").df()  # fmt: skip
-
-            con.execute(f"""
-                    CREATE TABLE zone_hour AS
-                    SELECT PULocationID AS zone, date_trunc('hour', pickup_datetime) AS hour,
-                           count(*) AS trips,
-                           count(wait_s) AS wait_n,
-                           quantile_cont(wait_s, 0.1) AS wait_p10,
-                           quantile_cont(wait_s, 0.5) AS wait_p50,
-                           quantile_cont(wait_s, 0.9) AS wait_p90
-                    FROM (SELECT *, CASE WHEN epoch(pickup_datetime - request_datetime) BETWEEN 0 AND {MAX_WAIT_S}
-                                         THEN epoch(pickup_datetime - request_datetime) END AS wait_s
-                          FROM silver_trips WHERE reject_reason IS NULL)
-                    GROUP BY ALL""")
+            if incremental:
+                pdir = gold / "parts"
+                parts = build_parts(settings, files, pdir, wait_keep)
+                month_dirs = [pdir / f.stem.rsplit("_", 1)[-1] for f in files]
+                zh = ", ".join(f"'{(d / 'zone_hour.parquet').as_posix()}'" for d in month_dirs)
+                ws = ", ".join(f"'{(d / 'wait.parquet').as_posix()}'" for d in month_dirs)
+                con.execute(f"CREATE TABLE zone_hour AS SELECT * FROM read_parquet([{zh}])")
+                con.execute(f"CREATE TABLE wait_sample AS SELECT * FROM read_parquet([{ws}])")
+                dq = pd.concat([pd.read_json(d / "dq.json", orient="records") for d in month_dirs],
+                               ignore_index=True).sort_values("month").reset_index(drop=True)  # fmt: skip
+            else:
+                con.execute(silver_sql(files, settings.data.sample_fraction))
+                dq = con.execute(_dq_sql()).df()
+                con.execute(f"CREATE TABLE zone_hour AS {_zone_hour_select()}")
 
             d = settings.data
             hours = hour_status(
@@ -151,30 +277,9 @@ def build(settings: Settings, bronze: Path | None = None) -> dict[str, Any]:
             )
             con.execute("CREATE TABLE hours (hour TIMESTAMP, dst_status VARCHAR)")
             con.executemany("INSERT INTO hours VALUES (?, ?)", hours)
-            con.execute(f"""
-                    CREATE TABLE panel AS
-                    WITH city AS (SELECT hour, sum(trips) AS city_trips FROM zone_hour GROUP BY hour),
-                         grid AS (SELECT z.zone, h.hour, h.dst_status
-                                  FROM range(1, {N_ZONES + 1}) z(zone), hours h)
-                    SELECT g.zone::INTEGER AS zone, g.hour,
-                           CASE WHEN g.dst_status <> 'ok' THEN g.dst_status
-                                WHEN coalesce(c.city_trips, 0) = 0 THEN 'no_data' ELSE 'ok' END AS status,
-                           CASE WHEN g.dst_status = 'ok' AND coalesce(c.city_trips, 0) > 0
-                                THEN coalesce(zh.trips, 0) END AS trips,
-                           zh.wait_n, zh.wait_p10, zh.wait_p50, zh.wait_p90
-                    FROM grid g LEFT JOIN city c USING (hour) LEFT JOIN zone_hour zh USING (zone, hour)
-                    ORDER BY zone, hour""")
-
-            wait_keep = int(settings.model.wait_sample_fraction * 1_000_000)
-            con.execute(f"""
-                    CREATE TABLE wait_sample AS
-                    SELECT PULocationID AS zone, hvfhs_license_num AS license, request_datetime,
-                           epoch(pickup_datetime - request_datetime) AS wait_s
-                    FROM silver_trips
-                    WHERE reject_reason IS NULL
-                      AND epoch(pickup_datetime - request_datetime) BETWEEN 0 AND {MAX_WAIT_S}
-                      AND hash(request_datetime, pickup_datetime, PULocationID, trip_time) % 1000000 < {wait_keep}
-                      AND strftime(request_datetime, '%Y-%m') = file_month""")
+            con.execute(_panel_sql())
+            if not incremental:
+                con.execute(f"CREATE TABLE wait_sample AS {_wait_select(wait_keep)}")
 
             lookup = src / "taxi_zone_lookup.csv"
             con.execute(
@@ -192,6 +297,7 @@ def build(settings: Settings, bronze: Path | None = None) -> dict[str, Any]:
                 for t in ("panel", "wait_sample")
             }
             status = dict(con.execute("SELECT status, count(*) FROM panel GROUP BY 1").fetchall())
+            prints = {t: fingerprint(con, t) for t in ("panel", "wait_sample", "zone_hour")}
         finally:
             con.close()
     record: dict[str, Any] = {
@@ -205,11 +311,16 @@ def build(settings: Settings, bronze: Path | None = None) -> dict[str, Any]:
         "panel_status_counts": {k: int(v) for k, v in status.items()},
         "runtime_seconds": round(time.perf_counter() - started, 1),
         "monthly": json.loads(dq.to_json(orient="records")),
+        "mode": "incremental" if incremental else "full",
+        "parts": parts,
+        "fingerprints": prints,
+        "sql_sha256": sql_hashes(settings.data.sample_fraction, wait_keep),
+        "duckdb": duckdb.__version__,
     }
     out = settings.paths.reports_dir / "generated" / "actual" / settings.profile
     out.mkdir(parents=True, exist_ok=True)
     record["run"] = run_info
     write_json(out / "warehouse_run.json", record)
     log("warehouse.built", profile=settings.profile, input_rows=record["input_rows"],
-        rejected_rows=record["rejected_rows"], seconds=record["runtime_seconds"])  # fmt: skip
+        rejected_rows=record["rejected_rows"], seconds=record["runtime_seconds"], mode=record["mode"])  # fmt: skip
     return record

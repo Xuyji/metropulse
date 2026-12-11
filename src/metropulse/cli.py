@@ -22,7 +22,16 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("config", help="print the resolved configuration as JSON")
     sub.add_parser("sources", help="list the TLC files this profile needs")
     sub.add_parser("ingest", help="download + verify bronze files, write the source manifest")
-    sub.add_parser("warehouse", help="build silver/gold tables and data-quality counts in DuckDB")
+    sub.add_parser("lineage", help="write docs/lineage.md from the lineage registry (ADR-0019)")
+    sub.add_parser("pit", help="point-in-time feature validation on the real panel (ADR-0019 E7)")
+    wh = sub.add_parser(
+        "warehouse", help="build silver/gold tables and data-quality counts in DuckDB"
+    )
+    wh.add_argument(
+        "--incremental",
+        action="store_true",
+        help="reuse unchanged per-month parts (ADR-0019); same outputs as a full build",
+    )
     rl = sub.add_parser(
         "reliability", help="train, calibrate and evaluate forecasts; write reports"
     )
@@ -107,10 +116,42 @@ def main(argv: list[str] | None = None) -> int:
 
         files = ingest(settings)["files"]
         print(json.dumps({k: v.get("rows") for k, v in files.items()}, indent=2))
+    elif args.command == "lineage":
+        from metropulse import lineage
+
+        print(lineage.write(Path(__file__).parents[2] / "docs" / "lineage.md"))
+    elif args.command == "pit":
+        import pandas as pd
+
+        from metropulse import pit
+        from metropulse.experiments import neighbor_matrix, zone_centroids
+        from metropulse.graph import flow_matrix
+        from metropulse.research import _research, load_frames
+        from metropulse.serving import zones_geojson
+
+        r = _research(settings)
+        panel, zones = load_frames(settings)
+        panel = panel[panel["hour"] < pd.Timestamp(r.dev_end) + pd.Timedelta(days=1)]  # no holdout
+        start = pd.Timestamp(settings.data.first_day) + pd.Timedelta(weeks=8)
+        cuts = [
+            m + pd.Timedelta(days=14, hours=10) for m in pd.date_range(start, r.dev_end, freq="3MS")
+        ]
+        geo = zones_geojson(settings.paths.data_dir / "bronze" / "taxi_zones.zip")
+        knn = neighbor_matrix(zone_centroids(geo), list(range(1, 264)))
+        up = flow_matrix(settings.paths.data_dir / "bronze")
+        report = pit.validate(panel, cuts, {"base": pit.base_builder(zones, r.horizons),
+                                            "knn": pit.graph_builder(knn, "knn"), "up": pit.graph_builder(up, "up")})  # fmt: skip
+        out = settings.paths.reports_dir / "generated" / "actual" / settings.profile
+        out.mkdir(parents=True, exist_ok=True)
+        report.to_csv(out / "pit_validation.csv", index=False)
+        bad = int(report["mismatches"].sum())
+        print(json.dumps({"cuts": len(cuts), "features": int(report["feature"].nunique()),
+                          "origins_compared": int(report["origins"].sum()), "mismatches": bad}))  # fmt: skip
+        return 1 if bad else 0
     elif args.command == "warehouse":
         from metropulse.warehouse import build
 
-        record = build(settings)
+        record = build(settings, incremental=args.incremental)
         print(json.dumps({k: v for k, v in record.items() if k != "monthly"}, indent=2))
     elif args.command == "research":
         from metropulse.study import ALL_STAGES, STAGES, run_study
