@@ -623,6 +623,54 @@
         }
       }
     },
+    "/reproducibility": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Reproducibility",
+        "description": "Reproduction checks, benchmark environment, artifact lineage and holdout status.",
+        "operationId": "reproducibility_reproducibility_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Reproducibility Reproducibility Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/phases": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Phases",
+        "description": "Decision summaries of Phases 1-5 (ADR-0013..0017), or what is missing and how to build it.\nPhase 5 results are SIMULATED; the others are evaluations of past periods.",
+        "operationId": "phases_phases_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Phases Phases Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/monitoring": {
       "get": {
         "tags": [

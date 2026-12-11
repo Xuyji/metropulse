@@ -11,7 +11,17 @@ import pydeck as pdk
 import streamlit as st
 
 from metropulse.ui.maps import VIEW, centroids, choropleth, quantile_bins
-from metropulse.ui.theme import MODEL_LABELS, SERIES, badge, get, load, page, pick, years_available
+from metropulse.ui.theme import (
+    MODEL_LABELS,
+    SERIES,
+    badge,
+    get,
+    load,
+    page,
+    pick,
+    table_view,
+    years_available,
+)
 
 page("Geospatial Intelligence", "Taxi-zone patterns: observed activity, 2025 forecasts against what happened, "
      "pickup waits, and where trips go.")  # fmt: skip
@@ -122,6 +132,10 @@ with tab_wait:
         fig.update_layout(height=320, xaxis_title="Request to pickup (minutes)", yaxis_title="Trips in sample",
                           bargap=0.08)  # fmt: skip
         st.plotly_chart(fig, width="stretch")
+        table_view(
+            pd.DataFrame({"minutes": list(range(60)), "share": w["histogram_minutes"]}),
+            "Wait-time distribution",
+        )
         st.caption(f"{w['sample_trips']:,} sampled completed trips, 2023-2025.")
 
 with tab_od:

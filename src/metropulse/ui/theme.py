@@ -144,3 +144,9 @@ def fmt_pct(x: float, digits: int = 1) -> str:
 def demote(markdown: str) -> str:
     """Docs start at h1; inside a page they sit under the page title, so shift every heading down."""
     return re.sub(r"^(#{1,5}) ", lambda m: "#" + m.group(1) + " ", markdown, flags=re.MULTILINE)
+
+
+def table_view(df: Any, label: str) -> None:
+    """Text alternative for a chart (screen readers, exact values): the data behind it."""
+    with st.expander(f"{label}: table view"):
+        st.dataframe(df, hide_index=True, width="stretch")

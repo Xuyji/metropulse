@@ -9,7 +9,18 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from metropulse.ui.maps import choropleth
-from metropulse.ui.theme import MODEL_LABELS, SERIES, TEXT2, badge, get, load, page, pick
+from metropulse.ui.phases_view import phase1_section, phase2_section, phase4_section
+from metropulse.ui.theme import (
+    MODEL_LABELS,
+    SERIES,
+    TEXT2,
+    badge,
+    get,
+    load,
+    page,
+    pick,
+    table_view,
+)
 
 page("Forecasting Lab", "Direct 1, 6 and 24 hour forecasts per zone. Models were tuned and selected on 2024 "
      "folds; 2025 was scored once.")  # fmt: skip
@@ -48,6 +59,7 @@ with tab_cmp:
             fig.update_layout(height=60 + 46 * c["model"].nunique(), xaxis_title=f"Summed absolute error relative to "
                               f"{MODEL_LABELS.get(ref, ref)} (< 1 is better; bars: 95% block bootstrap)")  # fmt: skip
             st.plotly_chart(fig, width="stretch")
+            table_view(c, "Ratios and intervals")
 
 with tab_ts:
     st.header("Forecast vs actual")
@@ -104,6 +116,7 @@ with tab_ts:
                 height=420, yaxis_title="Completed trips per hour", hovermode="x unified"
             )
             st.plotly_chart(fig, width="stretch")
+            table_view(df, "Forecast, actual and band")
             inside = ((df["actual"] >= df["lo"]) & (df["actual"] <= df["hi"])).mean()
             st.caption(
                 f"This week in this zone: {inside:.0%} of hours inside the band (nominal 80%)."
@@ -132,3 +145,8 @@ with tab_geo:
                 columns={"borough_name": "Borough", "n": "Forecasts", "mae": "MAE", "wape": "WAPE"})  # fmt: skip
             st.dataframe(bd.style.format({"MAE": "{:.2f}", "WAPE": "{:.1%}", "Forecasts": "{:,.0f}"}),
                          hide_index=True, width="stretch")  # fmt: skip
+
+
+phase1_section()
+phase2_section()
+phase4_section()

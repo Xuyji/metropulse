@@ -12,3 +12,7 @@ address = "127.0.0.1"  # local only; the container passes --server.address 0.0.0
 
 [browser]
 gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"  # an internal product: no Deploy button or developer menu (ADR-0020)
+showErrorDetails = false  # pages show a readable error; tracebacks stay in the server log

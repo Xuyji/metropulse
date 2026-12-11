@@ -272,6 +272,24 @@ def model_health() -> ModelHealthResponse:
                                data_quality=h["data_quality"], experiments=h["experiments"])  # fmt: skip
 
 
+@app.get("/reproducibility", tags=["meta"])
+def reproducibility() -> dict[str, Any]:
+    """Reproduction checks, benchmark environment, artifact lineage and holdout status."""
+    r = store().reproducibility()
+    sources = [x["source"] for x in r["reproductions"]] + (
+        [r["benchmark_source"]] if r["benchmark_source"] else []
+    )
+    return {"provenance": "evaluation", "sources": sources, **r}
+
+
+@app.get("/phases", tags=["metrics"])
+def phases() -> dict[str, Any]:
+    """Decision summaries of Phases 1-5 (ADR-0013..0017), or what is missing and how to build it.
+    Phase 5 results are SIMULATED; the others are evaluations of past periods."""
+    p = store().phases()
+    return {"provenance": "evaluation", "note": "Phase 5 summaries are simulated (ADR-0017).", **p}
+
+
 @app.get("/monitoring", response_model=MonitoringResponse, tags=["health"])
 def monitoring() -> MonitoringResponse:
     """Phase 6 monitoring replay of 2024-2025 (historical replay, not a live feed)."""

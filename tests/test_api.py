@@ -34,6 +34,8 @@ def client(api_store: Any) -> TestClient:
         ("/metrics/tables/fleet_intervals", "simulated"),
         ("/metrics/intervals", "evaluation"),
         ("/model-health", "evaluation"),
+        ("/phases", "evaluation"),
+        ("/reproducibility", "evaluation"),
     ],
 )
 def test_every_endpoint_declares_its_provenance(

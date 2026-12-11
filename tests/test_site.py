@@ -68,7 +68,8 @@ def test_build_site_from_minimal_results(app_settings: Settings, tmp_path: Path)
         res / "final_zone.csv", index=False
     )
     (res.parent / "warehouse_run.json").write_text(
-        json.dumps({"input_rows": 1234}), encoding="utf-8"
+        json.dumps({"input_rows": 1234, "accepted_rows": 1230, "rejected_rows": 4}),
+        encoding="utf-8",
     )
     path = build_site(s, _geo(), tmp_path / "site")
     page = path.read_text("utf-8")

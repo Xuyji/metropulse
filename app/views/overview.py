@@ -16,6 +16,7 @@ from metropulse.ui.theme import (
     get,
     load,
     page,
+    table_view,
     years_available,
 )
 
@@ -30,8 +31,9 @@ health = load(lambda: get("/model-health"), "model health")
 c1, c2, c3, c4 = st.columns(4)
 if monthly:
     mv = pd.DataFrame(monthly["rows"])
-    c1.metric("Trips, 2023-25", fmt_int(mv["trips"].sum()),
-              help="Historical: accepted completed trips 2023-2025, excluding the DST-overlap hours")  # fmt: skip
+    c1.metric("Trips in the panel, 2023-25", fmt_int(mv["trips"].sum()),
+              help="Historical: accepted completed trips 2023-2025, excluding the DST-overlap hours "
+                   "(which are not modelled). The site counts all accepted trips.")  # fmt: skip
 if final_h:
     fh = pd.DataFrame(final_h["rows"])
     best = fh[(fh["model"] == "lgb_tuned") & (fh["horizon"] == 1)]["wape"].iloc[0]
@@ -57,6 +59,7 @@ if monthly:
     fig.update_traces(line=dict(width=0.5))
     fig.update_layout(height=340, legend_title_text="")
     st.plotly_chart(fig, width="stretch")
+    table_view(agg, "Monthly trips by borough")
 
 left, right = st.columns([1.15, 1])
 with left:
@@ -94,6 +97,7 @@ with right:
                      labels={"wape": "WAPE (lower is better)", "model_label": "", "h": "Horizon"})  # fmt: skip
         fig.update_layout(height=430, xaxis_tickformat=".0%")
         st.plotly_chart(fig, width="stretch")
+        table_view(fh, "Accuracy by model and horizon")
 
 st.header("Operational risk indicators")
 r1, r2 = st.columns(2)

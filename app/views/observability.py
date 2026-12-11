@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from metropulse.ui.monitoring_view import render as render_monitoring
-from metropulse.ui.theme import SEQ, SERIES, TEXT2, badge, get, load, page
+from metropulse.ui.theme import SEQ, SERIES, TEXT2, badge, get, load, page, table_view
 
 page("ML Observability", "Monitoring replays (Phase 6 platform and the earlier pilot monitor), plus data quality "
      "and experiment history. Historical replay: no live traffic.")  # fmt: skip
@@ -53,6 +53,7 @@ with c2:
         xaxis_title="Week starting",
     )
     st.plotly_chart(fig, width="stretch")
+    table_view(weekly, "Weekly coverage and anomaly rate")
     st.caption("Flag: actual outside the calibrated band by more than one band width.")
 
 st.header("Feature drift (PSI vs training)")
@@ -64,6 +65,7 @@ if not drift.empty:
     fig.update_layout(height=320, coloraxis_colorbar=dict(thickness=10, tickvals=[0, 0.1, 0.25, 0.5],
                                                           ticktext=["0", "0.10 warn", "0.25 alert", "0.5+"]))  # fmt: skip
     st.plotly_chart(fig, width="stretch")
+    table_view(drift, "PSI by feature and week")
     st.caption(
         "Rule of thumb: PSI > 0.10 warn, > 0.25 alert (a convention, not derived from this data)."
     )

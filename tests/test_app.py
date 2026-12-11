@@ -17,6 +17,8 @@ PAGES = {
     "forecasting.py": ["Evaluation metric"],
     "optimizer.py": ["SIMULATED", "Simulated scenarios"],
     "observability.py": ["Evaluation metric"],
+    "policy.py": [],  # Phase 3 not built in the fixture: the page says how to build it
+    "reproducibility.py": ["Evaluation metric"],
     "methodology.py": [],
 }
 

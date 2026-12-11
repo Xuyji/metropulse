@@ -33,7 +33,7 @@ docs/data_quality.md.
 
 ## Coverage: whose trips, where
 
-Counts below are from the `study` warehouse (2023-01..2025-12, 715,550,152 trips, generated
+Counts below are from the `study` warehouse (2023-01..2025-12, 715,550,152 trip records, generated
 `reports/generated/actual/study/warehouse_run.json`; borough sums from `data/gold/study/panel.parquet`).
 
 - **Two companies only.** High-volume for-hire trips (Uber, Lyft). Yellow and green taxis, smaller

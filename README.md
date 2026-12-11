@@ -3,7 +3,8 @@
 **Can you predict how many Uber and Lyft trips each of New York City's 263 taxi zones will see in
 the next 1-24 hours, and would better forecasts change where vehicles should wait?**
 
-- **Data:** 715.6 million real trips (NYC TLC public records, 2023-2025, 17.6 GB), aggregated to
+- **Data:** 715.5 million accepted trips (715,550,152 NYC TLC public records 2023-2025, 17.6 GB; 30,719
+  rejected for an unknown pickup zone or time), aggregated to
   an hourly panel of 263 zones × 26,304 hours.
 - **Method:** a leakage-safe study. Tuning and model selection ran on separate 2024 folds, and the
   2025 test year was scored once. Block-bootstrap intervals over days are corrected for multiple
@@ -21,7 +22,7 @@ the next 1-24 hours, and would better forecasts change where vehicles should wai
 > no operator partner, and no business impact is claimed.
 
 **Interactive dashboard:** [`site/index.html`](site/index.html), a single 0.6 MB page with no
-data download. GitHub Pages publishes it from this repository once Pages is enabled.
+data download, published at <https://xuyji.github.io/metropulse/site/index.html>.
 **Two-minute walkthrough:** [docs/walkthrough.md](docs/walkthrough.md).
 **Full research report:** [docs/research_report.md](docs/research_report.md).
 
@@ -102,7 +103,7 @@ flowchart LR
 |---|---|
 | Source | NYC TLC [trip record data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page), HVFHV monthly Parquet, plus the taxi-zone lookup and shapefile |
 | Period | 2023-01 to 2025-12 (36 files, 17.56 GB) |
-| Rows | 715,550,152 trips: Uber (HV0003) 522,242,674, Lyft (HV0005) 193,307,478 |
+| Rows | 715,550,152 trip records: Uber (HV0003) 522,242,674, Lyft (HV0005) 193,307,478; 715,519,433 accepted |
 | Rejected | 30,719 trips with pickup zone 264/265 (unknown / outside NYC); counted per reason, not imputed |
 | Integrity | TLC publishes no checksums. Byte count is checked against Content-Length, the Parquet footer must parse, a schema contract is applied per file, and the SHA-256 is recorded and re-checked on reuse |
 | Panel | 263 zones × 26,304 wall-clock hours. Hours with no data are NULL, never 0. DST gap and overlap hours are labeled and excluded from modeling |
@@ -371,7 +372,7 @@ provenance class: historical observation, forecast, evaluation metric, or simula
 From docs/benchmarks.md: one i5-13400F desktop with 32 GB RAM, at commit `6b955ff`. Raw JSON is
 in `reports/generated/benchmarks/20261207T041117Z/`.
 
-- **Warehouse build:** 36 months, 715.6 M trips in 256 s (peak memory 21.3 GB); 7 months in 24 s.
+- **Warehouse build:** 36 months, 715.6 M trip records in 256 s (peak memory 21.3 GB); 7 months in 24 s.
 - **LightGBM training:** 4 M rows × 200 rounds in 21 s.
 - **Inference:** one hour of all 263 zones in 1.8 ms (p50).
 - **Scenario LP:** 30 scenarios, p50 0.48 s per hourly solve.

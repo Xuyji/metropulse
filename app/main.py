@@ -13,8 +13,14 @@ pages = [
     st.Page("views/geospatial.py", title="Geospatial Intelligence", icon=":material/map:"),
     st.Page("views/forecasting.py", title="Forecasting Lab", icon=":material/query_stats:"),
     st.Page("views/optimizer.py", title="Decision Optimizer", icon=":material/tune:"),
+    st.Page("views/policy.py", title="Policy Analysis", icon=":material/policy:"),
     st.Page("views/observability.py", title="ML Observability", icon=":material/monitor_heart:"),
     st.Page("views/methodology.py", title="Research & Methodology", icon=":material/menu_book:"),
+    st.Page(
+        "views/reproducibility.py",
+        title="Reproducibility & Limitations",
+        icon=":material/verified:",
+    ),
 ]
 nav = st.navigation(pages)
 

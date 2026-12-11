@@ -1,7 +1,7 @@
 # MetroPulse forecasting study: research report
 
 **Provenance: actual results** on public NYC TLC HVFHV records, 2023-01..2025-12 (715,550,152
-trips). Historical replay, not a live system. Every number below is copied from
+trip records, 715,519,433 accepted). Historical replay, not a live system. Every number below is copied from
 `reports/generated/actual/study/research/` (generated tables, figures, model cards); design in
 ADR-0008. Target = completed trips per taxi zone per hour (a lower bound on demand).
 

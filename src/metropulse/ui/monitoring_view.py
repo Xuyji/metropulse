@@ -8,7 +8,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from metropulse.ui.theme import SERIES, TEXT2, badge, get, load
+from metropulse.ui.theme import SERIES, TEXT2, badge, get, load, table_view
 
 FAMILY_LABELS = {"feature_drift": "Feature drift", "feature_missingness": "Feature missingness",
                  "prediction_drift": "Prediction drift",
@@ -46,6 +46,7 @@ def render() -> None:
         _calibration_line(fig, first_eval)
         fig.update_layout(height=260, margin=dict(t=30))
         st.plotly_chart(fig, width="stretch")
+        table_view(tl, "Alerts by family and week")
         rates = pd.DataFrame(s["alert_rates"]).T.rename(index=FAMILY_LABELS)
         st.caption(f"Budget: one false alert per 26 weeks per family (alpha = {s['alpha_per_family_week']:.3f}). "
                    "Thresholds come from 2024 variability; 2025 shows how the monitor behaves.")  # fmt: skip
@@ -72,6 +73,7 @@ def render() -> None:
             fig.update_layout(height=320, yaxis_title="Two-sided CUSUM", xaxis_title="Day",
                               legend=dict(orientation="h", y=-0.25))  # fmt: skip
             st.plotly_chart(fig, width="stretch")
+            table_view(cd, "Daily CUSUM")
             arl = s["concept_drift"]["log_skill"]["estimated_arl_days"]
             st.caption(f"Skill = MAE of the model / MAE of the seasonal naive. h gives an in-control run length of "
                        f"{arl:.0f} days on a block bootstrap of 2024.")  # fmt: skip
@@ -92,6 +94,7 @@ def render() -> None:
                 xaxis_title="Week starting",
             )
             st.plotly_chart(fig, width="stretch")
+            table_view(cov, "Weekly coverage")
             st.caption(f"Shaded: calibrated band {lo:.1%}-{hi:.1%} (2024 week-to-week variation). "
                        f"Method monitored: {s['coverage']['method_monitored']}.")  # fmt: skip
 
@@ -126,6 +129,7 @@ def render() -> None:
                 height=320, yaxis_title="Flagged zone-days", xaxis_title="Week starting"
             )
             st.plotly_chart(fig, width="stretch")
+            table_view(an, "Anomalies by week")
 
     st.subheader("Data quality")
     c1, c2, c3 = st.columns(3)

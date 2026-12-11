@@ -237,7 +237,7 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
         & (comps["model"] == "lgb_tuned")
         & (comps["reference"] == "seasonal_naive")
     ].iloc[0]
-    kpis = [("Completed trips, 2023–2025", f"{wh['input_rows']:,}", "historical"),
+    kpis = [("Accepted trips, 2023–2025", f"{wh['accepted_rows']:,}", "historical"),  # of input_rows records
             ("Forecast error, 1 h ahead (WAPE, 2025)", pct(lgb1), "evaluation"),
             ("Error vs seasonal-naive baseline", f"{head['ratio']:.3f}× (95% CI {head['ci_low']:.3f}–{head['ci_high']:.3f})", "evaluation"),
             ("80% band coverage, 2025", pct(calib["observed_coverage_final"]), "evaluation")]  # fmt: skip
@@ -389,7 +389,8 @@ def _summary_html(kpi_html: str, wh: dict[str, Any]) -> str:
     return (
         "<p class='lede'>Can you predict hourly ride-hail demand in each of New York City's 263 taxi zones, and would "
         "better forecasts change where vehicles should wait? MetroPulse answers the first question on "
-        f"{wh['input_rows'] / 1e6:,.1f} million real Uber and Lyft trips (NYC TLC, 2023–2025) and the second in an "
+        f"{wh['accepted_rows'] / 1e6:,.1f} million accepted Uber and Lyft trips (NYC TLC, 2023–2025; "
+        f"{wh['rejected_rows']:,} of {wh['input_rows']:,} records rejected for an unknown pickup zone or time) and the second in an "
         "explicitly simulated fleet model.</p>"
         f"<div class='kpis'>{kpi_html}</div>"
         "<p class='note'>Historical replay of public data published after the fact. Fleet results are simulated "
