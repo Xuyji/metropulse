@@ -182,3 +182,12 @@ condition named. Descriptive before/after changes are always labelled descriptiv
      how many weeks that drops.
    With draws re-residualised, the 20-dataset size check was repeated: the bootstrap rejected 5%
    of flat datasets and the analytic F test 45%, as before. Amendment 2 stands.
+7. **Synthetic-control solver: NNLS instead of SLSQP** (2026-12-11). The first full run stopped
+   when SLSQP hit its iteration limit while fitting synthetic-control weights on the real panel.
+   The weights are now found by non-negative least squares with a heavily weighted sum-to-one
+   row, a standard reformulation of the same simplex-constrained least squares. Same estimator,
+   same optimum: on a simulated 95-week × 150-donor case both solvers reached identical residual
+   sums; the synthetic-control tests pass unchanged. Disclosure: the primary
+   difference-in-differences estimate had already been computed (it is logged) when this
+   change was made; no synthetic-control, placebo or robustness result had been computed. The
+   change is numerical and does not depend on any result.

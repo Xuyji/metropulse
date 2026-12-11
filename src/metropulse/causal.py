@@ -218,15 +218,17 @@ def breakdown_m(post: float, post_se: float, pre: np.ndarray) -> float:
 
 
 def synth_weights(treated: np.ndarray, donors: np.ndarray) -> np.ndarray:
-    """Non-negative donor weights summing to one that best reproduce the treated pre-period path."""
+    """Non-negative donor weights summing to one that best reproduce the treated pre-period path.
+
+    Solved as non-negative least squares with one heavily weighted extra row for the sum-to-one
+    constraint (a standard reformulation of simplex-constrained least squares). NNLS is a
+    finite active-set algorithm; SLSQP hit its iteration limit on the real 2023-2025 placebo
+    units (ADR-0015 amendment 7). Same estimator and optimum."""
     j = donors.shape[1]
-    res = optimize.minimize(lambda w: float(np.sum((treated - donors @ w) ** 2)), np.full(j, 1 / j),
-                            jac=lambda w: -2 * donors.T @ (treated - donors @ w),
-                            bounds=[(0, 1)] * j, constraints=[{"type": "eq", "fun": lambda w: w.sum() - 1}],
-                            method="SLSQP", options={"maxiter": 1000, "ftol": 1e-12})  # fmt: skip
-    if not res.success:
-        raise RuntimeError(f"synthetic control weights did not converge: {res.message}")
-    w = np.clip(res.x, 0, None)
+    lam = 1e3 * max(1.0, float(np.abs(donors).max())) * np.sqrt(len(treated))
+    w, _ = optimize.nnls(np.vstack([donors, np.full(j, lam)]), np.r_[treated, lam], maxiter=50 * j)
+    if not np.isfinite(w).all() or abs(w.sum() - 1) > 1e-4:
+        raise RuntimeError(f"synthetic control weights failed: sum {w.sum():.6f}")
     return np.asarray(w / w.sum())
 
 
