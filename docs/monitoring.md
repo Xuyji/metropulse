@@ -13,7 +13,7 @@ Run in order: `metropulse --profile extended phase6 --stage monitor`, then `--st
 
 | Signal | Statistic | Threshold |
 |---|---|---|
-| Feature drift | PSI, Jensen-Shannon, scaled Wasserstein, KS D per feature vs the model's training window; plus each feature's missing share | robust z per component on 2024 weeks; family = max z; Gumbel 1 - 1/26 quantile of the 2024 maxima |
+| Feature drift | PSI, Jensen-Shannon, scaled Wasserstein, KS D per feature vs the model's training window; plus each feature's missing share | robust z per component on 2024 weeks; family = max z; 1 - 1/26 quantile of a GEV fitted by L-moments to the 2024 maxima (far-out weeks capped) |
 | Prediction drift | same statistics per horizon vs the previous four weeks of predictions | as above |
 | Concept drift | daily log(MAE model / MAE seasonal naive) and relative bias, two-sided CUSUM (k = 0.5) | h for a 182-day in-control run length, block bootstrap of 2024 |
 | Interval coverage | weekly 80% coverage | 2024 mean ± z(1 - α/2) × 2024 week-to-week sd |
@@ -25,7 +25,8 @@ Run in order: `metropulse --profile extended phase6 --stage monitor`, then `--st
 | Training-serving skew | independent online recomputation of features vs the training frame | any mismatch beyond float32 rounding fails |
 
 Why these thresholds: an operational budget of one false alert per 26 weeks per family, set on
-the variability the data actually showed in 2024 (ADR-0018). Several features per family are
+the variability the data actually showed in 2024 (ADR-0018). With 43 calibration weeks the
+realised false-alert rate is about 1.2–1.5x that budget in simulations (ADR-0018 amendment 3). Several features per family are
 handled by the maximum statistic (family-wise control); slices by Benjamini-Hochberg.
 
 **Retraining:** recommend when the skill CUSUM alarms or coverage alerts in 2 of 3 weeks; drift

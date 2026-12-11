@@ -30,23 +30,35 @@ def test_robust_z_uses_median_and_mad() -> None:
     assert drift.robust_z(np.array([1.0, 2]), np.array([1.0, 1, 1]))[1] > 1e6  # constant history
 
 
-def test_gumbel_threshold_matches_the_alert_budget_on_maxima() -> None:
-    maxima = rng.normal(size=(5_000, 9)).max(axis=1)  # weekly max over 9 features, null
-    thr = drift.gumbel_threshold(maxima[:43], 1 / 26)  # what 43 calibration weeks give
-    fresh = rng.normal(size=(200_000, 9)).max(axis=1)
-    rate = float((fresh > thr).mean())
-    assert 1 / 26 / 3 < rate < 1 / 26 * 3  # right order despite 43 weeks of calibration
-    big = drift.gumbel_threshold(maxima, 1 / 26)
-    # quartile fit: at or below the budget (conservative when the true maxima have a lighter
-    # tail than a Gumbel, as maxima of normals do), never wildly off
-    assert 1 / 26 / 3 < float((fresh > big).mean()) <= 1 / 26
+@pytest.mark.parametrize("tail", ["normal", "heavy", "skewed"])
+def test_gev_threshold_keeps_the_alert_budget_over_many_calibration_years(tail: str) -> None:
+    """Average realised false-alert rate over 200 simulated 43-week calibrations, for light
+    and heavy-tailed weekly maxima (a single draw hid a 1.76x overshoot of the old fit)."""
+    draw = {"normal": rng.normal, "heavy": lambda size: rng.standard_t(4, size=size),
+            "skewed": lambda size: np.exp(rng.normal(size=size))}[tail]  # fmt: skip
+    population = draw(size=(200_000, 9)).max(axis=1)  # weekly max over 9 null features
+    rates = [float((population > drift.family_threshold(rng.choice(population, 43), 1 / 26)[0]).mean())
+             for _ in range(200)]  # fmt: skip
+    # documented: 1.2-1.5x the budget with 43 weeks; a fixed (Gumbel) shape reaches 1.7x
+    assert 0.5 / 26 < float(np.mean(rates)) < 1.6 / 26
 
 
-def test_gumbel_threshold_is_not_dragged_up_by_one_unusual_calibration_week() -> None:
-    m = rng.normal(size=(43, 9)).max(axis=1)
-    spiked = m.copy()
-    spiked[10] = 15.0  # a holiday week or a real 2024 event
-    assert drift.gumbel_threshold(spiked, 1 / 26) < drift.gumbel_threshold(m, 1 / 26) * 1.15
+def test_gev_threshold_is_not_dragged_far_by_one_extreme_calibration_week() -> None:
+    population = rng.normal(size=(200_000, 9)).max(axis=1)
+    rises = []
+    for _ in range(200):
+        m = rng.choice(population, 43)
+        spiked = m.copy()
+        spiked[0] = 15.0  # a holiday week or a real 2024 event
+        base = drift.family_threshold(m, 1 / 26)[0]
+        rises.append(drift.family_threshold(spiked, 1 / 26)[0] / base - 1)
+    assert float(np.median(rises)) < 0.25  # ~15% with the fence; 78% without it
+
+
+def test_gev_threshold_handles_a_constant_calibration() -> None:
+    assert drift.gev_threshold(np.full(43, 2.0), 1 / 26) == pytest.approx(2.0)
+    with pytest.raises(ValueError):
+        drift.gev_threshold(np.array([1.0, 2.0]), 1 / 26)
 
 
 def test_robust_z_falls_back_to_sd_then_floor_instead_of_exploding() -> None:

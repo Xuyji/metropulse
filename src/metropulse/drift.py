@@ -3,7 +3,8 @@
 Drift statistics compare a current sample with a reference sample. Thresholds are never fixed
 constants: each statistic is standardised against its own calibration-period values, a signal
 family is the maximum over its components, and the family threshold is the 1 - alpha quantile
-of a Gumbel fit to the calibration-period maxima (alpha = the alert budget per window).
+of a generalised extreme-value fit (L-moments) to the calibration-period maxima, with
+far-out calibration weeks capped (alpha = the alert budget per window).
 """
 
 from __future__ import annotations
@@ -13,10 +14,12 @@ from collections.abc import Callable
 import numpy as np
 import numpy.typing as npt
 from scipy import stats
+from scipy.special import gamma
 
 from metropulse.monitoring import psi
 
 Arr = npt.NDArray[np.float64]
+EULER = 0.5772156649015329
 
 
 def _clean(a: Arr) -> Arr:
@@ -94,21 +97,52 @@ def robust_z(values: Arr, calibration: Arr, log: bool = False, floor: float = 1e
     return np.asarray((v - med) / scale)
 
 
-# Gumbel quantile function x_p = mu - beta ln(-ln p): quartile constants
-_G25, _G50, _G75 = (-np.log(-np.log(p)) for p in (0.25, 0.5, 0.75))
+def family_threshold(maxima: Arr, alpha: float) -> tuple[float, int]:
+    """Alert threshold for a family: calibration maxima beyond Tukey's far-out fence
+    (Q3 + 3 IQR) are capped at the fence, then a GEV is fitted by L-moments (gev_threshold).
+    Returns (threshold, number of calibration windows capped).
 
-
-def gumbel_threshold(maxima: Arr, alpha: float) -> float:
-    """1 - alpha quantile of a Gumbel (max) distribution fitted to the quartiles of the
-    calibration maxima. Quartiles, not moments: one unusual calibration week (a holiday, a
-    real 2024 event) barely moves them, whereas it inflates the standard deviation."""
-    m = _clean(np.asarray(maxima, float))
-    if len(m) < 4:
+    Simulated over 300 calibrations of 43 weeks (ADR-0018 amendment 3): realised false-alert
+    rate 4.4-4.7% (light-tailed maxima), 5.2% (t4), 5.7% (log-normal) and 5.8% (t3) against
+    a 3.85% budget, i.e. 1.15-1.5x; one 15-sd calibration week raises the threshold by about 15% (78% without the
+    fence). No fit from 43 weeks is both exactly calibrated and outlier-proof."""
+    x = _clean(np.asarray(maxima, float))
+    if len(x) < 4:
         raise ValueError("need at least four calibration maxima")
-    q25, q50, q75 = np.quantile(m, [0.25, 0.5, 0.75])
-    beta = float(q75 - q25) / (_G75 - _G25)
-    mu = float(q50) - beta * _G50
-    return float(mu - beta * np.log(-np.log(1 - alpha)))
+    q1, q3 = np.quantile(x, [0.25, 0.75])
+    fence = q3 + 3 * (q3 - q1)
+    return gev_threshold(np.minimum(x, fence), alpha), int((x > fence).sum())
+
+
+def gev_threshold(maxima: Arr, alpha: float) -> float:
+    """1 - alpha quantile of a generalised extreme-value distribution fitted to the calibration
+    maxima by L-moments (Hosking 1990; shape bounded to |k| <= 0.5 for small samples).
+
+    Why not a Gumbel: a Gumbel fixes the tail shape. Fitted to quartiles it was robust but,
+    averaged over simulated 43-week calibrations, gave 6.8% false alerts against a 3.85%
+    budget when the maxima are heavy-tailed; fitted by moments, one extreme week raised the
+    threshold by 14 units. L-moments estimate the shape and are far less outlier-sensitive
+    than moments: 4.2-5.1% across light and heavy tails (ADR-0018 amendment 3)."""
+    x = np.sort(_clean(np.asarray(maxima, float)))
+    n = len(x)
+    if n < 4:
+        raise ValueError("need at least four calibration maxima")
+    j = np.arange(n)
+    b0 = float(x.mean())
+    b1 = float(np.sum(j / (n - 1) * x) / n)
+    b2 = float(np.sum(j * (j - 1) / ((n - 1) * (n - 2)) * x) / n)
+    l1, l2, l3 = b0, 2 * b1 - b0, 6 * b2 - 6 * b1 + b0
+    y = -np.log(1 - alpha)  # the threshold's Gumbel-reduced variate
+    if l2 <= 0:  # every calibration maximum equal: no spread to extrapolate from
+        return float(l1)
+    c = 2 / (3 + l3 / l2) - np.log(2) / np.log(3)
+    k = float(np.clip(7.8590 * c + 2.9554 * c * c, -0.5, 0.5))
+    if abs(k) < 1e-6:  # Gumbel limit
+        a = l2 / np.log(2)
+        return float(l1 - EULER * a - a * np.log(y))
+    a = l2 * k / ((1 - 2.0**-k) * gamma(1 + k))
+    xi = l1 - a * (1 - gamma(1 + k)) / k
+    return float(xi + a / k * (1 - y**k))
 
 
 # ---------------------------------------------------------------- change detection

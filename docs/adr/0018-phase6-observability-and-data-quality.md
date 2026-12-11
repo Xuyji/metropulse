@@ -36,8 +36,8 @@ per horizon, against the previous four weeks of predictions.
   calibration-week median and MAD.
 - **Multiple testing across features:** the family statistic is the **maximum** z over
   features (max-statistic control of the family-wise rate). Its threshold is the 1 − α
-  quantile of a Gumbel distribution fitted to the 43 calibration-week maxima (quartile
-  matching, amendment 2); the empirical calibration alert rate is reported next to it.
+  quantile of a generalised extreme-value distribution fitted by L-moments to the 43
+  calibration-week maxima, far-out weeks capped (amendment 3); the empirical calibration alert rate is reported next to it.
 - **Concept drift (labels):** daily log skill ratio log(MAE_model / MAE_seasonal-naive) and
   daily relative bias. Each is standardised with its calibration mean and standard deviation
   and tracked by a two-sided CUSUM with k = 0.5. The decision limit h gives an in-control
@@ -125,8 +125,8 @@ Phase 6 sets every threshold on 2024 and adds no holdout choice. Replaying the m
 is an extension after the single holdout is scored.
 
 ## Consequences
-- 43 calibration weeks make the 1 − 1/26 threshold an extrapolation; the Gumbel fit carries
-  that assumption, and the 2025 alert rate is reported as the check.
+- 43 calibration weeks make the 1 − 1/26 threshold an extrapolation; simulations put the
+  realised false-alert rate at 1.2–1.5× the budget (amendment 3), and the 2025 alert rates are the check.
 - The calibration year is "normal" only in the sense of "what 2024 looked like": thresholds
   flag departures from 2024 variability, not from a true in-control state.
 
@@ -142,10 +142,22 @@ is an extension after the single holdout is scored.
    zone-hours, silent zones, empty hours).
 2. **Gumbel fitted to quartiles, not moments.** One unusual 2024 week (a 15-sd holiday week in
    a probe) moved the moment-based threshold from 2.62 to 6.16; quartiles barely move.
-   The price: when the true maxima have a lighter tail than a Gumbel (maxima of 9 normals in
-   a test: 1.7% false alerts against a 3.8% budget), the quartile fit is conservative.
-   Staying under the budget is the safe direction; the 2025 alert rates remain the check.
+   (Superseded by amendment 3: the quartile fit's "conservative" label was wrong.)
    Daylight-saving gap and overlap hours are not expected hours in completeness (they have
    no trips by construction). Promotion's weekly data gate covers completeness, validity of
    the week's month, schema and skew; interval coverage is not a promotion gate, because the
    static challenger has no intervals. A week without a gate result fails.
+3. **GEV by L-moments with a far-out fence replaces the quartile Gumbel** (debugging,
+   before any Phase 6 result). The earlier test checked one simulated calibration year.
+   Averaged over 300 simulated 43-week calibrations, the quartile Gumbel gave 2.0–2.6% false
+   alerts for light-tailed weekly maxima but 6.8% for heavy-tailed ones (t4), 1.76x the 3.85%
+   budget: a Gumbel fixes the tail shape. The threshold is now the 1 − α quantile of a
+   generalised extreme-value distribution fitted by L-moments (Hosking 1990; shape bounded to
+   |k| ≤ 0.5), after capping calibration maxima beyond Tukey's far-out fence (Q3 + 3 IQR).
+   Simulated: 4.4–4.7% (light), 5.1–5.2% (t4), 5.7% (log-normal) and 5.8% (t3) false
+   alerts, i.e. 1.15–1.5x the budget (a shape fixed at the Gumbel value reaches 1.7x on the
+   skewed and very heavy cases, so estimating the shape is kept);
+   a single 15-sd calibration week raises the threshold by about 15% (78% without the fence,
+   much more with moments). No fit from 43 weeks is both exactly calibrated and outlier-proof;
+   the realised overshoot is stated, and each family reports how many calibration weeks it
+   capped.

@@ -121,7 +121,7 @@ def family(values: pd.DataFrame, log_scale: bool, floor: float, alpha: float = A
            cal: Callable[[pd.Series], pd.Series] | None = None) -> tuple[pd.DataFrame, dict[str, Any]]:  # fmt: skip
     """values: columns window, component, value. Each component is standardised against its
     calibration windows (robust z, with `floor` as the smallest scale: the resolution of the
-    component); the family statistic is the maximum z per window; the threshold is the Gumbel
+    component); the family statistic is the maximum z per window; the threshold is the GEV
     1 - alpha quantile of the calibration maxima."""
     is_cal = (
         cal
@@ -138,11 +138,12 @@ def family(values: pd.DataFrame, log_scale: bool, floor: float, alpha: float = A
     top = v.dropna(subset=["z"]).sort_values("z").groupby("window").tail(1).set_index("window")
     fam = top[["z", "component"]].rename(columns={"z": "statistic", "component": "top_component"})
     cal_mask = is_cal(fam.index.to_series()).to_numpy()
-    thr = drift.gumbel_threshold(fam.loc[cal_mask, "statistic"].to_numpy(float), alpha)
+    thr, capped = drift.family_threshold(fam.loc[cal_mask, "statistic"].to_numpy(float), alpha)
     fam["threshold"] = thr
     fam["alert"] = fam["statistic"] > thr
     fam["phase"] = np.where(cal_mask, "calibration", "evaluation")
     info = {"threshold": thr, "alpha": alpha, "calibration_windows": int(cal_mask.sum()),
+            "calibration_windows_capped": capped,
             "calibration_alert_rate": float(fam.loc[cal_mask, "alert"].mean()),
             "evaluation_alert_rate": float(fam.loc[~cal_mask, "alert"].mean()) if (~cal_mask).any() else float("nan")}  # fmt: skip
     return fam.reset_index(), info

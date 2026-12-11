@@ -454,7 +454,7 @@ Challenger: {life.get("challenger", "n/a")}. {life.get("challenger_note", "")}
 {_table(gates, ["kind", "gate", "pass", "evidence"])}
 
 ## Limits
-- 43 calibration weeks make a 1-in-26 threshold an extrapolation (Gumbel fit); the 2025 alert
+- 43 calibration weeks make a 1-in-26 threshold an extrapolation (GEV fit by L-moments); the 2025 alert
   rates are the check, and 2025 is not guaranteed to be free of real change.
 - Thresholds flag departures from 2024 behaviour, not from a true in-control state.
 - Coverage is monitored for a residual interval method; the static champion in the backtest
