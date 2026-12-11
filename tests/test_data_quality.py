@@ -48,16 +48,20 @@ def test_completeness_counts_missing_zone_hours_and_silent_zones() -> None:
     panel = synthetic_panel()
     zones = np.arange(1, 7)
     week = pd.Timestamp("2023-02-06")
-    assert dq.completeness(panel, week, zones) == {
+    full = {
         "present_share": 1.0,
+        "missing_zone_hours": 0.0,
         "silent_zones": 0.0,
         "empty_hours": 0.0,
     }
+    assert dq.completeness(panel, week, zones) == full
     gone = panel[~((panel["zone"] == 2) & (panel["hour"] >= week))]
     c = dq.completeness(gone, week, zones)
-    assert c["silent_zones"] == 1.0 and c["present_share"] == 5 / 6
-    dst = dq.completeness(panel, pd.Timestamp("2023-03-06"), zones)  # 2023-03-12 02:00 has no data
-    assert dst["empty_hours"] == 1.0 and dst["present_share"] == 1 - 1 / 168
+    assert (
+        c["silent_zones"] == 1.0 and c["present_share"] == 5 / 6 and c["missing_zone_hours"] == 168
+    )
+    # 2023-03-12 02:00 does not exist (daylight saving): not a missing hour
+    assert dq.completeness(panel, pd.Timestamp("2023-03-06"), zones) == full
 
 
 def test_validity_rates_come_from_the_warehouse_report() -> None:

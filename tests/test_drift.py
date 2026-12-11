@@ -37,7 +37,25 @@ def test_gumbel_threshold_matches_the_alert_budget_on_maxima() -> None:
     rate = float((fresh > thr).mean())
     assert 1 / 26 / 3 < rate < 1 / 26 * 3  # right order despite 43 weeks of calibration
     big = drift.gumbel_threshold(maxima, 1 / 26)
-    assert float((fresh > big).mean()) == pytest.approx(1 / 26, rel=0.35)
+    # quartile fit: at or below the budget (conservative when the true maxima have a lighter
+    # tail than a Gumbel, as maxima of normals do), never wildly off
+    assert 1 / 26 / 3 < float((fresh > big).mean()) <= 1 / 26
+
+
+def test_gumbel_threshold_is_not_dragged_up_by_one_unusual_calibration_week() -> None:
+    m = rng.normal(size=(43, 9)).max(axis=1)
+    spiked = m.copy()
+    spiked[10] = 15.0  # a holiday week or a real 2024 event
+    assert drift.gumbel_threshold(spiked, 1 / 26) < drift.gumbel_threshold(m, 1 / 26) * 1.15
+
+
+def test_robust_z_falls_back_to_sd_then_floor_instead_of_exploding() -> None:
+    blip = np.zeros(43)
+    blip[5] = 1 / 168  # missing share: zero except one daylight-saving week
+    z = drift.robust_z(np.array([1 / 168, 0.05]), blip)
+    assert z[0] < 10 and z[1] > z[0]  # MAD = 0: standard deviation, so the blip is moderate
+    flat = drift.robust_z(np.array([0.0, 2e-5]), np.zeros(43), floor=2e-5)
+    assert flat.tolist() == [0.0, 1.0]  # constant history: one resolution step = 1
 
 
 def test_cusum_detects_a_mean_shift_and_restarts() -> None:
@@ -49,6 +67,9 @@ def test_cusum_detects_a_mean_shift_and_restarts() -> None:
     assert len(alarms) > 1  # restarted after the first alarm
     assert drift.cusum_alarms(-z, 0.5, 4.0)[0] == 54  # two-sided
     assert drift.cusum_alarms(np.r_[np.nan, z], 0.5, 4.0)[0] == 55  # NaN days add nothing
+    path = drift.cusum_path(z, 0.5, 4.0)  # the charted statistic is the one that alarms
+    above = np.flatnonzero(path > 4.0)
+    assert above.tolist() == alarms and path.max() < 4.0 + 1.0 + 1e-9
 
 
 def test_cusum_limit_hits_the_target_run_length_and_respects_autocorrelation() -> None:

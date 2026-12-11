@@ -36,8 +36,8 @@ per horizon, against the previous four weeks of predictions.
   calibration-week median and MAD.
 - **Multiple testing across features:** the family statistic is the **maximum** z over
   features (max-statistic control of the family-wise rate). Its threshold is the 1 − α
-  quantile of a Gumbel distribution fitted to the 43 calibration-week maxima (method of
-  moments); the empirical calibration alert rate is reported next to it.
+  quantile of a Gumbel distribution fitted to the 43 calibration-week maxima (quartile
+  matching, amendment 2); the empirical calibration alert rate is reported next to it.
 - **Concept drift (labels):** daily log skill ratio log(MAE_model / MAE_seasonal-naive) and
   daily relative bias. Each is standardised with its calibration mean and standard deviation
   and tracked by a two-sided CUSUM with k = 0.5. The decision limit h gives an in-control
@@ -129,3 +129,23 @@ is an extension after the single holdout is scored.
   that assumption, and the 2025 alert rate is reported as the check.
 - The calibration year is "normal" only in the sense of "what 2024 looked like": thresholds
   flag departures from 2024 variability, not from a true in-control state.
+
+## Amendments from code review, before any Phase 6 result existed (2026-12-10)
+1. **Scale floor and a separate missingness family.** A component that is almost always the
+   same in 2024 (a missing share that is non-zero only in daylight-saving weeks) has a MAD of
+   0; one past blip then became a z of millions and blinded its whole family (a probe: the
+   feature-drift threshold rose to 2 million and a 6-sd drift went undetected in 34 of 34
+   weeks). The scale is now the MAD, else the standard deviation, else the component's
+   resolution (one row in the weekly sample for shares, 1 for counts, 0.1 on the log scale
+   for validity rates). Missing shares form their own family, `feature_missingness`, so
+   data-quality noise cannot set the drift threshold. Completeness uses counts (missing
+   zone-hours, silent zones, empty hours).
+2. **Gumbel fitted to quartiles, not moments.** One unusual 2024 week (a 15-sd holiday week in
+   a probe) moved the moment-based threshold from 2.62 to 6.16; quartiles barely move.
+   The price: when the true maxima have a lighter tail than a Gumbel (maxima of 9 normals in
+   a test: 1.7% false alerts against a 3.8% budget), the quartile fit is conservative.
+   Staying under the budget is the safe direction; the 2025 alert rates remain the check.
+   Daylight-saving gap and overlap hours are not expected hours in completeness (they have
+   no trips by construction). Promotion's weekly data gate covers completeness, validity of
+   the week's month, schema and skew; interval coverage is not a promotion gate, because the
+   static challenger has no intervals. A week without a gate result fails.

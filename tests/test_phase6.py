@@ -28,15 +28,26 @@ def _weekly(values: np.ndarray, comps: int) -> pd.DataFrame:
 def test_family_threshold_is_set_on_calibration_and_flags_a_real_shift() -> None:
     n = len(phase6.all_weeks())
     null = rng.normal(size=(n, 9))
-    _, info = phase6.family(_weekly(null, 9), log_scale=False)
+    _, info = phase6.family(_weekly(null, 9), log_scale=False, floor=1e-9)
     assert info["calibration_windows"] == 43
     assert info["calibration_alert_rate"] <= 0.1 and info["evaluation_alert_rate"] <= 0.15
     shifted = null.copy()
     shifted[43:, 4] += 8  # one feature drifts in 2025
-    fam2, info2 = phase6.family(_weekly(shifted, 9), log_scale=False)
+    fam2, info2 = phase6.family(_weekly(shifted, 9), log_scale=False, floor=1e-9)
     assert info2["threshold"] == pytest.approx(info["threshold"])  # thresholds come from 2024 only
     ev = fam2[fam2["phase"] == "evaluation"]
     assert ev["alert"].all() and (ev["top_component"] == "f4").all()
+
+
+def test_one_past_blip_in_a_near_constant_component_does_not_blind_the_family() -> None:
+    n = len(phase6.all_weeks())
+    v = rng.normal(size=(n, 9))
+    v[:, 8] = 0.0
+    v[5, 8] = 1 / 168  # e.g. a missing share, non-zero only in a 2024 daylight-saving week
+    v[60:, 3] += 6  # a real drift in another component in 2025
+    fam, info = phase6.family(_weekly(v, 9), log_scale=False, floor=1e-5)
+    assert info["threshold"] < 10
+    assert fam.loc[fam["window"] >= phase6.all_weeks()[60], "alert"].mean() > 0.9
 
 
 def test_primary_statistic_prefers_psi_within_the_tie_margin() -> None:
@@ -247,3 +258,33 @@ def test_observability_page_renders_the_phase6_section(
     headers = [h.value for h in at.header]
     assert "Monitoring replay 2024-2025 (Phase 6)" in headers
     assert any("Concept drift" in s.value for s in at.subheader)
+
+
+def test_missing_gate_results_fail_closed(p6: Settings) -> None:
+    f = _frame(challenger_sd=2.5)
+    run = lifecycle.champion_challenger(
+        p6, f, _cal_from(f, "challenger"), pd.Series(dtype=bool), "no_gates"
+    )
+    assert run["promoted_at"] is None
+
+
+def test_weekly_data_gate_combines_completeness_validity_schema_and_skew(p6: Settings) -> None:
+    out = phase6.out_dir(p6)
+    weeks = phase6.mondays(date(2025, 1, 6), date(2025, 2, 24))
+    pd.DataFrame({"window": weeks, "alert": [False] * len(weeks)}).to_csv(
+        out / "completeness_weekly.csv", index=False
+    )
+    pd.DataFrame({"window": ["2025-01", "2025-02"], "alert": [False, True]}).to_csv(
+        out / "validity_monthly.csv", index=False
+    )
+    (out / "phase6_monitor.json").write_text(
+        json.dumps({"schema_gate_pass": True, "skew_mismatches": 0}), encoding="utf-8"
+    )
+    g = lifecycle.weekly_data_gates(p6)
+    assert (
+        g[g.index.month == 1].all() and not g[g.index.month == 2].any()
+    )  # February's validity alert
+    (out / "phase6_monitor.json").write_text(
+        json.dumps({"schema_gate_pass": True, "skew_mismatches": 3}), encoding="utf-8"
+    )
+    assert not lifecycle.weekly_data_gates(p6).any()  # any skew blocks every week

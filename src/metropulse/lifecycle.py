@@ -3,6 +3,7 @@ promotion, rollback, and automated quality gates. Historical replay of 2025, not
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable
 from datetime import date
@@ -65,7 +66,13 @@ def frame_2025(settings: Settings, geo: dict[str, Any]) -> tuple[pd.DataFrame, p
 
 def static_predictions(settings: Settings, df: pd.DataFrame, rows: pd.DataFrame, recipe: str,
                        origin: date = YEAR_START) -> np.ndarray:  # fmt: skip
-    path = phase6.work_dir(settings) / f"static_{recipe}_{origin}.parquet"
+    # the cache key covers the recipe's families, parameters and features and the feature file
+    spec = json.dumps(phase1.recipe_specs(settings, recipe), sort_keys=True, default=str)
+    st = (phase1.work_dir(settings) / "dev_features.parquet").stat()
+    key = hashlib.sha256(f"{spec}|{st.st_size}|{st.st_mtime_ns}|{len(rows)}".encode()).hexdigest()[
+        :12
+    ]
+    path = phase6.work_dir(settings) / f"static_{recipe}_{origin}_{key}.parquet"
     if path.exists():
         cached: np.ndarray = pd.read_parquet(path)["pred"].to_numpy(float)
         return cached
@@ -167,11 +174,11 @@ def champion_challenger(settings: Settings, frame: pd.DataFrame, cal: dict[str, 
         seen = f[f["target_time"] < end]
         row: dict[str, Any] = {
             "week": str(w.date()),
-            "state": "champion" if promoted is None else "promoted",
+            "champion": reg.champion(),  # as of the start of the week, from the registry
         }
         if promoted is None and i + 1 >= MIN_SHADOW_WEEKS:
             c = _cmp(seen, "challenger", "champion", settings.seed, 0.05 / len(weeks))
-            data_ok = bool(weekly_gates.get(w, True))
+            data_ok = bool(weekly_gates.get(w, False))  # a week without a gate result fails
             ready = c["fw_ci_high"] < 1 and data_ok
             worse = slice_worse(seen, settings.seed) if ready else []
             row |= {
@@ -212,19 +219,30 @@ def champion_challenger(settings: Settings, frame: pd.DataFrame, cal: dict[str, 
 
 
 def weekly_data_gates(settings: Settings) -> pd.Series:
-    """Per week: completeness within its calibrated bound, schema and skew gates pass."""
+    """Per week: completeness and the week's month of validity within their calibrated bounds,
+    schema and skew gates pass. Interval coverage is not a promotion gate: the challenger has
+    no intervals (ADR-0018 amendment 2)."""
     out = phase6.out_dir(settings)
     comp = pd.read_csv(out / "completeness_weekly.csv", parse_dates=["window"])
+    val = pd.read_csv(out / "validity_monthly.csv").set_index("window")["alert"].astype(bool)
     mon = _cal(settings)
     fixed = bool(mon["schema_gate_pass"]) and mon["skew_mismatches"] == 0
-    return pd.Series((~comp["alert"].astype(bool) & fixed).to_numpy(), index=comp["window"])
+    month_ok = ~comp["window"].dt.strftime("%Y-%m").map(val).fillna(True).astype(
+        bool
+    )  # no month: fail
+    return pd.Series(
+        (~comp["alert"].astype(bool) & month_ok & fixed).to_numpy(), index=comp["window"]
+    )
 
 
 def gates(settings: Settings) -> pd.DataFrame:
     """The current state, as of the end of the 2025 replay. A failed gate blocks promotion."""
     out = phase6.out_dir(settings)
     mon = _cal(settings)
-    life = json.loads((out / "phase6_lifecycle.json").read_text("utf-8"))
+    path = out / "phase6_lifecycle.json"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} missing: run `phase6 --stage lifecycle` first")
+    life = json.loads(path.read_text("utf-8"))
     comp = pd.read_csv(out / "completeness_weekly.csv")
     val = pd.read_csv(out / "validity_monthly.csv")
     cov = pd.read_csv(out / "coverage_weekly.csv")
@@ -284,7 +302,9 @@ def run_lifecycle(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     )
     summary = {
         "provenance": "evaluation", "replay": "historical replay of public data, not a live feed",
-        "challenger": frame.attrs["challenger"], "retrain_events": events,
+        "challenger": frame.attrs["challenger"],
+        "challenger_note": "Fitted without the Phase 2 external columns (the 2025 replay uses the Phase 1 frame only).",
+        "retrain_events": events,
         "retrain_backtest": backtest, "refits": {"triggered": sum(e["refit_origin"] is not None for e in events), "monthly": 11, "never": 0},
         "rule_note": "Backtest uses the skill-ratio CUSUM part of the rule; interval coverage is not available for the static model.",
         "champion_challenger": runs, "final_comparison": final,
@@ -341,7 +361,8 @@ def write_report(settings: Settings) -> str:
     fam_rows = [{"family": f, **{k: v for k, v in i.items() if k != "alpha"}} for f, i in
                 [(f"feature_drift ({s})", i) for s, i in mon["feature_drift"].items()]
                 + [(f"prediction_drift ({s})", i) for s, i in mon["prediction_drift"].items()]
-                + [("completeness", mon["completeness"]), ("validity (monthly)", mon["validity"])]]  # fmt: skip
+                + [("feature_missingness", mon["feature_missingness"]), ("completeness", mon["completeness"]),
+                   ("validity (monthly)", mon["validity"])]]  # fmt: skip
     cd = mon["concept_drift"]
     text = f"""# Phase 6: model observability and data quality (historical replay)
 
@@ -417,7 +438,7 @@ Schema contract passes for every month: **{mon["schema_gate_pass"]}**. Training-
 Refits: {life.get("refits", {})}. {life.get("rule_note", "")}
 
 ## Champion-challenger and rollback
-Challenger: {life.get("challenger", "n/a")}.
+Challenger: {life.get("challenger", "n/a")}. {life.get("challenger_note", "")}
 
 {
         _table(

@@ -44,7 +44,14 @@ MONITORED = ["y_origin", "y_origin_lag1", "y_roll24", "y_roll168", "missing_shar
              "y_same_hour_last_week", "y_same_hour_4wk_mean", "city_origin", "wait_p50_origin"]  # fmt: skip
 SAMPLE = 50_000
 SKEW_PER_MONTH = 2_000
-FAMILIES = ("feature_drift", "prediction_drift", "concept_drift", "coverage", "completeness")
+FAMILIES = (
+    "feature_drift",
+    "feature_missingness",
+    "prediction_drift",
+    "concept_drift",
+    "coverage",
+    "completeness",
+)
 INJECTION_START = pd.Timestamp("2025-03-03")
 
 
@@ -110,11 +117,12 @@ def feature_rows(settings: Settings) -> pd.DataFrame:
 # ---------------------------------------------------------------- families and thresholds
 
 
-def family(values: pd.DataFrame, log_scale: bool, alpha: float = ALPHA,
+def family(values: pd.DataFrame, log_scale: bool, floor: float, alpha: float = ALPHA,
            cal: Callable[[pd.Series], pd.Series] | None = None) -> tuple[pd.DataFrame, dict[str, Any]]:  # fmt: skip
     """values: columns window, component, value. Each component is standardised against its
-    calibration windows (robust z); the family statistic is the maximum z per window; the
-    threshold is the Gumbel 1 - alpha quantile of the calibration maxima."""
+    calibration windows (robust z, with `floor` as the smallest scale: the resolution of the
+    component); the family statistic is the maximum z per window; the threshold is the Gumbel
+    1 - alpha quantile of the calibration maxima."""
     is_cal = (
         cal
         if cal is not None
@@ -125,7 +133,7 @@ def family(values: pd.DataFrame, log_scale: bool, alpha: float = ALPHA,
     for _comp, part in v.groupby("component"):
         c = part[is_cal(part["window"]).to_numpy()]
         v.loc[part.index, "z"] = drift.robust_z(
-            part["value"].to_numpy(float), c["value"].to_numpy(float), log_scale
+            part["value"].to_numpy(float), c["value"].to_numpy(float), log_scale, floor
         )
     top = v.dropna(subset=["z"]).sort_values("z").groupby("window").tail(1).set_index("window")
     fam = top[["z", "component"]].rename(columns={"z": "statistic", "component": "top_component"})
@@ -176,16 +184,24 @@ def feature_drift_values(feats: pd.DataFrame, weeks: list[pd.Timestamp], seed: i
     return pd.DataFrame(rows)
 
 
+LOG_FLOOR = 1e-3  # log-scale divergences: a 0.1% relative change is the smallest scale
+
+
 def drift_families(values: pd.DataFrame) -> dict[str, tuple[pd.DataFrame, dict[str, Any]]]:
-    """One feature-drift family per statistic: its feature components plus missing shares."""
-    miss = values[values["stat"] == "missing"]
+    """One feature-drift family per statistic (log of the statistic per feature). Missing
+    shares are a separate data-quality family (`missingness_family`): they are near zero in
+    most weeks and must not set the drift threshold."""
     out = {}
     for name in drift.STATISTICS:
         part = values[values["stat"] == name]
-        fam_vals = pd.concat([part.assign(value=np.log(np.maximum(part["value"], 0) + 1e-9)),
-                              miss.assign(value=miss["value"])])  # fmt: skip
-        out[name] = family(fam_vals[["window", "component", "value"]], log_scale=False)
+        out[name] = family(part[["window", "component", "value"]], log_scale=True, floor=LOG_FLOOR)
     return out
+
+
+def missingness_family(values: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Missing share per monitored feature; resolution floor: one row in the weekly sample."""
+    miss = values[values["stat"] == "missing"]
+    return family(miss[["window", "component", "value"]], log_scale=False, floor=1 / SAMPLE)
 
 
 def prediction_drift_values(rows: pd.DataFrame, weeks: list[pd.Timestamp], stat: str,
@@ -208,9 +224,7 @@ def prediction_drift_values(rows: pd.DataFrame, weeks: list[pd.Timestamp], stat:
             ref = rng.choice(ref, min(SAMPLE, len(ref)), replace=False)
             cur = by_week[w]
             cur = rng.choice(cur, min(SAMPLE, len(cur)), replace=False)
-            out.append(
-                {"window": w, "component": f"h{h}", "value": np.log(max(fn(ref, cur), 0) + 1e-9)}
-            )
+            out.append({"window": w, "component": f"h{h}", "value": fn(ref, cur)})
     return pd.DataFrame(out)
 
 
@@ -239,13 +253,15 @@ def cusum_monitor(daily: pd.DataFrame, seed: int) -> tuple[pd.DataFrame, dict[st
         c = daily.loc[cal, col]
         z = (daily[col] - c.mean()) / c.std()
         h, arl = drift.cusum_limit(z[cal].to_numpy(float), CUSUM_K, TARGET_ARL_DAYS, seed=seed)
-        up, lo = drift.cusum_path(z.to_numpy(float), CUSUM_K)
         alarm = np.zeros(len(z), bool)
+        path = np.full(len(z), np.nan)
         for mask in (cal, ev):  # each period restarts from zero
             idx = np.flatnonzero(mask)
-            for i in drift.cusum_alarms(z.to_numpy(float)[idx], CUSUM_K, h):
+            zz = z.to_numpy(float)[idx]
+            for i in drift.cusum_alarms(zz, CUSUM_K, h):
                 alarm[idx[i]] = True
-        out[f"{col}_z"], out[f"{col}_cusum"] = z, np.maximum(up, lo)
+            path[idx] = drift.cusum_path(zz, CUSUM_K, h)  # the statistic that alarms
+        out[f"{col}_z"], out[f"{col}_cusum"] = z, path
         out[f"{col}_alarm"] = alarm
         info[col] = {"h": h, "estimated_arl_days": arl, "calibration_mean": float(c.mean()), "calibration_sd": float(c.std()),
                      "alarms_calibration": int(alarm[cal].sum()), "alarms_evaluation": int(alarm[ev].sum()),
@@ -362,7 +378,7 @@ def completeness_values(panel: pd.DataFrame) -> pd.DataFrame:
         ref = panel[(panel["hour"] >= w - pd.Timedelta(days=364)) & (panel["hour"] < w)]
         expected = ref.loc[ref["status"] == "ok", "zone"].unique()
         c = dq.completeness(panel, w, expected)
-        rows += [{"window": w, "component": "missing_share", "value": 1 - c["present_share"]},
+        rows += [{"window": w, "component": "missing_zone_hours", "value": c["missing_zone_hours"]},
                  {"window": w, "component": "silent_zones", "value": c["silent_zones"]},
                  {"window": w, "component": "empty_hours", "value": c["empty_hours"]}]  # fmt: skip
     return pd.DataFrame(rows)
@@ -394,18 +410,19 @@ def bronze_files(settings: Settings) -> dict[str, Path]:
 
 
 def skew_check(settings: Settings, panel: pd.DataFrame) -> pd.DataFrame:
+    """Sample SKEW_PER_MONTH training rows a month (read one month at a time: the full frame
+    has ~21 M rows) and recompute their features through the independent online path."""
     path = phase1.work_dir(settings) / "dev_features.parquet"
-    t = pq.read_table(path, columns=["origin", "zone", "horizon", "target_time", *dq.SKEW_FEATURES])
-    df = t.to_pandas()
-    df = df[
-        (df["target_time"] >= pd.Timestamp("2024-03-01"))
-        & (df["target_time"] < pd.Timestamp("2026-01-01"))
-    ]
-    month = df["target_time"].dt.to_period("M")
-    sample = df.groupby(month, group_keys=False).apply(
-        lambda g: g.sample(min(SKEW_PER_MONTH, len(g)), random_state=settings.seed))  # fmt: skip
-    online = dq.online_features(panel, sample)
-    return dq.skew_report(sample, online)
+    cols = ["origin", "zone", "horizon", "target_time", *dq.SKEW_FEATURES]
+    parts = []
+    for m in phase4.months(date(2024, 3, 1), date(2025, 12, 1)):
+        lo, hi = pd.Timestamp(m), pd.Timestamp(phase4.add_months(m, 1))
+        g = pq.read_table(
+            path, columns=cols, filters=[("target_time", ">=", lo), ("target_time", "<", hi)]
+        ).to_pandas()
+        parts.append(g.sample(min(SKEW_PER_MONTH, len(g)), random_state=settings.seed))
+    sample = pd.concat(parts, ignore_index=True)
+    return dq.skew_report(sample, dq.online_features(panel, sample))
 
 
 # ---------------------------------------------------------------- validation experiments
@@ -440,10 +457,17 @@ def validation(
             )
             out.append({"injection": name, "method": stat, "detection_rate": float(hit.mean()),
                         "baseline_alert_rate": float(base_rate), "weeks": len(later)})  # fmt: skip
+        mfam, _ = missingness_family(vals)
+        out.append({"injection": name, "method": "missingness",
+                    "detection_rate": float(mfam[mfam["window"].isin(later)]["alert"].mean()),
+                    "baseline_alert_rate": float(base["missing_family"].set_index("window").loc[later, "alert"].mean()),
+                    "weeks": len(later)})  # fmt: skip
     # model regression: predictions x 1.15 from INJECTION_START. The prediction reference is the
     # previous four weeks, so it absorbs a lasting shift: score the first alert, not a rate.
     for stat in drift.STATISTICS:
-        fam, _ = family(prediction_drift_values(rows, weeks, stat, 1.15), log_scale=False)
+        fam, _ = family(
+            prediction_drift_values(rows, weeks, stat, 1.15), log_scale=True, floor=LOG_FLOOR
+        )
         hits = fam[fam["window"].isin(later) & fam["alert"]]["window"]
         delay = float((hits.min() - INJECTION_START).days) if len(hits) else float("nan")
         out.append({"injection": "regression_x1.15", "method": f"prediction_{stat}",
@@ -482,25 +506,29 @@ def run_monitor(settings: Settings) -> dict[str, Any]:
 
     fv = feature_drift_values(feats, weeks, settings.seed)
     fams = drift_families(fv)
+    miss, miss_info = missingness_family(fv)
     pfams = {
-        s: family(prediction_drift_values(rows, weeks, s), log_scale=False)
+        s: family(prediction_drift_values(rows, weeks, s), log_scale=True, floor=LOG_FLOOR)
         for s in drift.STATISTICS
     }
     log("phase6.drift", weeks=len(weeks))
     daily, cusum_info = cusum_monitor(daily_concept(rows), settings.seed)
     cov, cov_info = coverage_weekly(settings, rows)
-    comp, comp_info = family(completeness_values(panel), log_scale=False)
+    comp, comp_info = family(completeness_values(panel), log_scale=False, floor=1.0)  # counts
     vv = validity_values(settings)
     lo, hi = VALIDITY_CAL_MONTHS
-    val, val_info = family(vv, log_scale=True, alpha=MONTHLY_ALPHA,
+    # log rates with a one-per-million offset; floor 0.1 on the log scale (a 10% change) only
+    # matters for a rate that never varied in 2023-2024
+    vv = vv.assign(value=np.log(vv["value"] + 1e-6))
+    val, val_info = family(vv, log_scale=False, floor=0.1, alpha=MONTHLY_ALPHA,
                            cal=lambda w: (w >= lo) & (w <= hi))  # fmt: skip
-    valid = validation(feats, rows, {"feature_values": fv, "feature_families": fams,
+    valid = validation(feats, rows, {"feature_values": fv, "feature_families": fams, "missing_family": miss,
                                      "prediction_families": pfams}, settings.seed)  # fmt: skip
     primary = primary_statistic(valid)
 
     timeline = []
     for name, fam in (("feature_drift", fams[primary][0]), ("prediction_drift", pfams[primary][0]),
-                      ("coverage", cov), ("completeness", comp)):  # fmt: skip
+                      ("feature_missingness", miss), ("coverage", cov), ("completeness", comp)):  # fmt: skip
         timeline.append(
             fam.assign(family=name)[["family", "window", "statistic", "threshold", "alert"]]
         )
@@ -527,6 +555,7 @@ def run_monitor(settings: Settings) -> dict[str, Any]:
     daily.reset_index(names="day").to_csv(out / "concept_daily.csv", index=False)
     cov.to_csv(out / "coverage_weekly.csv", index=False)
     comp.to_csv(out / "completeness_weekly.csv", index=False)
+    miss.to_csv(out / "missingness_weekly.csv", index=False)
     val.to_csv(out / "validity_monthly.csv", index=False)
     slices.to_csv(out / "slice_flags.csv", index=False)
     anomalies.to_csv(out / "anomalies_weekly.csv", index=False)
@@ -539,6 +568,7 @@ def run_monitor(settings: Settings) -> dict[str, Any]:
         "alpha_per_family_week": ALPHA, "primary_drift_statistic": primary,
         "feature_drift": {s: i for s, (_, i) in fams.items()},
         "prediction_drift": {s: i for s, (_, i) in pfams.items()},
+        "feature_missingness": miss_info,
         "concept_drift": cusum_info, "coverage": cov_info, "completeness": comp_info,
         "validity": val_info, "slices": slice_info,
         "alert_rates": {f: {k: float(v) for k, v in r.items()} for f, r in rates.iterrows()},

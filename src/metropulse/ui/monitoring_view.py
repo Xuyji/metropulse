@@ -10,7 +10,8 @@ import streamlit as st
 
 from metropulse.ui.theme import SERIES, TEXT2, badge, get, load
 
-FAMILY_LABELS = {"feature_drift": "Feature drift", "prediction_drift": "Prediction drift",
+FAMILY_LABELS = {"feature_drift": "Feature drift", "feature_missingness": "Feature missingness",
+                 "prediction_drift": "Prediction drift",
                  "concept_drift": "Concept drift (CUSUM)", "coverage": "Interval coverage",
                  "completeness": "Data completeness"}  # fmt: skip
 

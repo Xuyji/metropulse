@@ -17,7 +17,6 @@ from scipy import stats
 from metropulse.monitoring import psi
 
 Arr = npt.NDArray[np.float64]
-EULER = 0.5772156649015329
 
 
 def _clean(a: Arr) -> Arr:
@@ -77,26 +76,38 @@ STATISTICS: dict[str, Callable[[Arr, Arr], float]] = {
 # ---------------------------------------------------------------- standardisation and thresholds
 
 
-def robust_z(values: Arr, calibration: Arr, log: bool = False) -> Arr:
-    """(value - calibration median) / (1.4826 x calibration MAD), optionally on log scale.
-    A perfectly constant calibration series gets a tiny scale, so any departure stands out."""
+def robust_z(values: Arr, calibration: Arr, log: bool = False, floor: float = 1e-9) -> Arr:
+    """(value - calibration median) / scale, optionally on log scale. The scale is 1.4826 x the
+    calibration MAD; if the MAD is 0 (a component that is almost always the same, such as a
+    missing share that is non-zero only in daylight-saving weeks) the standard deviation; if
+    that is 0 too, `floor`, the smallest change the component can show (its resolution).
+    A zero scale would turn one past blip into an infinite z and blind the whole family."""
     v, c = np.asarray(values, float), _clean(np.asarray(calibration, float))
     if log:
         v, c = np.log(np.maximum(v, 0) + 1e-9), np.log(np.maximum(c, 0) + 1e-9)
     if len(c) == 0:
         return np.full(v.shape, np.nan)
     med = float(np.median(c))
-    scale = max(1.4826 * float(np.median(np.abs(c - med))), 1e-9)
+    mad = 1.4826 * float(np.median(np.abs(c - med)))
+    sd = float(np.std(c, ddof=1)) if len(c) > 1 else 0.0
+    scale = max(mad if mad > 0 else sd, floor)
     return np.asarray((v - med) / scale)
 
 
+# Gumbel quantile function x_p = mu - beta ln(-ln p): quartile constants
+_G25, _G50, _G75 = (-np.log(-np.log(p)) for p in (0.25, 0.5, 0.75))
+
+
 def gumbel_threshold(maxima: Arr, alpha: float) -> float:
-    """1 - alpha quantile of a Gumbel (max) distribution fitted by the method of moments."""
+    """1 - alpha quantile of a Gumbel (max) distribution fitted to the quartiles of the
+    calibration maxima. Quartiles, not moments: one unusual calibration week (a holiday, a
+    real 2024 event) barely moves them, whereas it inflates the standard deviation."""
     m = _clean(np.asarray(maxima, float))
-    if len(m) < 2:
-        raise ValueError("need at least two calibration maxima")
-    beta = float(np.std(m, ddof=1)) * np.sqrt(6) / np.pi
-    mu = float(np.mean(m)) - EULER * beta
+    if len(m) < 4:
+        raise ValueError("need at least four calibration maxima")
+    q25, q50, q75 = np.quantile(m, [0.25, 0.5, 0.75])
+    beta = float(q75 - q25) / (_G75 - _G25)
+    mu = float(q50) - beta * _G50
     return float(mu - beta * np.log(-np.log(1 - alpha)))
 
 
@@ -118,15 +129,18 @@ def cusum_alarms(z: Arr, k: float, h: float) -> list[int]:
     return out
 
 
-def cusum_path(z: Arr, k: float) -> tuple[Arr, Arr]:
-    """Upper and lower CUSUM statistics without restarts (for charts and the change-point test)."""
-    up, lo = np.zeros(len(z)), np.zeros(len(z))
-    u = d = 0.0
+def cusum_path(z: Arr, k: float, h: float) -> Arr:
+    """max(upper, lower) CUSUM statistic day by day, restarting at zero after each alarm
+    exactly as cusum_alarms does, so a chart of it shows the statistic that alarms."""
+    path = np.zeros(len(z))
+    up = lo = 0.0
     for i, x in enumerate(np.asarray(z, float)):
         if not np.isnan(x):
-            u, d = max(0.0, u + x - k), max(0.0, d - x - k)
-        up[i], lo[i] = u, d
-    return up, lo
+            up, lo = max(0.0, up + x - k), max(0.0, lo - x - k)
+        path[i] = max(up, lo)
+        if up > h or lo > h:
+            up = lo = 0.0
+    return path
 
 
 def _block_resample(z: Arr, length: int, block: int, rng: np.random.Generator) -> Arr:

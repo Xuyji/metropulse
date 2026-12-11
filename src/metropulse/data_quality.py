@@ -44,14 +44,20 @@ def schema_report(files: dict[str, Path]) -> pd.DataFrame:
 def completeness(
     panel: pd.DataFrame, week_start: pd.Timestamp, expected: np.ndarray
 ) -> dict[str, float]:
-    """Share of expected zone-hours with data, zones that went silent, empty citywide hours,
-    for the week starting at week_start."""
+    """For the week starting at week_start: share and count of expected zone-hours with data,
+    zones that went silent, and empty citywide hours. Daylight-saving gap and overlap hours
+    are not expected hours: they have no trips by construction (warehouse status dst_*)."""
     end = week_start + pd.Timedelta(days=7)
     wk = panel[(panel["hour"] >= week_start) & (panel["hour"] < end)]
-    ok = wk[(wk["status"] == "ok") & wk["zone"].isin(expected)]
-    hours = pd.date_range(week_start, end, freq="h", inclusive="left")
+    dst = set(wk.loc[wk["status"].str.startswith("dst_"), "hour"])
+    hours = pd.DatetimeIndex(
+        [h for h in pd.date_range(week_start, end, freq="h", inclusive="left") if h not in dst]
+    )
+    ok = wk[(wk["status"] == "ok") & wk["zone"].isin(expected) & wk["hour"].isin(hours)]
     by_hour = ok.groupby("hour").size().reindex(hours, fill_value=0)
-    return {"present_share": float(len(ok) / max(len(expected) * len(hours), 1)),
+    expected_hours = len(expected) * len(hours)
+    return {"present_share": float(len(ok) / max(expected_hours, 1)),
+            "missing_zone_hours": float(expected_hours - len(ok)),
             "silent_zones": float(len(set(expected) - set(ok["zone"]))),
             "empty_hours": float((by_hour == 0).sum())}  # fmt: skip
 
