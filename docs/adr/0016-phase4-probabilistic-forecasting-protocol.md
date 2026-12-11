@@ -128,3 +128,10 @@ For every method:
    now come from the frozen model retrained on the adopted cadence from 2025-01, as it will be
    through 2026. A model refitted every month has smaller errors than one ageing for ten months,
    and intervals calibrated on it would under-cover.
+8. **Accuracy versus calibration for the Phase 1 point models** (2026-12-10, before any Phase 4
+   result). Phase 1 kept predictions only for each selection fold's 28 test days, so each
+   candidate gets `nb_conformal` intervals calibrated on the fold's first 14 days and scored on
+   the remaining days. Anomaly tail p-values: conformal variants use the pooled
+   `nb_conformal` score rank (exact for `nb_conformal`), `static` the rank within horizon x
+   segment, `nb` the randomised PIT, `qr`/`cqr` the PIT of the interpolated quantile function
+   (its tails beyond 0.025 / 0.975 are a linear extrapolation, stated in the report).

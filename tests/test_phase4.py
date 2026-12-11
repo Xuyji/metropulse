@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -12,7 +13,8 @@ import pytest
 
 pytest.importorskip("xgboost")
 
-from metropulse import phase4
+from metropulse import phase1, phase4, phase4_analysis
+from metropulse import probabilistic as pr
 from metropulse.config import Settings, load_settings
 from test_experiments import _geojson
 from test_phase1 import phase1_settings  # noqa: F401  (fixture)
@@ -127,6 +129,27 @@ def test_phase4_stages_end_to_end(phase1_settings: Settings) -> None:  # noqa: F
     )
     assert phase4.adopted_method(s) == summary["winner"]
 
+    an = phase4_analysis.run_anomaly(s)
+    rates = pd.read_csv(phase4.out_dir(s) / "anomaly_flag_rates.csv")
+    assert rates["flag_rate"].between(0, 1).all() and 0 <= an["ordinary_flag_rate"] <= 1
+    inj = pd.read_csv(phase4.out_dir(s) / "anomaly_injection_SIMULATED.csv")
+    big = inj[(inj["segment"] == "all") & (inj["factor"] == 2.0)]["recall"].iat[0]
+    small = inj[(inj["segment"] == "all") & (inj["factor"] == 1.5)]["recall"].iat[0]
+    assert big >= small  # a larger anomaly is not harder to detect
+    rng = np.random.default_rng(0)
+    for k, name in enumerate(("select_selection_2025-02-01", "select_selection_2025-05-01")):
+        days = pd.date_range(f"2025-0{2 + 3 * k}-01", periods=28 * 24, freq="h")
+        y = rng.poisson(20, len(days)).astype(float)
+        pd.DataFrame({"fold": name, "zone": 1, "horizon": 1, "target_time": days, "target_date": days.date,
+                      "target": y, "segment": "10_50_per_h", "near_holiday": False, "borough_name": "Queens",
+                      "good": y + rng.normal(0, 2, len(y)), "bad": y + rng.normal(0, 8, len(y))}
+                     ).to_parquet(phase1.work_dir(s) / f"{name}.parquet")  # fmt: skip
+    t = phase4_analysis.run_tradeoff(s)
+    tp = pd.read_csv(phase4.out_dir(s) / "tradeoff_point_models.csv").set_index("candidate")
+    assert t["point_models"] == 2 and tp.loc["good", "mae"] < tp.loc["bad", "mae"]
+    report = Path(phase4_analysis.write_report(s)).read_text("utf-8")
+    assert "SIMULATED" in report and summary["winner"] in report
+
 
 def test_holdout_intervals_use_only_residuals_already_observed(study_settings: Settings) -> None:  # noqa: F811
     rng = np.random.default_rng(0)
@@ -156,3 +179,22 @@ def test_holdout_intervals_use_only_residuals_already_observed(study_settings: S
     assert not np.array_equal(
         base[march], phase4.holdout_intervals(study_settings, "nb_conformal", calib, seen)[march]
     )
+
+
+def test_tail_pvalues_are_roughly_uniform_when_the_model_is_right() -> None:
+    rng = np.random.default_rng(1)
+    n = 20_000
+    mu = rng.uniform(5, 40, 2 * n)
+    rows = pd.DataFrame({"pred": mu, "target": rng.poisson(mu).astype(float), "horizon": 1,
+                         "segment": "10_50_per_h", "zone": 1})  # fmt: skip
+    hist, test = rows.iloc[:n].reset_index(drop=True), rows.iloc[n:].reset_index(drop=True)
+    q = pr.nb_conformal(hist, test)
+    for method in ("static", "nb_conformal", "nb", "qr"):
+        p = phase4_analysis.tail_pvalues(method, hist, test, q, np.random.default_rng(2))
+        # rank and PIT p-values are positive; qr extrapolates beyond its outer knots and can hit 0
+        assert (p.min() >= 0 if method == "qr" else p.min() > 0) and p.max() <= 1, method
+        rate = float((p < 0.05).mean())
+        assert 0.02 < rate < 0.09, (
+            method,
+            rate,
+        )  # near the nominal 5% (discrete counts, coarse tails)

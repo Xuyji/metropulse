@@ -60,7 +60,9 @@ def main(argv: list[str] | None = None) -> int:
     p4 = sub.add_parser(
         "phase4", help="Phase 4 uncertainty evaluation (ADR-0016); run stages in order"
     )
-    p4.add_argument("--stage", required=True, choices=["predict", "evaluate"])
+    p4.add_argument(
+        "--stage", required=True, choices=["predict", "evaluate", "anomaly", "tradeoff", "report"]
+    )
     p6 = sub.add_parser(
         "phase6", help="Phase 6 monitoring replay, lifecycle and quality gates (ADR-0018)"
     )
@@ -158,8 +160,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.stage == "predict":
             geo = zones_geojson(settings.paths.data_dir / "bronze" / "taxi_zones.zip")
             print(json.dumps(phase4.run_predict(settings, geo)))
-        else:
+        elif args.stage == "evaluate":
             print(json.dumps(phase4.run_evaluate(settings)["winner"]))
+        else:
+            from metropulse import phase4_analysis as p4a
+
+            if args.stage == "anomaly":
+                print(json.dumps(p4a.run_anomaly(settings)["ordinary_flag_rate"]))
+            elif args.stage == "tradeoff":
+                print(json.dumps(p4a.run_tradeoff(settings)))
+            else:
+                print(p4a.write_report(settings))
     elif args.command == "phase6":
         if args.stage == "monitor":
             from metropulse import phase6
