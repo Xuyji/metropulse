@@ -133,5 +133,7 @@ For every method:
    candidate gets `nb_conformal` intervals calibrated on the fold's first 14 days and scored on
    the remaining days. Anomaly tail p-values: conformal variants use the pooled
    `nb_conformal` score rank (exact for `nb_conformal`), `static` the rank within horizon x
-   segment, `nb` the randomised PIT, `qr`/`cqr` the PIT of the interpolated quantile function
-   (its tails beyond 0.025 / 0.975 are a linear extrapolation, stated in the report).
+   segment, `nb` the randomised PIT, `qr`/`cqr` the PIT of the interpolated quantile function,
+   with exponential tails beyond 0.025 / 0.975 whose decay matches the two outermost knots on
+   each side (a linear, clipped tail gave p = 0 to ~3% of rows and a 3.2% false-alarm rate on
+   correctly specified test data; the exponential tail gives 0.7% against the nominal 1%).

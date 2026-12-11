@@ -191,10 +191,22 @@ def test_tail_pvalues_are_roughly_uniform_when_the_model_is_right() -> None:
     q = pr.nb_conformal(hist, test)
     for method in ("static", "nb_conformal", "nb", "qr"):
         p = phase4_analysis.tail_pvalues(method, hist, test, q, np.random.default_rng(2))
-        # rank and PIT p-values are positive; qr extrapolates beyond its outer knots and can hit 0
-        assert (p.min() >= 0 if method == "qr" else p.min() > 0) and p.max() <= 1, method
+        assert p.min() > 0 and p.max() <= 1, method  # a p-value of 0 would claim certainty
         rate = float((p < 0.05).mean())
         assert 0.02 < rate < 0.09, (
             method,
             rate,
         )  # near the nominal 5% (discrete counts, coarse tails)
+        flags = float((p < 0.01).mean())
+        assert 0.005 < flags < 0.02, (method, flags)  # the anomaly flag: nominal 1% false alarms
+
+
+def test_quantile_tails_are_continuous_monotone_and_never_reach_zero() -> None:
+    q = np.array([[10.0, 12, 15, 18, 21, 24, 26]])
+    y = np.linspace(-20, 200, 4401)  # far into both tails
+    cdf, sf = phase4_analysis._quantile_tails(np.repeat(q, len(y), axis=0), y)
+    assert (np.diff(sf) < 0).all() and (np.diff(cdf[y < 18]) > 0).all()  # no flat, clipped tail
+    assert sf.min() > 0 and cdf.min() > 0  # p = 2 min(cdf, sf) never claims certainty
+    knots = np.sort(q[0]) + 1e-3 * np.arange(7)
+    at, _ = phase4_analysis._quantile_tails(np.repeat(q, 7, axis=0), knots)
+    np.testing.assert_allclose(at, pr.TAUS, atol=1e-9)  # passes through every knot

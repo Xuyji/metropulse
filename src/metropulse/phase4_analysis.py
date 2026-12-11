@@ -38,13 +38,28 @@ MAD_K = 3.0
 TAUS = np.array(pr.TAUS)
 
 
-def _quantile_pit(q: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """PIT under the piecewise-linear quantile function through the seven knots, linear beyond
-    the outer knots, clipped to [0, 1] (quantile-regression methods have no finer tail)."""
+def _quantile_tails(q: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(P(Y <= y), P(Y > y)) under the quantile function through the seven knots: linear
+    between knots, exponential tails beyond the outer knots with the decay of the two
+    outermost knots on that side (P(Y > y) = 0.025 exp(-(y - q0.975) / s), s = (q0.975 - q0.9)
+    / ln 4, mirrored below). Each tail is computed directly, never as 1 - the other, which
+    would round to 0 far out. A linear, clipped tail gave p = 0 to ~3% of rows under a
+    correct model and a 3.2% false-alarm rate at p < 0.01."""
     qq = np.sort(q, axis=1) + 1e-3 * np.arange(len(TAUS))
+    rows = np.arange(len(y))
     i = np.clip((y[:, None] > qq).sum(axis=1), 1, len(TAUS) - 1)
-    lo, hi = qq[np.arange(len(y)), i - 1], qq[np.arange(len(y)), i]
-    return np.asarray(np.clip(TAUS[i - 1] + (y - lo) * (TAUS[i] - TAUS[i - 1]) / (hi - lo), 0, 1))
+    lo, hi = qq[rows, i - 1], qq[rows, i]
+    u = TAUS[i - 1] + (y - lo) * (TAUS[i] - TAUS[i - 1]) / (hi - lo)
+    cdf, sf = u.copy(), 1 - u
+    tail = TAUS[0]  # 0.025, the same on both sides
+    s_hi = (qq[:, -1] - qq[:, -2]) / np.log(TAUS[1] / TAUS[0])
+    s_lo = (qq[:, 1] - qq[:, 0]) / np.log(TAUS[1] / TAUS[0])
+    above, below = y > qq[:, -1], y < qq[:, 0]
+    up = tail * np.exp(-(y - qq[:, -1]) / s_hi)
+    down = tail * np.exp(-(qq[:, 0] - y) / s_lo)
+    sf, cdf = np.where(above, up, sf), np.where(above, 1 - up, cdf)
+    cdf, sf = np.where(below, down, cdf), np.where(below, 1 - down, sf)
+    return np.asarray(cdf), np.asarray(sf)
 
 
 def tail_pvalues(method: str, hist: pd.DataFrame, test: pd.DataFrame, q: np.ndarray,
@@ -77,8 +92,8 @@ def tail_pvalues(method: str, hist: pd.DataFrame, test: pd.DataFrame, q: np.ndar
         out: np.ndarray = np.minimum(2 * np.minimum(u, 1 - u), 1.0)
         return out
     if method in ("qr", "cqr"):
-        u = _quantile_pit(q, y)
-        pq_: np.ndarray = np.minimum(2 * np.minimum(u, 1 - u), 1.0)
+        cdf, sf = _quantile_tails(q, y)
+        pq_: np.ndarray = np.minimum(2 * np.minimum(cdf, sf), 1.0)
         return pq_
     return pr.conformal_pvalues(hist, test)
 
