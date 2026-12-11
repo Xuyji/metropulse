@@ -462,3 +462,18 @@ def test_reproduce_matches_a_stored_study_exactly(study_settings: Settings, tmp_
     assert res["tables_compared"] > 20 and res["tables_identical"] == res["tables_compared"], [
         t for t in res["tables"] if not t["identical"]
     ]
+
+
+def test_block_bootstrap_resamples_short_segments_as_clusters() -> None:
+    """Segments no longer than a block (e.g. near-holiday days) used to come back unchanged
+    in every replicate, giving zero-width intervals; full-length folds are unaffected."""
+    short = [np.arange(0, 3), np.arange(3, 6), np.arange(6, 8), np.arange(8, 11)]
+    draws = block_bootstrap(short, block=7, reps=200, seed=0)
+    assert len({tuple(sorted(d)) for d in draws}) > 10  # varies across replicates
+    assert all(set(d) <= set(range(11)) for d in draws)
+    long = [np.arange(0, 28), np.arange(28, 56)]
+    old = block_bootstrap(long, block=7, reps=20, seed=3)
+    mixed = block_bootstrap([*long, np.arange(56, 59)], block=7, reps=20, seed=3)
+    assert all(
+        np.array_equal(o, m[: len(o)]) for o, m in zip(old, mixed, strict=True)
+    )  # same stream

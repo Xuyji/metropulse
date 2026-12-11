@@ -122,18 +122,28 @@ def block_bootstrap(
     segments: list[npt.NDArray[np.int64]], block: int, reps: int, seed: int
 ) -> list[npt.NDArray[np.int64]]:
     """Circular moving-block resamples of day indices, drawn within each contiguous segment
-    (fold) so no block spans two folds. Returns one index array per replicate."""
+    (fold) so no block spans two folds. Returns one index array per replicate.
+
+    A segment no longer than one block (a slice with a few days per fold, such as near-holiday
+    days) cannot be resampled within itself: a circular block over it always returns the same
+    days, a zero-width interval. Such segments are resampled whole, as clusters, with
+    replacement. Their draws come after the others, so resamples of full-length folds are
+    unchanged from earlier versions (same random stream)."""
     rng = np.random.default_rng(seed)
+    short = [seg for seg in segments if len(seg) <= block]
     out = []
     for _ in range(reps):
         idx = []
         for seg in segments:
+            if len(seg) <= block:
+                continue
             n = len(seg)
-            b = min(block, n)
-            starts = rng.integers(0, n, size=math.ceil(n / b))
-            pos = ((starts[:, None] + np.arange(b)[None, :]) % n).ravel()[:n]
+            starts = rng.integers(0, n, size=math.ceil(n / block))
+            pos = ((starts[:, None] + np.arange(block)[None, :]) % n).ravel()[:n]
             idx.append(seg[pos])  # same length as the segment
-        out.append(np.concatenate(idx))
+        if short:
+            idx += [short[k] for k in rng.integers(0, len(short), size=len(short))]
+        out.append(np.concatenate(idx) if idx else np.array([], dtype=np.int64))
     return out
 
 
