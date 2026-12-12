@@ -130,3 +130,7 @@ Timed on the first tuning fold (6,626,022 training rows; one fit at a fixed mid-
 7. **Phase 6 adds no holdout choice** (2026-12-10). Monitoring thresholds are set on 2024 and
    checked on 2025 (ADR-0018). Replaying the monitor on 2026 runs only after the holdout has
    been scored, as an extension. No 2026 value had been computed when this was decided.
+8. **Phase 9 extends the holdout** (2026-12-12). ADR-0021 adds a written freeze with decision
+   hashes and a saved static model, a 2025 reference at the same model age, shift measurement,
+   frozen versus adaptive intervals and the 2026 policy replay. All of it reads the same single
+   scoring. No 2026 forecast, error or interval had been computed when this was decided.
