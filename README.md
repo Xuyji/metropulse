@@ -81,7 +81,7 @@ flowchart LR
   L -.-> M
   F -.-> M
   S --> A[FastAPI: provenance on every response]
-  A --> UI[Streamlit: 6 pages]
+  A --> UI[Streamlit: 8 pages]
   G -->|2024 only| X[experiments: low-volume variants,<br/>interval calibration]
   R --> P[reproduce: re-run from a commit,<br/>cell-by-cell comparison]
   R --> W[site/index.html: static dashboard,<br/>GitHub Pages]
@@ -338,7 +338,7 @@ previous 8 weeks and sizes the fleet for its own mean hour, so compare policies 
   committed result files: inline SVG, no external scripts, 0.6 MB, no data download.
   `.github/workflows/jekyll-gh-pages.yml` publishes the repository with GitHub Pages, so the page
   is at https://xuyji.github.io/metropulse/site/index.html.
-- **Full local app:** six Streamlit pages read everything through the API. Every panel names its source file and
+- **Full local app:** eight Streamlit pages read everything through the API. Every panel names its source file and
 provenance class: historical observation, forecast, evaluation metric, or simulated scenario.
 
 | Executive overview | Forecasting lab |
