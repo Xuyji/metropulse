@@ -20,13 +20,13 @@ from metropulse.warehouse import MAX_WAIT_S, N_ZONES
 Matrix = npt.NDArray[np.float64]
 
 
-def od_dir(settings: Settings) -> Path:
-    d = settings.paths.data_dir / "gold" / settings.profile / "od"
+def od_dir(settings: Settings, name: str = "od") -> Path:
+    d = settings.paths.data_dir / "gold" / settings.profile / name
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
-def build_od(settings: Settings, bronze: Path | None = None) -> dict[str, Any]:
+def build_od(settings: Settings, bronze: Path | None = None, name: str = "od") -> dict[str, Any]:
     """Aggregate OD counts by hour of day, pair travel minutes, and mean pickup wait."""
     opt = require_optimization(settings)
     src = bronze or bronze_dir(settings)
@@ -50,7 +50,7 @@ def build_od(settings: Settings, bronze: Path | None = None) -> dict[str, Any]:
     stats = con.execute(f"""SELECT count(*) AS trips, avg(minutes) AS mean_trip_minutes,
         avg(wait_s) FILTER (WHERE wait_s BETWEEN 0 AND {MAX_WAIT_S}) / 60 AS mean_wait_minutes
         FROM t""").df().iloc[0]  # fmt: skip
-    out = od_dir(settings)
+    out = od_dir(settings, name)
     hourly.to_parquet(out / "od_hourly.parquet")
     pairs.to_parquet(out / "od_pairs.parquet")
     summary = {
@@ -85,9 +85,9 @@ class Network:
         return int(self.travel_minutes.shape[0])
 
 
-def load_network(settings: Settings, zones: pd.DataFrame) -> Network:
+def load_network(settings: Settings, zones: pd.DataFrame, name: str = "od") -> Network:
     opt = require_optimization(settings)
-    d = od_dir(settings)
+    d = od_dir(settings, name)
     pairs = pd.read_parquet(d / "od_pairs.parquet")
     hourly = pd.read_parquet(d / "od_hourly.parquet")
     summary = json.loads((d / "od_summary.json").read_text("utf-8"))

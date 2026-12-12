@@ -81,6 +81,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p5.add_argument("--stage", required=True, choices=["od", "simulate", "analyse"])
     p5.add_argument("--jobs", type=int, default=1, help="parallel (experiment, window) tasks")
+    p9 = sub.add_parser("phase9", help="Phase 9 out-of-time validation on 2026 (ADR-0021)")
+    p9.add_argument(
+        "--stage", required=True, choices=["freeze", "policy", "monitor", "analyse", "report"]
+    )
+    p9.add_argument("--incident", help="reason for rerunning a stage that already read 2026")
     p3 = sub.add_parser(
         "policy", help="Phase 3 congestion pricing study (ADR-0015); run stages in order"
     )
@@ -239,6 +244,20 @@ def main(argv: list[str] | None = None) -> int:
                 return 0 if ok else 1  # non-zero on any failed gate, so CI can block on it
             else:
                 print(lifecycle.write_report(settings))
+    elif args.command == "phase9":
+        from metropulse import phase9
+
+        if args.stage == "freeze":
+            from metropulse.serving import zones_geojson
+
+            geo = zones_geojson(settings.paths.data_dir / "bronze" / "taxi_zones.zip")
+            print(json.dumps(phase9.freeze(settings, geo), default=str))
+        elif args.stage == "report":
+            print(phase9.write_report(settings))
+        else:
+            stage = {"policy": phase9.policy_replay, "monitor": phase9.monitor_replay,
+                     "analyse": phase9.analyse}[args.stage]  # fmt: skip
+            print(json.dumps(stage(settings, args.incident), default=str))
     elif args.command == "phase5":
         if args.stage == "od":
             from metropulse.od import build_od

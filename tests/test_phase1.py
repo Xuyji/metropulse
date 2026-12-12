@@ -44,7 +44,27 @@ def phase1_settings(
     return s
 
 
-def test_phase1_stages_run_in_order_and_holdout_runs_once(phase1_settings: Settings) -> None:
+def freeze_ready(s: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    """What Phase 9's freeze needs besides the Phase 1, 2 and 4 decisions (ADR-0021): stub Phase 5
+    and 6 decision files, a clean tree, and a reference month inside the synthetic data."""
+    from datetime import date
+
+    from metropulse import phase9
+
+    files = phase9.decision_files(s)
+    for key in ("phase5_decision", "phase6_thresholds"):
+        files[key].parent.mkdir(parents=True, exist_ok=True)
+        files[key].write_text(json.dumps({"stub": key}), encoding="utf-8")
+    monkeypatch.setattr(phase9, "tree_is_clean", lambda: True)
+    # a year before the synthetic holdout has no data; the month before it stands in
+    monkeypatch.setattr(
+        phase9, "reference_period", lambda st: (date(2023, 5, 1), date(2023, 5, 31))
+    )
+
+
+def test_phase1_stages_run_in_order_and_holdout_runs_once(
+    phase1_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
     s = phase1_settings
     geo: dict[str, Any] = _geojson()
     df = phase1.dev_frame(s, geo)
@@ -86,7 +106,39 @@ def test_phase1_stages_run_in_order_and_holdout_runs_once(phase1_settings: Setti
             phase1.run_holdout(s, geo)
         assert not (phase1.out_dir(s) / "holdout_started.json").exists()  # nothing spent
     p4.write_text(json.dumps({"winner": "nb_conformal"}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="no freeze record"):  # ADR-0021: freeze first
+        phase1.run_holdout(s, geo)
+    assert not (phase1.out_dir(s) / "holdout_started.json").exists()
+    from metropulse import external, phase9
+
+    freeze_ready(s, monkeypatch)
+    frozen = phase9.freeze(s, geo)
+    assert frozen["dev_data_only"] and len(frozen["decisions"]) == len(phase9.decision_files(s))
+    ref = pd.read_parquet(phase9.work_dir(s) / "reference_2025.parquet")
+    assert ref["target_date"].max() <= r.dev_end and {"winner_static", "seasonal_naive"} <= set(ref)
+    p4.write_text(json.dumps({"winner": "nb_conformal", "edited": True}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="changed since the freeze"):
+        phase1.run_holdout(s, geo)
+    assert not (phase1.out_dir(s) / "holdout_started.json").exists()  # nothing spent
+    p4.write_text(json.dumps({"winner": "nb_conformal"}), encoding="utf-8")
+    fits: list[Any] = []
+    real_fit = phase1.fit_recipe
+
+    def recording_fit(st: Settings, name: str, d: pd.DataFrame, origin: Any, *a: Any) -> Any:
+        fits.append((name, origin, tuple(a[0]) if a else ()))
+        return real_fit(st, name, d, origin, *a)
+
+    monkeypatch.setattr(phase1, "fit_recipe", recording_fit)
     hold = phase1.run_holdout(s, geo)
+    start = r.dev_end + pd.Timedelta(days=1)
+    extra = tuple(c for g in frozen["external"] for c in external.GROUPS[g])
+    assert extra and (frozen["recipe"], start, extra) not in fits  # the saved model, not a refit
+    assert (frozen["recipe"], start, ()) in fits  # the incumbent comparator is refit as before
+    started = json.loads((phase1.out_dir(s) / "holdout_started.json").read_text("utf-8"))
+    assert started["frozen_model_sha256"] == frozen["model_sha256"]
+    q = np.load(phase1.work_dir(s) / "holdout_quantiles.npz")
+    # one holdout month: no 2026 residual is observed yet, so adaptive equals frozen calibration
+    np.testing.assert_allclose(q["adaptive"], q["frozen"])
     assert hold["scored_once"] and hold["rows"] > 0 and hold["external"] == ["calendar_ext"]
     assert 0 < hold["intervals"]["cov_80"] <= 1 and hold["intervals"]["wis"] > 0
     assert (
@@ -104,6 +156,7 @@ def test_phase1_stages_run_in_order_and_holdout_runs_once(phase1_settings: Setti
     with pytest.raises(RuntimeError, match="holdout_started"):
         phase1.run_holdout(s, geo)
     final.with_suffix(".bak").rename(final)
+    _phase9_analysis(s)
     report = phase1.write_report(s).read_text("utf-8")
     for section in (
         "Optuna search",
@@ -113,6 +166,53 @@ def test_phase1_stages_run_in_order_and_holdout_runs_once(phase1_settings: Setti
         "Unseen evaluation",
     ):
         assert section in report
+
+
+def _phase9_analysis(s: Settings) -> None:
+    """analyse and report on the synthetic holdout, with stub policy and monitor replays."""
+    from metropulse import phase9
+
+    out = phase9.out_dir(s)
+    cbd = s.paths.data_dir / "bronze" / "external" / "raw" / "policy" / "cbd_taxi_zones.csv"
+    cbd.parent.mkdir(parents=True, exist_ok=True)
+    cbd.write_text("Taxi Zone\n1\n2\n", encoding="utf-8")
+    q4 = {"diff": -1.5, "ci_low": -2.5, "ci_high": -0.4, "p": 0.01, "days": 70, "clusters": 10}
+    (out / "policy_2026.json").write_text(json.dumps({"confirmatory": q4, "adopted_policy": "lgb_point",
+                                                      "windows": [["w", "2023-06-05"]], "od_months": ["2023-04"]}))  # fmt: skip
+    pd.DataFrame(
+        [{"year": 2026, "policy": "lgb_point", "reference": "static_historical", **q4}]
+    ).to_csv(out / "policy_pairs.csv", index=False)
+    (out / "monitor_2026.json").write_text(json.dumps({"thresholds": {"identical": True}, "budget_per_family_week": 1 / 26,
+                                                       "alert_rate_2026": {"coverage": 0.1}, "alert_rate_2025": {"coverage": 0.0}}))  # fmt: skip
+    res = phase9.analyse(s)
+    c = res["confirmatory"]
+    assert set(res["holm_adjusted_p"]) == {k for k, v in c.items() if v is not None}
+    assert all(res["holm_adjusted_p"][k] >= c[k]["p"] for k in res["holm_adjusted_p"])
+    assert (
+        c["q1_skill_vs_2025"]["ci_low"]
+        <= c["q1_skill_vs_2025"]["ratio"]
+        <= c["q1_skill_vs_2025"]["ci_high"]
+    )
+    assert 0 <= c["q3_coverage_80"]["coverage"] <= 1 and set(res["conclusions"]) >= {
+        "q1",
+        "q3",
+        "q4",
+    }
+    acc = pd.read_csv(out / "accuracy_slices.csv")
+    assert set(acc["year"]) == {2025, 2026} and {"congestion_zone", "borough_name", "hour"} <= set(
+        acc["dim"]
+    )
+    assert set(pd.read_csv(out / "intervals_frozen_vs_adaptive.csv")["calibration"]) == {
+        "adaptive",
+        "frozen",
+    }
+    with pytest.raises(RuntimeError, match="already ran"):
+        phase9.analyse(s)  # ADR-0021: no silent second look
+    phase9.analyse(s, incident="test rerun")
+    assert json.loads((out / "incidents.json").read_text("utf-8"))[0]["reason"] == "test rerun"
+    report = phase9.write_report(s).read_text("utf-8")
+    assert "Confirmatory questions" in report and "Incident in `analyse`: test rerun" in report
+    assert "nan" not in report.split("## Temporal shift")[0].lower()
 
 
 def test_stack_weights_are_a_convex_combination() -> None:

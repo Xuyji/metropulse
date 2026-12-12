@@ -465,10 +465,11 @@ def holdout_calibration(settings: Settings, geo_json: dict[str, Any], recipe: st
 
 
 def holdout_intervals(
-    settings: Settings, method: str, calib: pd.DataFrame, test: pd.DataFrame
+    settings: Settings, method: str, calib: pd.DataFrame, test: pd.DataFrame, adaptive: bool = True
 ) -> np.ndarray:
     """Quantiles for the holdout rows, month by month: each month's intervals use the
-    development calibration rows plus only the holdout months already observed."""
+    development calibration rows plus only the holdout months already observed. With
+    adaptive=False they use the development calibration rows only (ADR-0021 frozen calibration)."""
     check_holdout_method(method)
     t = _interval_rows(settings, test).reset_index(drop=True)
     aci = pr.ACI(0.005) if method == "aci" else None
@@ -477,7 +478,9 @@ def holdout_intervals(
     for m in sorted(month.unique()):
         start = m.to_timestamp().date()
         hist = usable_history(
-            pd.concat([calib, t], ignore_index=True), start, max(_research(settings).horizons)
+            pd.concat([calib, t], ignore_index=True) if adaptive else calib,
+            start,
+            max(_research(settings).horizons),
         )
         part = (month == m).to_numpy()
         rows = t[part].reset_index(drop=True)

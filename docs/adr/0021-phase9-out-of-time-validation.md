@@ -106,3 +106,20 @@ intervals. Multi-period policies run only if one was adopted.
   change in how predictable demand is week to week. Both WAPEs are reported next to S.
 - The policy replay is a simulation from the frozen forecasts. It shows whether the forecasts
   still help the simulated fleet model, not what would happen to a real fleet.
+
+## Amendment made while building, before any 2026 value existed (2026-12-12)
+1. **Details the policy replay needed.**
+   - **Q4 when the no-forecast policy was adopted.** Phase 5's rule can adopt
+     `static_historical` itself (it did in a synthetic test). Q4 would then compare a policy
+     with itself. In that case Q4 tests `lgb_point` against `static_historical`: do the frozen
+     forecasts still beat planning without them?
+   - **Which point forecast the planners see.** `lgb_point` uses the point forecast the holdout
+     intervals are built around, which is the adopted cadence's forecast. That is what a
+     deployment would run. The frozen static model's forecasts are compared in the accuracy
+     section.
+   - **Calibration weeks of the January window.** The scenario policies calibrate on the four
+     weeks before each window. For the January window those weeks are in December 2025, so
+     they use Phase 4's development predictions; every later window calibrates on 2026 weeks
+     already observed.
+   - **Months are paired by position.** The 2025 reference and 2026 are compared month by month
+     by position in the period (month 1 = January in both years), not by calendar month.

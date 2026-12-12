@@ -243,11 +243,12 @@ def daily_concept(rows: pd.DataFrame, scale: float = 1.0) -> pd.DataFrame:
     return pd.DataFrame({"log_skill": np.log(g["e"] / g["en"]), "bias": g["b"] / g["y"]})
 
 
-def cusum_monitor(daily: pd.DataFrame, seed: int) -> tuple[pd.DataFrame, dict[str, Any]]:
+def cusum_monitor(daily: pd.DataFrame, seed: int,
+                  eval_days: tuple[date, date] = EVAL_DAYS) -> tuple[pd.DataFrame, dict[str, Any]]:  # fmt: skip
     """Standardise each daily series on the calibration days, set h for the target in-control
     run length, record alarms, and test for a change point in each period."""
     cal = (daily.index >= pd.Timestamp(CAL_DAYS[0])) & (daily.index <= pd.Timestamp(CAL_DAYS[1]))
-    ev = (daily.index >= pd.Timestamp(EVAL_DAYS[0])) & (daily.index <= pd.Timestamp(EVAL_DAYS[1]))
+    ev = (daily.index >= pd.Timestamp(eval_days[0])) & (daily.index <= pd.Timestamp(eval_days[1]))
     out = pd.DataFrame(index=daily.index)
     info: dict[str, Any] = {}
     for col in ("log_skill", "bias"):

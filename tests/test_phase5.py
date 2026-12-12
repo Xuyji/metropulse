@@ -256,6 +256,37 @@ def test_end_to_end_identical_inputs_and_labelled_outputs(
     assert pd.read_csv(out / "pareto.csv")["nondominated"].any()
 
 
+def test_policy_replay_simulates_new_windows_from_given_forecasts(
+    p5: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Phase 9 (ADR-0021): the 2026 replay machinery on the synthetic windows. Needs the base
+    results and decision of the end-to-end test above."""
+    from datetime import date
+
+    from metropulse import phase1, phase9
+
+    monkeypatch.setattr(
+        phase9, "REPLAY_WINDOWS", (("w1", date(2023, 6, 5)), ("w2", date(2023, 6, 12)))
+    )
+    monkeypatch.setattr(phase9, "REPLAY_DAYS", 1)
+    monkeypatch.setattr(phase9, "REPLAY_OD_MONTHS", ("2023-04",))
+    monkeypatch.setattr(phase9, "REPLAY_OD", "od")  # the fixture's network
+    preds = phase5.load_predictions(p5, pd.Timestamp("2023-05-01"), pd.Timestamp("2023-07-01"))
+    seen: list[pd.DataFrame] = []
+    monkeypatch.setattr(phase9, "replay_predictions", lambda st: seen.append(preds) or preds)
+    phase1.out_dir(p5).joinpath("holdout.json").write_text("{}", encoding="utf-8")
+    res = phase9.policy_replay(p5)
+    assert seen and res["provenance"] == "synthetic"
+    days = pd.read_csv(phase9.out_dir(p5) / "policy_days_2026.csv")
+    assert set(days["window"]) == {"w1", "w2"} and set(days["policy"]) == set(res["policies"])
+    assert days.groupby(["window", "day"])["demand"].nunique().eq(1).all()  # identical inputs
+    pairs = pd.read_csv(phase9.out_dir(p5) / "policy_pairs.csv")
+    assert set(pairs["year"]) == {2025, 2026}  # the replay next to the development results
+    assert {"diff", "ci_low", "ci_high", "p"} <= set(res["confirmatory"])
+    with pytest.raises(RuntimeError, match="already ran"):
+        phase9.policy_replay(p5)
+
+
 def test_cached_results_are_rerun_when_their_inputs_change(
     p5: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:

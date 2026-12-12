@@ -282,8 +282,10 @@ class Window:
     """Everything one window's simulations share: inputs, network, forecasts, realised demand."""
 
     def __init__(
-        self, settings: Settings, panel: pd.DataFrame, net: Network, w: FleetWindow
-    ) -> None:
+        self, settings: Settings, panel: pd.DataFrame, net: Network, w: FleetWindow,
+        preds: pd.DataFrame | None = None,
+    ) -> None:  # fmt: skip
+        """`preds`: point and quantile forecasts to use instead of Phase 4's (the 2026 replay)."""
         opt = require_optimization(settings)
         self.settings, self.net, self.w = settings, net, w
         self.inputs = Inputs(panel, opt.model_copy(update={"eval_start": w.start, "eval_days": w.days,
@@ -291,7 +293,11 @@ class Window:
                              net, settings.seed)  # fmt: skip
         cal, start, end = window_span(w)
         self.days = [start + pd.Timedelta(days=i) for i in range(w.days)]
-        self.fc = Forecasts(load_predictions(settings, cal, end), self.inputs.y, cal, start, end,
+        if preds is None:
+            preds = load_predictions(settings, cal, end)
+        else:
+            preds = preds[(preds["target_time"] >= cal) & (preds["target_time"] < end)]
+        self.fc = Forecasts(preds, self.inputs.y, cal, start, end,
                             settings.seed, self.inputs.covered)  # fmt: skip
         self.y = np.nan_to_num(self.inputs.y.reindex(self.fc.times).to_numpy(float), nan=0.0)
         self.f_med = np.nan_to_num(self.inputs.f.reindex(self.fc.times).to_numpy(float), nan=0.0)

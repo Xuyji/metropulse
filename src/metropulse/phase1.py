@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from metropulse.baselines import design, hist_median_4wk, nb2_alpha, seasonal_naive, with_fallback
+from metropulse.baselines import design, nb2_alpha
 from metropulse.boosters import (
     FAMILIES,
     Fitted,
@@ -866,7 +866,7 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     for m in (marker, started):
         if m.exists():
             raise RuntimeError(f"{m} exists: the unseen period was already scored once (ADR-0013)")
-    from metropulse import external, phase2, phase4  # they import this module
+    from metropulse import external, phase2, phase4, phase9  # they import this module
     from metropulse import probabilistic as pr
 
     groups = phase2.adopted_groups(settings)  # refuses before the Phase 2 decision exists
@@ -878,6 +878,7 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     cadence = str(json.loads((out / "drift_summary.json").read_text("utf-8"))["adopted_cadence"])
     recipe = winner if winner in CADENCE_RECIPES else "lgb_incumbent"
     # Development data only, and before the marker: an error here costs nothing.
+    frozen_meta, frozen = phase9.load_frozen(settings)  # ADR-0021: refuses if anything changed
     preflight = holdout_preflight(settings, geo, recipe, groups)
     write_json(out / "holdout_preflight.json", preflight)
     calib = phase4.holdout_calibration(
@@ -887,34 +888,36 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
     # Written before any 2026 value is read: a crash after this point cannot be followed by a
     # silent second attempt (re-running needs this file removed by hand, and saying so).
     write_json(started, {"winner": winner, "cadence": cadence, "external": groups, "interval_method": interval_method,
-                         "preflight": preflight, "run": run_info})  # fmt: skip
+                         "preflight": preflight, "frozen_model_sha256": frozen_meta["model_sha256"], "run": run_info})  # fmt: skip
     df = feature_frame(settings, geo, r.final_end)
     if groups:
         df = external.add_external(
             df, external.load_tables(settings), phase2.boroughs(settings), groups
         )
     start = r.dev_end + timedelta(days=1)
-    inc = cadence_predictions(settings, df, "lgb_incumbent", start, r.final_end, {})
-    p = inc["rows"][["zone", "horizon", "target_time", "target_date", "target", "borough_name",
-                     "y_same_hour_last_week", "y_same_hour_4wk_median", "y_roll168"]].copy()  # fmt: skip
-    p["fold"] = "holdout"
-    p["lgb_incumbent"] = inc["static"]
-    candidates = ["seasonal_naive", "hist_median_4wk"]
-    p["seasonal_naive"] = with_fallback(seasonal_naive(p), p)
-    p["hist_median_4wk"] = with_fallback(hist_median_4wk(p), p)
-    if recipe != "lgb_incumbent" or extra:  # the frozen model: Phase 1 recipe + Phase 2 columns
-        win = cadence_predictions(settings, df, recipe, start, r.final_end, {}, extra)
-        p["winner_static"] = win["static"]
-        candidates.append("winner_static")
-        if cadence != "static":
-            p["winner_cadence"] = win[cadence]
-            candidates.append("winner_cadence")
-    elif cadence != "static":
-        p["winner_cadence"] = inc[cadence]
-        candidates.append("winner_cadence")
+    separate = recipe != "lgb_incumbent" or bool(
+        extra
+    )  # the frozen model: Phase 1 recipe + Phase 2 columns
+    # the saved frozen model is the static fit at `start` (ADR-0021), never a refit
+    inc = cadence_predictions(
+        settings, df, "lgb_incumbent", start, r.final_end, {} if separate else {start: frozen}
+    )
+    win = (
+        cadence_predictions(settings, df, recipe, start, r.final_end, {start: frozen}, extra)
+        if separate
+        else inc
+    )
     m0 = make_fold("h", start, r).masks(df["target_date"])
-    seg = segments_from(df[m0["train"]])
-    p["segment"] = p["zone"].map(seg).fillna("under_1_per_h")
+    p = phase9.reference_frame(inc["rows"], {"lgb_incumbent": inc["static"],
+                                             **{f"winner_{c}": win[c] for c in phase9.CADENCES}},
+                               segments_from(df[m0["train"]]))  # fmt: skip
+    p["fold"] = "holdout"
+    candidates = ["seasonal_naive", "hist_median_4wk"]
+    if separate:
+        candidates.append("winner_static")
+    if cadence != "static":
+        p["winner_cadence"] = p[f"winner_{cadence}"]
+        candidates.append("winner_cadence")
     alpha = 0.05 / len(candidates)
     reps = max(r.bootstrap_reps, math.ceil(20 / (alpha / 2)))
     comps = [{"model": c, "reference": "lgb_incumbent",
@@ -937,8 +940,14 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
                         "wape": float(np.abs(part[mdl].to_numpy(float) - y).sum() / y.sum())})  # fmt: skip
     # Intervals of the frozen model (ADR-0016), scored on the same single look.
     final = next(c for c in ("winner_cadence", "winner_static", "lgb_incumbent") if c in p)
-    q = phase4.holdout_intervals(settings, interval_method, calib, p[["zone", "horizon", "target_time", "target_date", "target",
-                                                                      "borough_name", "segment"]].assign(pred=p[final]))  # fmt: skip
+    rows = p[
+        ["zone", "horizon", "target_time", "target_date", "target", "borough_name", "segment"]
+    ].assign(pred=p[final])
+    q = phase4.holdout_intervals(settings, interval_method, calib, rows)
+    q_frozen = phase4.holdout_intervals(
+        settings, interval_method, calib, rows, adaptive=False
+    )  # ADR-0021
+    np.savez(work_dir(settings) / "holdout_quantiles.npz", adaptive=q, frozen=q_frozen)
     iscores = pr.scores(p["target"].to_numpy(float), q)
     intervals = {"method": interval_method, "point_column": final, "all": pr.summarise(iscores),
                  "by_month": {str(k): pr.summarise(g) for k, g in iscores.groupby(p["month"].to_numpy())}}  # fmt: skip
