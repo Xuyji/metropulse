@@ -81,9 +81,12 @@ def _wide(panel: pd.DataFrame, column: str) -> pd.DataFrame:
     """Own pivot (not features.wide): the point of the check is an independent path."""
     ok = panel[panel["status"] == "ok"]
     full = pd.date_range(panel["hour"].min(), panel["hour"].max(), freq="h")
-    return ok.pivot_table(index="hour", columns="zone", values=column, aggfunc="first").reindex(
-        full
-    )
+    zones = sorted(panel["zone"].unique())
+    # every zone, even one whose column is all NaN (a zone with trips but never a wait): callers
+    # index the trip and wait matrices with the same column positions
+    return ok.pivot_table(
+        index="hour", columns="zone", values=column, aggfunc="first", dropna=False
+    ).reindex(index=full, columns=zones)
 
 
 def online_features(panel: pd.DataFrame, pairs: pd.DataFrame) -> pd.DataFrame:

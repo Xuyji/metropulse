@@ -84,3 +84,15 @@ def test_online_features_match_the_training_frame_and_skew_is_caught() -> None:
     assert (
         dq.skew_report(drifted, online).set_index("feature")["mismatches"].to_dict()["y_roll24"] > 0
     )
+
+
+def test_online_features_stay_aligned_when_a_zone_never_has_a_wait() -> None:
+    """Phase 10 (real data): zones with trips but no recorded wait vanished from the wait matrix,
+    shifting every later zone's wait onto its neighbour and crashing at the last zone."""
+    panel = synthetic_panel()
+    panel.loc[panel["zone"] == 2, "wait_p50"] = np.nan  # zone 2: trips, never a wait
+    zones = pd.DataFrame({"LocationID": range(1, 7), "Borough": ["Manhattan", "Queens"] * 3})
+    batch = build_features(panel, zones, (1, 6, 24))
+    batch = batch[batch["origin"] >= pd.Timestamp("2023-02-15")].sample(400, random_state=1)
+    report = dq.skew_report(batch, dq.online_features(panel, batch))
+    assert report["mismatches"].sum() == 0, report
