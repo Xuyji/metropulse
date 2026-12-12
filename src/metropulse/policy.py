@@ -90,7 +90,7 @@ def _sql(path: Path, cbd: list[int], zones: pd.DataFrame, has_fee: bool) -> tupl
         + """
         SELECT date, pu, do_class, overnight, count(*) AS trips,
                count(*) FILTER (WHERE fee > 0) AS fee_trips, sum(fee) AS fee_sum
-        FROM c GROUP BY ALL"""
+        FROM c GROUP BY ALL ORDER BY ALL"""
     )
     units = base + f"""
         SELECT date, pu, kind, count(*) AS trips, count(*) FILTER (WHERE overnight) AS trips_overnight,
@@ -98,7 +98,7 @@ def _sql(path: Path, cbd: list[int], zones: pd.DataFrame, has_fee: bool) -> tupl
           quantile_cont(trip_time, 0.5) FILTER (WHERE trip_time BETWEEN {DUR_MIN_S} AND {DUR_MAX_S}) AS dur_p50_s,
           sum(trip_miles) FILTER (WHERE within_kind AND trip_time BETWEEN {DUR_MIN_S} AND {DUR_MAX_S}) AS within_miles,
           sum(trip_time) FILTER (WHERE within_kind AND trip_time BETWEEN {DUR_MIN_S} AND {DUR_MAX_S}) / 3600.0 AS within_hours
-        FROM c WHERE kind IS NOT NULL GROUP BY ALL"""  # fmt: skip
+        FROM c WHERE kind IS NOT NULL GROUP BY ALL ORDER BY ALL"""  # fmt: skip
     return flows, units
 
 

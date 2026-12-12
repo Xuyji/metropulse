@@ -208,3 +208,22 @@ def test_every_bootstrap_draw_goes_through_the_demeaner() -> None:
     causal.wild_cluster_p(yy, xx, 0, d["zone"].to_numpy(), reps=7, seed=0, absorb=spy)
     causal.wild_cluster_wald_p(yy, xx, [0], d["zone"].to_numpy(), reps=5, seed=0, absorb=spy)
     assert len(calls) == 12
+
+
+def test_wild_bootstrap_p_does_not_depend_on_row_order() -> None:
+    """Phase 10 audit: cluster codes followed row order, and DuckDB's GROUP BY returns rows in no
+    fixed order, so the same sign flips landed on different clusters run to run (a placebo p moved
+    from 0.036 to 0.045 with identical inputs)."""
+    d = _panel(-0.02, n_t=4, n_c=40, first="2024-06-01")
+    shuffled = d.sample(frac=1.0, random_state=3).reset_index(drop=True)
+    ps = []
+    for frame in (d, shuffled):
+        _, yy, xx, absorb = causal.twfe(
+            frame, "y", ["treat_post"], ["zone", "date", "group_woy"], ["zone"]
+        )
+        ps.append(
+            causal.wild_cluster_p(
+                yy, xx, 0, frame["zone"].to_numpy(), reps=99, seed=0, absorb=absorb
+            )
+        )
+    assert ps[0] == ps[1]

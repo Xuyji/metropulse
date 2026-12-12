@@ -210,3 +210,12 @@ condition named. Descriptive before/after changes are always labelled descriptiv
    its SQL and source file, so the change is picked up. This is a reproducibility fix, not an
    analytic choice; Phase 3 is rerun with it, and any change in the secondary outcomes is
    reported.
+10. **Bootstrap draws no longer depend on row order** (2026-12-12, Phase 10 audit, after the
+    results). Rerunning amendment 9 left every coefficient unchanged to 1e-14, but moved two
+    wild-bootstrap p-values: the Downtown Brooklyn placebo from 0.036 to 0.045, airports from
+    0.169 to 0.179. Cluster codes followed row order, and DuckDB's GROUP BY returns rows in no
+    fixed order, so the same seeded sign flips landed on different clusters. With 999 draws the
+    Monte Carlo error of a p-value near 0.04 is about ±0.006, which explains the size of the
+    move. Clusters are now coded in sorted order and the aggregates are written in a fixed
+    order, so a rerun reproduces every p-value. Neither p-value crosses 0.05, so the verdict
+    (placebo geography not clean; label "difference-in-differences association") is unchanged.

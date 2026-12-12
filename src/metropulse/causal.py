@@ -140,7 +140,7 @@ def wild_cluster_p(
     """Restricted wild cluster bootstrap (WCR, Rademacher) p-value for H0: beta_j = 0 (Cameron,
     Gelbach & Miller 2008). Sign flips by cluster break the residuals' orthogonality to the other
     fixed effects (e.g. dates), so every draw is re-residualised with `absorb` before the statistic."""
-    codes, g = pd.factorize(groups)
+    codes, g = pd.factorize(groups, sort=True)  # draws map to clusters independently of row order
     others = np.delete(xx, j, axis=1)
     if others.shape[1]:
         b0, *_ = np.linalg.lstsq(others, yy, rcond=None)
@@ -168,7 +168,7 @@ def wild_cluster_wald_p(yy: np.ndarray, xx: np.ndarray, idx: list[int], groups: 
                         reps: int, seed: int, absorb: Demeaner) -> float:  # fmt: skip
     """Restricted wild cluster bootstrap p-value for the joint H0: beta_idx = 0. The analytic
     cluster-robust Wald test over-rejects when the restrictions are many relative to clusters."""
-    codes, g = pd.factorize(groups)
+    codes, g = pd.factorize(groups, sort=True)
     keep = [i for i in range(xx.shape[1]) if i not in idx]
     if keep:
         b0, *_ = np.linalg.lstsq(xx[:, keep], yy, rcond=None)
