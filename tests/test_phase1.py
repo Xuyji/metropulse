@@ -357,3 +357,23 @@ def test_cadence_predictions_fit_only_the_requested_cadence(phase1_settings: Set
         s, df, "lgb_incumbent", r.selection_origins[0], r.dev_end, cache, cadences=("static",)
     )
     assert set(res) == {"static", "rows"} and len(cache) == 1  # one fit, not one per cadence origin
+
+
+def test_dev_frame_cache_is_rebuilt_when_its_inputs_change(phase1_settings: Settings) -> None:
+    import os
+
+    s = phase1_settings
+    geo: dict[str, Any] = _geojson()
+    first = phase1.dev_frame(s, geo)
+    cache = phase1.work_dir(s) / "dev_features.parquet"
+    built = cache.stat().st_mtime_ns
+    pd.testing.assert_frame_equal(phase1.dev_frame(s, geo), first)
+    assert cache.stat().st_mtime_ns == built  # same inputs: reused
+    panel = s.paths.data_dir / "gold" / s.profile / "panel.parquet"
+    st = panel.stat()
+    os.utime(panel, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+    try:
+        phase1.dev_frame(s, geo)
+    finally:
+        os.utime(panel, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert cache.stat().st_mtime_ns != built  # a changed panel file: rebuilt

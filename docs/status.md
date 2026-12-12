@@ -74,8 +74,8 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 | Static site on GitHub Pages | Partial | Live and working, but an older build until the next push |
 | Docker image | **Untested** locally | No Docker on this machine; CI built it on the last pushed commit |
 | CI on current code | **Untested** | 56 commits not pushed; local lint, types and tests pass |
-| Portfolio documents | Partial | README, executive, technical, dataset, math, assumptions, model cards done; policy report waits for the Phase 3 rerun |
-| Screenshots | Partial | 2 of 6 refreshed |
+| Portfolio documents | Completed for current results | README, executive, technical, policy, dataset, math, assumptions, model cards; to be updated with Phases 5, 6 and 9 |
+| Screenshots | Partial | 6 pages current; ML Observability after Phase 6 |
 | Versioned release | Not done | Needs a push and the owner's decision on timing |
 
 ## 2. Gaps, ranked
@@ -88,16 +88,16 @@ computational cost and complexity.
 | 1 | Finish Phase 5 simulations and analysis | 3 | 3 | 3 (hours) | 1 (built) | **P1** |
 | 2 | Run Phase 6 monitoring and lifecycle on real data | 3 | 3 | 2 | 1 | **P1** |
 | 3 | Freeze, then the single 2026 scoring and Phase 9 analyses | 3 | 3 | 2 | 1 | **P1** (gated on the owner) |
-| 4 | Policy report and provenance after the Phase 3 rerun | 2 | 3 | 1 | 1 | **P1** |
+| 4 | Policy report and provenance after the Phase 3 rerun | 2 | 3 | 1 | 1 | **Done** |
 | 5 | Push: CI, Docker build, public site on current code | 2 | 3 | 1 | 1 | **P1** (gated on the owner) |
 | 6 | Phase 7 benchmarks on an idle machine | 2 | 3 | 1 | 1 | P2 |
-| 7 | Remaining screenshots | 1 | 3 | 1 | 1 | P2 |
+| 7 | Remaining screenshots | 1 | 3 | 1 | 1 | **Done** except ML Observability (after Phase 6) |
 | 8 | Phase 1 interval sensitivity (few bootstrap blocks) from cached predictions | 3 | 1 | 1 | 2 | **Done**: decision robust at 7, 14 and 28-day blocks |
 | 9 | Service-level analytics study (wait times with uncertainty) | 2 | 2 | 1 | 2 | P3 |
-| 10 | Keys for the remaining resume caches | 2 | 1 | 1 | 1 | P3 |
+| 10 | Keys for the remaining resume caches | 2 | 1 | 1 | 1 | Partial: the development feature frame is keyed; Phase 1 selection and Phase 4 prediction caches are not |
 | 11 | End-to-end test of the full Phase 6 monitor run | 2 | 1 | 1 | 2 | P3 |
-| 12 | Phase 3 report: state the control-zone volume filter | 1 | 1 | 1 | 1 | P3 |
-| 13 | Pin the Jekyll workflow's actions to SHAs | 1 | 1 | 1 | 1 | P4 |
+| 12 | Phase 3 report: state the control-zone volume filter | 1 | 1 | 1 | 1 | **Done** (policy_report.md, dataset.md) |
+| 13 | Pin the Jekyll workflow's actions to SHAs | 1 | 1 | 1 | 1 | **Done**, tested |
 
 Not pursued: dbt (DuckDB SQL suffices, ADR-0007); cloud deployment (out of scope); deep sequence
 models (no gap in the results they would plausibly close, ADR-0013); new dependencies.

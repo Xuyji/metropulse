@@ -72,7 +72,7 @@ point-in-time check compares truncated and full panels mechanically.
 7. **Hand-written README numbers had no check** — *fixed* (`df60725`). A test reads the WAPE
    table, the headline ratio and interval, the record counts and the reproduction claim from
    their source files; changing one digit in the README fails it. All current numbers matched.
-8. **Resume caches without a key** — *open*. Phase 1's development feature frame
+8. **Resume caches without a key** — *partly fixed*: the development feature frame is now keyed on its code, inputs and config (tested); the rest are open. Phase 1's development feature frame
    (`dev_features.parquet`) and selection folds, and Phase 4's monthly predictions, are reused
    whenever the file exists. A code or config change would silently keep stale inputs. The
    results already produced came from single runs, and the Phase 9 freeze refuses a

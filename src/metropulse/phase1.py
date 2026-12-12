@@ -103,12 +103,39 @@ def feature_frame(settings: Settings, geo: dict[str, Any], until: date) -> pd.Da
     return df
 
 
+def dev_frame_key(settings: Settings, geo: dict[str, Any]) -> str:
+    """What the development frame depends on: the code that builds it, the panel and zone files,
+    the source-file manifest (flow weights), the zone geometry and the research config."""
+    import hashlib
+    import inspect
+
+    from metropulse import experiments, features, graph, research
+
+    gold = settings.paths.data_dir / "gold" / settings.profile
+    files = [
+        gold / "panel.parquet",
+        gold / "zones.parquet",
+        settings.paths.data_dir / "bronze" / "_manifest.json",
+    ]
+    code = [inspect.getsource(m) for m in (features, graph)] + [
+        inspect.getsource(fn) for fn in (research.load_frames, research.prepare, feature_frame, experiments.zone_centroids,
+                                         experiments.neighbor_matrix, experiments._near_holiday)]  # fmt: skip
+    parts = [*code, *(f"{p.name}:{p.stat().st_size}:{p.stat().st_mtime_ns}" if p.exists() else f"{p.name}:missing" for p in files),
+             json.dumps(geo, sort_keys=True), _research(settings).model_dump_json()]  # fmt: skip
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()
+
+
 def dev_frame(settings: Settings, geo: dict[str, Any]) -> pd.DataFrame:
+    """The cached development feature frame, rebuilt when anything it depends on changes
+    (Phase 10 audit: an unkeyed cache would silently keep stale features)."""
     path = work_dir(settings) / "dev_features.parquet"
-    if path.exists():
+    key_path = path.with_suffix(".key")
+    key = dev_frame_key(settings, geo)
+    if path.exists() and key_path.exists() and key_path.read_text("utf-8") == key:
         return pd.read_parquet(path)
     df = feature_frame(settings, geo, _research(settings).dev_end)
     df.to_parquet(path)
+    key_path.write_text(key, encoding="utf-8")  # last: the frame is complete
     return df
 
 
