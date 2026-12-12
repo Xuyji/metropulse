@@ -191,12 +191,15 @@ class Forecasts:
         qcols = [f"q{t}" for t in pr.TAUS]
         self.point: dict[int, Vec] = {}
         self.quant: dict[int, npt.NDArray[np.float64]] = {}
+        # an hour with no observed demand (a DST-overlap hour, a feed outage) has nothing to plan
+        # for or calibrate against, and the forecaster scores no target there either
+        observed = ~np.isnan(y.reindex(self.times).to_numpy(float)[:, covered])
         for h in HORIZONS:
             part = preds[preds["horizon"] == h].set_index(["target_time", "zone"])
             full = pd.MultiIndex.from_product([self.times, zones])
             part = part.reindex(full)
             gaps = part[["pred", *qcols]].isna().any(axis=1).to_numpy()
-            gaps = gaps.reshape(len(self.times), N_ZONES)[:, covered]
+            gaps = gaps.reshape(len(self.times), N_ZONES)[:, covered] & observed
             if gaps.any():  # a missing forecast must not pass for "zero trips expected"
                 first = self.times[np.flatnonzero(gaps.any(axis=1))[0]]
                 raise ValueError(f"no horizon-{h} forecast for zones with data at {first}")

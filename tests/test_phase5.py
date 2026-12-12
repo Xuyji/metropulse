@@ -209,6 +209,11 @@ def test_missing_forecast_for_a_zone_with_data_is_refused(p5: Settings) -> None:
         _window(p5, preds[~gap])
     absent = preds["zone"] == 200  # a zone with no data may lack forecasts
     _window(p5, preds[~absent])
+    # an hour with no observed demand anywhere (the DST fall-back hour): nothing to forecast
+    hour = pd.Timestamp("2023-05-20 01:00")  # inside the window's 4 calibration weeks
+    panel = pd.read_parquet(p5.paths.data_dir / "gold" / "small" / "panel.parquet")
+    panel.loc[panel["hour"] == hour, "status"] = "dst_overlap"
+    _window(p5, preds[preds["target_time"] != hour], panel)
 
 
 def test_scenarios_are_crn_and_calibrated_on_the_past_only(p5: Settings) -> None:
