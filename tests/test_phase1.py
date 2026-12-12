@@ -56,6 +56,9 @@ def freeze_ready(s: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
         files[key].parent.mkdir(parents=True, exist_ok=True)
         files[key].write_text(json.dumps({"stub": key}), encoding="utf-8")
     monkeypatch.setattr(phase9, "tree_is_clean", lambda: True)
+    monkeypatch.setattr(
+        phase9, "code_state", lambda: {"src_tree": "frozen-tree", "src_dirty": False}
+    )
     # a year before the synthetic holdout has no data; the month before it stands in
     monkeypatch.setattr(
         phase9, "reference_period", lambda st: (date(2023, 5, 1), date(2023, 5, 31))
@@ -121,6 +124,17 @@ def test_phase1_stages_run_in_order_and_holdout_runs_once(
         phase1.run_holdout(s, geo)
     assert not (phase1.out_dir(s) / "holdout_started.json").exists()  # nothing spent
     p4.write_text(json.dumps({"winner": "nb_conformal"}), encoding="utf-8")
+    for code in (
+        {"src_tree": "edited-tree", "src_dirty": False},
+        {"src_tree": "frozen-tree", "src_dirty": True},
+    ):
+        monkeypatch.setattr(phase9, "code_state", lambda c=code: c)
+        with pytest.raises(RuntimeError, match="code under src/ changed"):
+            phase1.run_holdout(s, geo)
+        assert not (phase1.out_dir(s) / "holdout_started.json").exists()
+    monkeypatch.setattr(
+        phase9, "code_state", lambda: {"src_tree": "frozen-tree", "src_dirty": False}
+    )
     fits: list[Any] = []
     real_fit = phase1.fit_recipe
 
@@ -177,7 +191,7 @@ def _phase9_analysis(s: Settings) -> None:
     cbd.parent.mkdir(parents=True, exist_ok=True)
     cbd.write_text("Taxi Zone\n1\n2\n", encoding="utf-8")
     q4 = {"diff": -1.5, "ci_low": -2.5, "ci_high": -0.4, "p": 0.01, "days": 70, "clusters": 10}
-    (out / "policy_2026.json").write_text(json.dumps({"confirmatory": q4, "adopted_policy": "lgb_point",
+    (out / "policy_2026.json").write_text(json.dumps({"confirmatory": q4, "adopted_policy": "lgb_point", "q4_policy": "lgb_point",
                                                       "windows": [["w", "2023-06-05"]], "od_months": ["2023-04"]}))  # fmt: skip
     pd.DataFrame(
         [{"year": 2026, "policy": "lgb_point", "reference": "static_historical", **q4}]

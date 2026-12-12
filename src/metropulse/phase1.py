@@ -895,9 +895,8 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
             df, external.load_tables(settings), phase2.boroughs(settings), groups
         )
     start = r.dev_end + timedelta(days=1)
-    separate = recipe != "lgb_incumbent" or bool(
-        extra
-    )  # the frozen model: Phase 1 recipe + Phase 2 columns
+    # the frozen model is a separate fit when it is not the plain incumbent (Phase 1 recipe + Phase 2 columns)
+    separate = recipe != "lgb_incumbent" or bool(extra)
     # the saved frozen model is the static fit at `start` (ADR-0021), never a refit
     inc = cadence_predictions(
         settings, df, "lgb_incumbent", start, r.final_end, {} if separate else {start: frozen}
@@ -944,9 +943,8 @@ def run_holdout(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
         ["zone", "horizon", "target_time", "target_date", "target", "borough_name", "segment"]
     ].assign(pred=p[final])
     q = phase4.holdout_intervals(settings, interval_method, calib, rows)
-    q_frozen = phase4.holdout_intervals(
-        settings, interval_method, calib, rows, adaptive=False
-    )  # ADR-0021
+    # ADR-0021: the same method calibrated on development rows only
+    q_frozen = phase4.holdout_intervals(settings, interval_method, calib, rows, adaptive=False)
     np.savez(work_dir(settings) / "holdout_quantiles.npz", adaptive=q, frozen=q_frozen)
     iscores = pr.scores(p["target"].to_numpy(float), q)
     intervals = {"method": interval_method, "point_column": final, "all": pr.summarise(iscores),

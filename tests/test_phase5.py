@@ -285,6 +285,17 @@ def test_policy_replay_simulates_new_windows_from_given_forecasts(
     assert {"diff", "ci_low", "ci_high", "p"} <= set(res["confirmatory"])
     with pytest.raises(RuntimeError, match="already ran"):
         phase9.policy_replay(p5)
+    # a stopped run resumes from windows built from the same inputs, and recomputes any other
+    (phase9.out_dir(p5) / "policy_done.json").unlink()
+    w1 = phase9.work_dir(p5) / "replay_w1.parquet"
+    w2_key = phase9.work_dir(p5) / "replay_w2.key"
+    before = w1.stat().st_mtime_ns
+    w2_key.write_text("stale", encoding="utf-8")
+    phase9.policy_replay(p5)
+    assert w1.stat().st_mtime_ns == before and w2_key.read_text("utf-8") != "stale"
+    again = pd.read_csv(phase9.out_dir(p5) / "policy_days_2026.csv")
+    timing = [c for c in days.columns if "seconds" in c]  # wall-clock: differs on a recompute
+    pd.testing.assert_frame_equal(days.drop(columns=timing), again.drop(columns=timing))
 
 
 def test_cached_results_are_rerun_when_their_inputs_change(

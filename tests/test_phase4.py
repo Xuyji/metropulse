@@ -176,9 +176,15 @@ def test_holdout_intervals_use_only_residuals_already_observed(study_settings: S
     )
     seen = test.copy()  # earlier February targets were observed: they must count
     seen.loc[(seen["target_time"] < pd.Timestamp("2023-02-20")).to_numpy(), "target"] *= 50
-    assert not np.array_equal(
-        base[march], phase4.holdout_intervals(study_settings, "nb_conformal", calib, seen)[march]
+    adaptive_seen = phase4.holdout_intervals(study_settings, "nb_conformal", calib, seen)
+    assert not np.array_equal(base[march], adaptive_seen[march])
+    # frozen calibration (ADR-0021): development rows only, so observed holdout targets never count
+    frozen = phase4.holdout_intervals(study_settings, "nb_conformal", calib, test, adaptive=False)
+    frozen_seen = phase4.holdout_intervals(
+        study_settings, "nb_conformal", calib, seen, adaptive=False
     )
+    np.testing.assert_array_equal(frozen, frozen_seen)
+    assert not np.array_equal(frozen_seen[march], adaptive_seen[march])
 
 
 def test_tail_pvalues_are_roughly_uniform_when_the_model_is_right() -> None:

@@ -82,6 +82,23 @@ def tree_is_clean() -> bool:
     return git_commit()["dirty"] is False
 
 
+def code_state() -> dict[str, Any]:
+    """Git tree hash of src/ at HEAD and whether src/ has uncommitted changes. The freeze's own
+    outputs must be committed afterwards, so HEAD moves; the code tree must not (ADR-0021)."""
+    import subprocess
+
+    root = Path(__file__).resolve().parents[2]
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=10,
+                              check=True).stdout.strip()  # fmt: skip
+
+    return {
+        "src_tree": git("rev-parse", "HEAD:src"),
+        "src_dirty": git("status", "--porcelain", "--", "src") != "",
+    }
+
+
 def _frozen_paths(settings: Settings) -> tuple[Path, Path]:
     return out_dir(settings) / "frozen.json", work_dir(settings) / "frozen_static.pkl"
 
@@ -147,7 +164,10 @@ def freeze(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
 
     extra = tuple(c for g in ch["external"] for c in external.GROUPS[g])
     df = _frame(settings, geo, ch["external"])
-    assert df["target_date"].max() <= r.dev_end  # the holdout is never in the development frame
+    if df["target_date"].max() > r.dev_end:  # e.g. a stale cached frame built under another config
+        raise RuntimeError(
+            "the development frame reaches past dev_end: rebuild dev_features.parquet"
+        )
     origin = r.dev_end + timedelta(days=1)
     models, seconds, v_mae = phase1.fit_recipe(settings, ch["recipe"], df, origin, extra)
     with model_path.open("wb") as f:
@@ -168,7 +188,7 @@ def freeze(settings: Settings, geo: dict[str, Any]) -> dict[str, Any]:
             "model_sha256": sha256(model_path), "decisions": {k: sha256(f) for k, f in files.items()},
             "reference_2025": {"period": [str(ref_start), str(ref_end)], "rows": len(p),
                                "trigger_origins": ref.get("trigger_origins", [])},
-            "run": run_metadata(settings), "dev_data_only": True}  # fmt: skip
+            "src_tree": code_state()["src_tree"], "run": run_metadata(settings), "dev_data_only": True}  # fmt: skip
     write_json(meta_path, meta)
     log(
         "phase9.freeze", recipe=ch["recipe"], cadence=ch["cadence"], model=meta["model_sha256"][:12]
@@ -190,6 +210,9 @@ def load_frozen(settings: Settings) -> tuple[dict[str, Any], tuple[list[Any], fl
     ]
     if changed:
         raise RuntimeError(f"decisions changed since the freeze: {changed}")
+    code = code_state()
+    if code["src_dirty"] or code["src_tree"] != meta["src_tree"]:
+        raise RuntimeError("the code under src/ changed since the freeze (or is uncommitted)")
     if sha256(model_path) != meta["model_sha256"]:
         raise RuntimeError("the frozen model file changed since the freeze")
     now = _choices(settings)
@@ -539,17 +562,25 @@ def policy_replay(settings: Settings, incident: str | None = None) -> dict[str, 
     net = load_network(rs, pd.read_parquet(check("zones", gold / "zones.parquet")), REPLAY_OD)
     preds = replay_predictions(settings)
     cfg = phase5.base_cfg(rs)
+    # a stopped run resumes from finished windows, but only ones built from these same inputs
+    key = hashlib.sha256(json.dumps([int(pd.util.hash_pandas_object(preds).sum()), names,
+                                     str(cfg)], default=str).encode()).hexdigest()  # fmt: skip
     frames = []
     for w in rs.optimization.windows:  # type: ignore[union-attr]
         path = work_dir(settings) / f"replay_{w.name}.parquet"
-        if path.exists() and incident is None:
-            frames.append(
-                pd.read_parquet(path)
-            )  # a stopped run resumes; the marker is written last
+        tag = path.with_suffix(".key")
+        if (
+            path.exists()
+            and tag.exists()
+            and tag.read_text("utf-8") == f"{key}|{w}"
+            and incident is None
+        ):
+            frames.append(pd.read_parquet(path))
             continue
         win = phase5.Window(rs, panel, net, w, preds)
         rows, _ = phase5.simulate(win, cfg, names, win.days, "replay_2026")
         rows.to_parquet(path, index=False)
+        tag.write_text(f"{key}|{w}", encoding="utf-8")  # last: the window is complete
         frames.append(rows)
         log("phase9.replay_window", window=w.name, days=len(win.days))
     days = pd.concat(frames, ignore_index=True)
@@ -589,7 +620,7 @@ def policy_replay(settings: Settings, incident: str | None = None) -> dict[str, 
 # ---------------------------------------------------------------- Phase 6 monitor replayed on 2026
 
 MONITOR_DAYS = (date(2026, 1, 1), date(2026, 10, 31))
-MONITOR_WEEKS = (date(2026, 1, 5), date(2026, 10, 26))  # Mondays with a full week of targets
+MONITOR_WEEKS = (date(2026, 1, 5), date(2026, 10, 19))  # Mondays with a full week of targets
 
 
 def monitor_replay(settings: Settings, incident: str | None = None) -> dict[str, Any]:

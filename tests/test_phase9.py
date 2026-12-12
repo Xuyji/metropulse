@@ -94,10 +94,11 @@ def test_a_stage_reruns_only_with_a_recorded_incident(
     assert log[0]["stage"] == "analyse" and log[0]["reason"] == "crash after the holdout"
 
 
+@pytest.mark.parametrize(("shift", "expected"), [(1.0, 0.0), (3.0, 1.0)])
 def test_monitor_replay_keeps_the_frozen_thresholds_and_flags_a_shifted_period(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shift: float, expected: float
 ) -> None:
-    """The Phase 6 monitor on a stand-in holdout: March-April 2024 calibrate, June 2024 plays 2026.
+    """The Phase 6 monitor on a stand-in holdout: September 2023 to April 2024 calibrate, June 2024 plays 2026.
     Features in June are shifted, so feature drift must alert; thresholds must equal the frozen ones."""
     from metropulse import phase1, phase6
     from metropulse import probabilistic as pr
@@ -111,8 +112,8 @@ def test_monitor_replay_keeps_the_frozen_thresholds_and_flags_a_shifted_period(
             )
         }
     )
-    monkeypatch.setattr(phase6, "CAL_WEEKS", (date(2024, 3, 4), date(2024, 4, 29)))
-    monkeypatch.setattr(phase6, "CAL_DAYS", (date(2024, 3, 4), date(2024, 5, 5)))
+    monkeypatch.setattr(phase6, "CAL_WEEKS", (date(2023, 9, 4), date(2024, 4, 29)))
+    monkeypatch.setattr(phase6, "CAL_DAYS", (date(2023, 9, 4), date(2024, 5, 5)))
     monkeypatch.setattr(phase6, "SAMPLE", 2_000)
     monkeypatch.setattr(phase9, "MONITOR_WEEKS", (date(2024, 6, 3), date(2024, 6, 24)))
     monkeypatch.setattr(phase9, "MONITOR_DAYS", (date(2024, 6, 1), date(2024, 6, 30)))
@@ -134,15 +135,15 @@ def test_monitor_replay_keeps_the_frozen_thresholds_and_flags_a_shifted_period(
         )
         return f
 
-    dev = rows("2023-03-01", "2024-05-31 23:00")
-    hold = rows("2024-06-01", "2024-06-30 23:00", shift=3.0)
+    dev = rows("2022-09-01", "2024-05-31 23:00")
+    hold = rows("2024-06-01", "2024-06-30 23:00", shift=shift)
     monkeypatch.setattr(
         phase6, "feature_rows", lambda st: dev[["target_time", "target_date", *phase6.MONITORED]]
     )
     monkeypatch.setattr(
         phase6,
         "replay_frame",
-        lambda st: dev[dev["target_time"] >= "2024-02-01"].reset_index(drop=True),
+        lambda st: dev[dev["target_time"] >= "2023-08-01"].reset_index(drop=True),
     )
     hold = hold.rename(columns={"pred": "winner_static", "snaive": "seasonal_naive"})
     hold.to_parquet(phase1.work_dir(s) / "holdout_predictions.parquet")
@@ -170,4 +171,6 @@ def test_monitor_replay_keeps_the_frozen_thresholds_and_flags_a_shifted_period(
     assert pd.to_datetime(tl["window"]).min() >= pd.Timestamp(
         "2024-06-03"
     )  # stand-in holdout weeks only
-    assert res["alert_rate_2026"]["feature_drift"] == 1.0  # every shifted week alerts
+    assert (
+        res["alert_rate_2026"]["feature_drift"] == expected
+    )  # no shift: no alert; shifted: every week

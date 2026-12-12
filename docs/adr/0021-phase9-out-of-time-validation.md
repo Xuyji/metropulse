@@ -123,3 +123,9 @@ intervals. Multi-period policies run only if one was adopted.
      already observed.
    - **Months are paired by position.** The 2025 reference and 2026 are compared month by month
      by position in the period (month 1 = January in both years), not by calendar month.
+2. **Code review fixes, before any 2026 value existed (2026-12-12).**
+   - **The freeze covers the code.** It records the git tree hash of `src/`. The holdout refuses
+     if that hash changed or `src/` has uncommitted edits. HEAD itself may move, because the
+     freeze's own outputs are committed afterwards.
+   - **The monitor replay ends on Monday 2026-10-19**, the last week with seven days of targets;
+     the week of 10-26 has six.
