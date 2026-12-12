@@ -89,6 +89,12 @@ def test_phase1_stages_run_in_order_and_holdout_runs_once(
     assert {"bottom_up", "wls_structural", "mint_shrink"} <= set(hier["method"])
     assert summary["winner"] in {"lgb_incumbent", *phase1.CANDIDATES}
     assert summary["feature_stability"]["mean_top5_jaccard"] >= 0
+    sens = phase1.run_block_sensitivity(s)  # longer bootstrap blocks; ratios do not change
+    assert set(sens["block_days"]) == set(phase1.SENSITIVITY_BLOCKS)
+    assert len(sens) == len(phase1.SENSITIVITY_BLOCKS) * len(phase1.CANDIDATES)
+    base = comps[comps["slice"] == "all zones"].set_index("candidate")["ratio"]
+    for _, row in sens.iterrows():
+        assert row["ratio"] == pytest.approx(base[row["candidate"]])
     drift = phase1.run_drift(s, df, summary["winner"])
     assert drift["adopted_cadence"] in {"static", "quarterly", "monthly", "triggered"}
     with pytest.raises(RuntimeError, match="Phase 2 decision"):

@@ -564,6 +564,32 @@ def plan_trigger_origins(
     return origins
 
 
+SENSITIVITY_BLOCKS = (7, 14, 28)  # days; 28 = a whole fold, so folds are resampled as clusters
+
+
+def run_block_sensitivity(settings: Settings) -> pd.DataFrame:
+    """Post-result sensitivity check (Phase 10 audit finding 9), not part of the adoption rule:
+    the all-zone comparisons against the incumbent with longer bootstrap blocks. Each 28-day fold
+    offers only four 7-day blocks; 14-day blocks keep more dependence, and 28-day blocks resample
+    whole folds (four clusters). Reads the cached selection predictions; fits nothing."""
+    r = _research(settings)
+    frames = [pd.read_parquet(work_dir(settings) / f"select_{f.name}.parquet")
+              for f in dev_folds(r, "selection")]  # fmt: skip
+    p = pd.concat(frames, ignore_index=True)
+    cands = [c for c in CANDIDATES if c in p]
+    alpha = 0.05 / (len(CANDIDATES) * 3)  # the selection family (ADR-0013)
+    reps = max(r.bootstrap_reps, math.ceil(20 / (alpha / 2)))
+    rows = [{"block_days": b, "candidate": c,
+             **compare(p, c, "lgb_incumbent", b, reps, settings.seed, alpha)}
+            for b in SENSITIVITY_BLOCKS for c in cands]  # fmt: skip
+    out = pd.DataFrame(rows)
+    out["passes_condition_1"] = out["fw_ci_high"] < 1
+    out.to_csv(out_dir(settings) / "select_block_sensitivity.csv", index=False)
+    log("phase1.block_sensitivity", passing={b: out.loc[(out["block_days"] == b) & out["passes_condition_1"], "candidate"].tolist()
+                                              for b in SENSITIVITY_BLOCKS})  # fmt: skip
+    return out
+
+
 def run_select(settings: Settings, df: pd.DataFrame, geo: dict[str, Any]) -> dict[str, Any]:
     r = _research(settings)
     run_info = run_metadata(settings)

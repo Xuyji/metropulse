@@ -79,11 +79,14 @@ point-in-time check compares truncated and full panels mechanically.
    development frame that reaches past `dev_end`, but a keyed cache (as the warehouse, Phase 3,
    Phase 5 and Phase 9 now use) is the durable fix. Phase 4's cache was not changed while its
    prediction run was in progress.
-9. **Phase 1 bootstrap intervals rest on few blocks** — *open, disclosed here*. Each selection
-   fold is 28 days, so the 7-day block bootstrap draws from 4 blocks per fold (16 in total).
-   Percentile intervals from so few blocks tend to be too narrow, so the Phase 1 adoption of
-   `lgb_flow` (ratio 0.992, simultaneous interval 0.985–0.998) is less certain than its
-   interval suggests. The single scoring of 2026 is the check on that choice.
+9. **Phase 1 bootstrap intervals rest on few blocks** — *checked: the decision is robust*.
+   Each 28-day selection fold offers four 7-day blocks (16 in total), and intervals from so few
+   blocks can be too narrow. Recomputed with 14-day blocks and with whole folds resampled as
+   clusters (`phase1 --stage sensitivity`, `phase1/select_block_sensitivity.csv`): `lgb_flow`'s
+   simultaneous interval is 0.985–0.998, 0.988–0.997 and 0.988–0.996, and the same two
+   candidates pass at every block length. Longer blocks also mean fewer independent units, so
+   this shows the decision does not depend on the block length, not that the intervals are
+   right. The single scoring of 2026 remains the real check.
 10. **README and research report describe only the original study** — *open, planned*. The
    results of Phases 1–9 are in each phase's report and the dashboard, not yet in the README or
    research report; this was scheduled for after the holdout. The README still lists "repeat

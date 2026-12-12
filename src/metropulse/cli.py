@@ -23,6 +23,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("sources", help="list the TLC files this profile needs")
     sub.add_parser("ingest", help="download + verify bronze files, write the source manifest")
     sub.add_parser("lineage", help="write docs/lineage.md from the lineage registry (ADR-0019)")
+    sub.add_parser("provenance", help="write docs/provenance.md from every result's run metadata")
     sub.add_parser("pit", help="point-in-time feature validation on the real panel (ADR-0019 E7)")
     wh = sub.add_parser(
         "warehouse", help="build silver/gold tables and data-quality counts in DuckDB"
@@ -63,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     p1.add_argument(
         "--stage",
         required=True,
-        choices=["features", "hpo", "select", "drift", "holdout", "report"],
+        choices=["features", "hpo", "select", "sensitivity", "drift", "holdout", "report"],
     )
     p1.add_argument("--family", choices=["lightgbm", "xgboost", "catboost"], help="for --stage hpo")
     p4 = sub.add_parser(
@@ -125,6 +126,10 @@ def main(argv: list[str] | None = None) -> int:
         from metropulse import lineage
 
         print(lineage.write(Path(__file__).parents[2] / "docs" / "lineage.md"))
+    elif args.command == "provenance":
+        from metropulse import provenance
+
+        print(provenance.write())
     elif args.command == "pit":
         import pandas as pd
 
@@ -182,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.stage == "holdout":
             print(json.dumps(phase1.run_holdout(settings, geo), default=str))
+            return 0
+        if args.stage == "sensitivity":
+            print(phase1.run_block_sensitivity(settings).to_string(index=False))
             return 0
         frame = phase1.dev_frame(settings, geo)
         if args.stage == "hpo":

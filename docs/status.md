@@ -92,7 +92,7 @@ computational cost and complexity.
 | 5 | Push: CI, Docker build, public site on current code | 2 | 3 | 1 | 1 | **P1** (gated on the owner) |
 | 6 | Phase 7 benchmarks on an idle machine | 2 | 3 | 1 | 1 | P2 |
 | 7 | Remaining screenshots | 1 | 3 | 1 | 1 | P2 |
-| 8 | Phase 1 interval sensitivity (few bootstrap blocks) from cached predictions | 3 | 1 | 1 | 2 | P2 |
+| 8 | Phase 1 interval sensitivity (few bootstrap blocks) from cached predictions | 3 | 1 | 1 | 2 | **Done**: decision robust at 7, 14 and 28-day blocks |
 | 9 | Service-level analytics study (wait times with uncertainty) | 2 | 2 | 1 | 2 | P3 |
 | 10 | Keys for the remaining resume caches | 2 | 1 | 1 | 1 | P3 |
 | 11 | End-to-end test of the full Phase 6 monitor run | 2 | 1 | 1 | 2 | P3 |
