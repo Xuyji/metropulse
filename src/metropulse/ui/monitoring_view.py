@@ -18,8 +18,11 @@ FAMILY_LABELS = {"feature_drift": "Feature drift", "feature_missingness": "Featu
 
 def _calibration_line(fig: go.Figure, x: Any) -> None:
     fig.add_vline(x=x, line_dash="dot", line_color=TEXT2)
-    fig.add_annotation(x=x, y=1.02, yref="paper", text="calibration | evaluation", showarrow=False,
-                       font=dict(color=TEXT2, size=11))  # fmt: skip
+    # one label on each side of the line, above the plot, so neither collides with the bars
+    for text, anchor in (("← calibration", "right"), ("evaluation →", "left")):
+        fig.add_annotation(x=x, y=1.0, yref="paper", yanchor="bottom", xanchor=anchor, xshift=-4 if anchor == "right" else 4,
+                           text=text, showarrow=False, font=dict(color=TEXT2, size=11))  # fmt: skip
+    fig.update_layout(margin=dict(t=max(fig.layout.margin.t or 0, 28)))
 
 
 def render() -> None:
