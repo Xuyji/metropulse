@@ -1,5 +1,8 @@
 # Implementation roadmap
 
+> **Historical plan (2026-12-06).** Current status, gap analysis and roadmap:
+> [status.md](status.md). The phase numbers below are the original project's, not Phases 1–11.
+
 Each phase ends only when every acceptance criterion is met with evidence (a command and the
 artifact it produced). Phases run on `small` first, then `pilot`/`study`. Phases 9–10 are
 gated on 3–8.
