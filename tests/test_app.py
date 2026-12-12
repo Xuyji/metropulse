@@ -102,3 +102,25 @@ def test_side_by_side_maps_share_one_colour_scale(monkeypatch: pytest.MonkeyPatc
     pred = [e for lab, e in calls if lab == "Predicted trips"]
     act = [e for lab, e in calls if lab == "Actual trips"]
     assert pred and act and pred[0] is not None and pred[0] == act[0]
+
+
+def test_phase_sections_render_from_the_committed_results(
+    api_store: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Phase 10 audit: the dashboard's Phase 1-3 sections against the real committed results
+    (reports/generated/actual/extended), not a fixture."""
+    import json
+
+    reports = Path(__file__).parents[1] / "reports" / "generated"
+    monkeypatch.setattr(api_store, "reports", reports)
+    monkeypatch.setattr(api_store, "monitoring_profile", "extended")
+    p1 = json.loads(
+        (reports / "actual" / "extended" / "phase1" / "select_summary.json").read_text("utf-8")
+    )
+    at = AppTest.from_file(str(VIEWS / "forecasting.py"), default_timeout=180).run()
+    assert not at.exception and not at.error, [e.value for e in [*at.exception, *at.error]]
+    text = " ".join(m.value for m in at.markdown)
+    assert f"Adopted model: `{p1['winner']}`" in text and "Adopted groups:" in text
+    at = AppTest.from_file(str(VIEWS / "policy.py"), default_timeout=180).run()
+    assert not at.exception and not at.error, [e.value for e in [*at.exception, *at.error]]
+    assert any("difference-in-differences association" in h.value for h in at.header)
