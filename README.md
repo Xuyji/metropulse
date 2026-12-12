@@ -336,8 +336,8 @@ previous 8 weeks and sizes the fleet for its own mean hour, so compare policies 
 
 - **Public static page:** `site/index.html`. It is built by `metropulse --profile study site` from
   committed result files: inline SVG, no external scripts, 0.6 MB, no data download.
-  `.github/workflows/pages.yml` publishes it with GitHub Pages; this needs Settings > Pages >
-  Source: GitHub Actions on the repository.
+  `.github/workflows/jekyll-gh-pages.yml` publishes the repository with GitHub Pages, so the page
+  is at https://xuyji.github.io/metropulse/site/index.html.
 - **Full local app:** six Streamlit pages read everything through the API. Every panel names its source file and
 provenance class: historical observation, forecast, evaluation metric, or simulated scenario.
 
