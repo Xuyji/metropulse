@@ -1,0 +1,155 @@
+{
+  "rule": "ADR-0014: simultaneous all-zone interval vs base entirely below 1 (below 0.99 if fit time > 3x base); neither the low-volume nor the near-holiday interval entirely above 1",
+  "family_size": 8,
+  "groups_tested": [
+    "weather_obs",
+    "weather_fcst",
+    "calendar_ext",
+    "sports",
+    "transit",
+    "congestion",
+    "airport",
+    "permitted_events"
+  ],
+  "unavailable": {
+    "concerts": "no free source lists historical concerts with timestamps",
+    "road_closures": "NYC DOT closure datasets hold current closures only (no history before the snapshot); the permit dataset was not usable from the API"
+  },
+  "decisions": [
+    {
+      "candidate": "weather_obs",
+      "passes": false,
+      "fit_time_ratio": 0.5722263031257225,
+      "mae": 12.85539764253236
+    },
+    {
+      "candidate": "weather_fcst",
+      "passes": false,
+      "fit_time_ratio": 0.9158060704332254,
+      "mae": 12.389448015981575
+    },
+    {
+      "candidate": "calendar_ext",
+      "passes": false,
+      "fit_time_ratio": 0.8175583670514575,
+      "mae": 11.929288134502324
+    },
+    {
+      "candidate": "sports",
+      "passes": false,
+      "fit_time_ratio": 1.1475414796310908,
+      "mae": 11.852929417740352
+    },
+    {
+      "candidate": "transit",
+      "passes": false,
+      "fit_time_ratio": 1.4258467213888777,
+      "mae": 12.024441632163782
+    },
+    {
+      "candidate": "congestion",
+      "passes": false,
+      "fit_time_ratio": 1.1019565661029038,
+      "mae": 12.451091067788708
+    },
+    {
+      "candidate": "airport",
+      "passes": false,
+      "fit_time_ratio": 1.2577185514490006,
+      "mae": 12.09116818319582
+    },
+    {
+      "candidate": "permitted_events",
+      "passes": false,
+      "fit_time_ratio": 1.0211469280188576,
+      "mae": 11.886624339385557
+    }
+  ],
+  "combined": null,
+  "adopted": [],
+  "adopted_columns": [],
+  "sources": {
+    "weather_obs": {
+      "rows": 34421,
+      "first": "2022-12-31 21:00:00",
+      "last": "2026-12-05 15:00:00",
+      "bytes": 208992797,
+      "files": 12,
+      "sha256": "c3437d1cec87b816ead1a9563fd801d9e2256dcd784717ea8cfe92d88b61568c"
+    },
+    "weather_fcst": {
+      "rows": 33600,
+      "first": "2022-12-30 06:00:00",
+      "last": "2026-10-30 05:00:00",
+      "bytes": 1294930,
+      "files": 1,
+      "sha256": "23c10c26f7f706c992fcc1e7239bab63ef81d2c1847beaa92a55639034433d1c"
+    },
+    "sports": {
+      "rows": 2167,
+      "first": "2021-09-14 19:00:00",
+      "last": "2027-08-27 15:10:00",
+      "bytes": 97314172,
+      "files": 96,
+      "sha256": "7b2ad41874137b1b234453d6fc14caea14fac01835472cedade7ce876d065ebf"
+    },
+    "transit": {
+      "rows": 86393,
+      "first": "2023-01-01 00:27:00",
+      "last": "2026-08-12 01:08:00",
+      "bytes": 27773813,
+      "files": 4,
+      "sha256": "66a6d904829137e0629d6d4e65dc5f59e8f726f27d9098c37c8f3c817c9caa99"
+    },
+    "congestion": {
+      "rows": 16630,
+      "first": "2025-01-05 02:00:00",
+      "last": "2026-11-29 01:00:00",
+      "bytes": 978259,
+      "files": 1,
+      "sha256": "04d5279146a7dc0ddde0c89df59a27f88919aea1a9af16fe27306d69f2cd9b75"
+    },
+    "airport": {
+      "rows": 65712,
+      "first": "2022-12-02 00:00:00",
+      "last": "2026-08-31 23:00:00",
+      "bytes": 1320852318,
+      "files": 45,
+      "sha256": "bb105f803cbe9dd20e024f48ccbe3230a46a77b3c20c06cb8df481ed8c2600f1"
+    },
+    "permitted_events": {
+      "rows": 14227,
+      "first": "2022-12-25 11:00:00",
+      "last": "2026-12-26 00:30:00",
+      "bytes": 3332881,
+      "files": 2,
+      "sha256": "4af0f8da673a6ecb31fa959541a4b2ef07a28619e7c9ccb591e2ef6bcaa5974a",
+      "end_imputed": 2
+    }
+  },
+  "external_data_sha256": "aa545e87109b6b081d7f635e316bf593722990ecd68209610bc1edb5d292455a",
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "e72ec6525a1ef7fd8c75bc83d1cb8535d75d679f",
+    "dirty": true,
+    "config_sha256": "c6ee15111a71",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "046e8230ab9282212793bf30249dd857eacdb044b7bcf486813bbda527df2193",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-11T02:09:37+00:00"
+  },
+  "test_period_used": false
+}

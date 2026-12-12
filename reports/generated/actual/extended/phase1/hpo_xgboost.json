@@ -1,0 +1,47 @@
+{
+  "family": "xgboost",
+  "best_value_mae": 12.110427572708083,
+  "best_trial": 24,
+  "best_params": {
+    "objective": "reg:tweedie",
+    "eta": 0.04288564602679793,
+    "max_depth": 12,
+    "min_child_weight": 52.10238982892226,
+    "subsample": 0.8653945281969277,
+    "colsample_bytree": 0.7781662322931434,
+    "lambda": 0.05187971708038137,
+    "max_bin": 256,
+    "tweedie_variance_power": 1.452063703256259
+  },
+  "trials_finished": 30,
+  "pruned": 13,
+  "sample_fraction": 0.25,
+  "folds": [
+    "tuning_2024-03-01",
+    "tuning_2024-06-01",
+    "tuning_2024-09-01"
+  ],
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "38ddfe4d0b6e1e4a8ee73964953dd8968db68da6",
+    "dirty": true,
+    "config_sha256": "a84b304f2692",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "046e8230ab9282212793bf30249dd857eacdb044b7bcf486813bbda527df2193",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-09T05:38:49+00:00"
+  }
+}

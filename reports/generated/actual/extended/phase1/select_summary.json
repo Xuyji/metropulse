@@ -1,0 +1,156 @@
+{
+  "rule": "a candidate replaces the incumbent only if (1) its simultaneous interval for the all-zone MAE ratio lies entirely below 1, (2) neither its low-volume nor its near-holiday interval lies entirely above 1, and (3) if its fit time exceeds 3x the incumbent's, its all-zone simultaneous interval lies entirely below 0.99; among passing candidates the lowest all-zone MAE wins",
+  "family_size": 33,
+  "winner": "lgb_flow",
+  "decisions": [
+    {
+      "candidate": "lgb_optuna",
+      "passes": false,
+      "fit_time_ratio": 0.9540242444419584,
+      "mae": 11.900648153872474
+    },
+    {
+      "candidate": "xgb_optuna",
+      "passes": false,
+      "fit_time_ratio": 3.5315053528344085,
+      "mae": 11.886060439950667
+    },
+    {
+      "candidate": "cat_optuna",
+      "passes": false,
+      "fit_time_ratio": 12.703426305624967,
+      "mae": 12.58978283638605
+    },
+    {
+      "candidate": "lgb_knn",
+      "passes": true,
+      "fit_time_ratio": 1.1098146127605342,
+      "mae": 11.809331892996909
+    },
+    {
+      "candidate": "lgb_flow",
+      "passes": true,
+      "fit_time_ratio": 1.0949153911946854,
+      "mae": 11.776593594101232
+    },
+    {
+      "candidate": "lgb_selected",
+      "passes": false,
+      "fit_time_ratio": 1.8779872056472517,
+      "mae": 12.153081761302403
+    },
+    {
+      "candidate": "hurdle",
+      "passes": false,
+      "fit_time_ratio": 1.1633879942448986,
+      "mae": 11.86971972876491
+    },
+    {
+      "candidate": "zip_glm",
+      "passes": false,
+      "fit_time_ratio": 1.0808813320503055,
+      "mae": 11.882819727195804
+    },
+    {
+      "candidate": "ens_mean",
+      "passes": false,
+      "fit_time_ratio": 17.188955902901334,
+      "mae": 11.90239847363326
+    },
+    {
+      "candidate": "ens_stack",
+      "passes": false,
+      "fit_time_ratio": 17.188955902901334,
+      "mae": 11.842697800213521
+    },
+    {
+      "candidate": "mint_zone",
+      "passes": false,
+      "fit_time_ratio": 1.058564008894483,
+      "mae": 12.172462008596836
+    }
+  ],
+  "features_kept": {
+    "fold1": [
+      "zone",
+      "horizon",
+      "target_hour",
+      "target_dow",
+      "y_origin",
+      "y_origin_lag1",
+      "y_roll24",
+      "y_roll168",
+      "y_same_hour_last_week",
+      "y_same_hour_4wk_mean",
+      "city_origin"
+    ],
+    "fold2": [
+      "zone",
+      "horizon",
+      "target_hour",
+      "target_dow",
+      "y_origin",
+      "y_origin_lag1",
+      "y_roll24",
+      "y_roll168",
+      "y_same_hour_last_week",
+      "y_same_hour_4wk_mean",
+      "city_origin"
+    ],
+    "fold3": [
+      "zone",
+      "horizon",
+      "target_hour",
+      "target_dow",
+      "y_origin",
+      "y_origin_lag1",
+      "y_roll24",
+      "y_roll168",
+      "y_same_hour_last_week",
+      "y_same_hour_4wk_mean",
+      "city_origin"
+    ],
+    "fold4": [
+      "zone",
+      "horizon",
+      "target_hour",
+      "target_dow",
+      "y_origin",
+      "y_origin_lag1",
+      "y_roll24",
+      "y_roll168",
+      "y_same_hour_last_week",
+      "y_same_hour_4wk_mean",
+      "city_origin"
+    ]
+  },
+  "feature_stability": {
+    "mean_kendall_tau": 0.923809523809524,
+    "min_kendall_tau": 0.8666666666666667,
+    "mean_top5_jaccard": 0.7777777777777777
+  },
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "a3e6766b11133c97a6310c1fd4ec0f5ce191826e",
+    "dirty": true,
+    "config_sha256": "c6ee15111a71",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "046e8230ab9282212793bf30249dd857eacdb044b7bcf486813bbda527df2193",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-11T02:07:46+00:00"
+  },
+  "test_period_used": false
+}

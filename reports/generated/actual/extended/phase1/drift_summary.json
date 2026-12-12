@@ -1,0 +1,77 @@
+{
+  "rule": "a more frequent retraining cadence is adopted only if its simultaneous interval vs static lies entirely below 1",
+  "recipe": "lgb_flow",
+  "adopted_cadence": "monthly",
+  "trigger_origins": [
+    "2025-01-01"
+  ],
+  "trigger_ratio": 1.15,
+  "comparisons": [
+    {
+      "cadence": "quarterly",
+      "ratio": 0.9913090063750672,
+      "ci_low": 0.9815763458538486,
+      "ci_high": 0.9983920073090846,
+      "days": 365.0,
+      "better_with_95pct_confidence": 1.0,
+      "worse_with_95pct_confidence": 0.0,
+      "family_alpha": 0.016666666666666666,
+      "fw_ci_low": 0.9789845146426716,
+      "fw_ci_high": 0.9995031490523023,
+      "better_familywise": 1.0,
+      "worse_familywise": 0.0
+    },
+    {
+      "cadence": "monthly",
+      "ratio": 0.9912675758437317,
+      "ci_low": 0.9831307955523806,
+      "ci_high": 0.9975911167141267,
+      "days": 365.0,
+      "better_with_95pct_confidence": 1.0,
+      "worse_with_95pct_confidence": 0.0,
+      "family_alpha": 0.016666666666666666,
+      "fw_ci_low": 0.9808557811082684,
+      "fw_ci_high": 0.9986383619475473,
+      "better_familywise": 1.0,
+      "worse_familywise": 0.0
+    },
+    {
+      "cadence": "triggered",
+      "ratio": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0,
+      "days": 365.0,
+      "better_with_95pct_confidence": 0.0,
+      "worse_with_95pct_confidence": 0.0,
+      "family_alpha": 0.016666666666666666,
+      "fw_ci_low": 1.0,
+      "fw_ci_high": 1.0,
+      "better_familywise": 0.0,
+      "worse_familywise": 0.0
+    }
+  ],
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "fd94daa788ea0fc34acd0a10bea230c2d7885e97",
+    "dirty": true,
+    "config_sha256": "c6ee15111a71",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "046e8230ab9282212793bf30249dd857eacdb044b7bcf486813bbda527df2193",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-11T00:10:50+00:00"
+  },
+  "test_period_used": false
+}

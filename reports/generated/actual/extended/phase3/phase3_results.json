@@ -1,0 +1,460 @@
+{
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "c544e54c1e611b3ead622d507f5f5ef7543084fa",
+    "dirty": true,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-12T00:22:06+00:00"
+  },
+  "period": [
+    "2023-01-01",
+    "2025-12-31"
+  ],
+  "policy_start": "2025-01-05",
+  "sample": {
+    "treated_zones": 38,
+    "control_zones": 187,
+    "zone_days": 246598,
+    "min_daily_pre": 20
+  },
+  "primary": {
+    "coef": -0.1546133217971207,
+    "se": 0.007909707356700284,
+    "ci_low": -0.17011606334450477,
+    "ci_high": -0.13911058024973663,
+    "p": 4.3504761717460004e-85,
+    "pct": -14.32536014007727,
+    "treated_zones": 38,
+    "control_zones": 187,
+    "obs": 246598,
+    "clusters": [
+      "zone"
+    ],
+    "wild_p": 0.0001
+  },
+  "primary_two_way": {
+    "coef": -0.1546133217971207,
+    "se": 0.00972089402724936,
+    "ci_low": -0.17366592398805997,
+    "ci_high": -0.13556071960618143,
+    "p": 5.82633369838774e-57,
+    "pct": -14.32536014007727,
+    "treated_zones": 38,
+    "control_zones": 187,
+    "obs": 246598,
+    "clusters": [
+      "zone",
+      "date"
+    ]
+  },
+  "parallel_trends": {
+    "wild_bootstrap_p": 0.0001,
+    "analytic": {
+      "chi2": 844.0547762950871,
+      "df": 12,
+      "p_chi2": 5.86839964766873e-173,
+      "F": 70.33789802459059,
+      "p_F": 5.539233887054294e-69
+    },
+    "max_abs_pre": 0.12145508017880492
+  },
+  "breakdown_m": 1.1453665013018761,
+  "synthetic_control": {
+    "rmspe_ratio": 1.9803509615619375,
+    "p_value": 0.25133689839572193,
+    "pre_rmspe": 0.058321196445816494,
+    "post_mean_gap": -0.1009048844323284,
+    "weeks_dropped_incomplete": 0,
+    "donors": 186,
+    "post_mean_gap_pct": -9.598098492151815,
+    "treated_series": "mean weekly trips per toll-zone zone (ADR-0015 amendment 8)"
+  },
+  "synthetic_control_as_registered": {
+    "rmspe_ratio": 0.9743988661578468,
+    "p_value": 0.9411764705882353,
+    "pre_rmspe": 3.1620134619451585,
+    "post_mean_gap": 3.0796931298285593,
+    "weeks_dropped_incomplete": 0,
+    "donors": 186,
+    "post_mean_gap_pct": 2075.1726415905478,
+    "treated_series": "sum over toll-zone zones (as registered)",
+    "note": "outside the donors' convex hull: the pre-period fit failed, so this estimate is not interpretable"
+  },
+  "its": {
+    "coef": 0.005541874403462654,
+    "se": 0.040550544128383846,
+    "ci_low": -0.07393573164167185,
+    "ci_high": 0.08501948044859715,
+    "p": 0.8912949274169171
+  },
+  "dr_did": {
+    "att": -0.06607333340528307,
+    "se": 0.02204195813853351,
+    "ci_low": -0.10927477750554829,
+    "ci_high": -0.022871889305017858,
+    "treated_share_ps_above_trim": 1.0,
+    "treated_share_trimmed": 1.0,
+    "supported": false,
+    "naive_did": -0.10595722731001438,
+    "bootstrap_reps_used": 999,
+    "pct": -6.393778285535495,
+    "zones": 225
+  },
+  "checks": {
+    "anticipation_window_dropped": {
+      "coef": -0.15876112707047813,
+      "se": 0.008205060015376471,
+      "ci_low": -0.17484274919160567,
+      "ci_high": -0.14267950494935058,
+      "p": 2.0713844113957612e-83,
+      "pct": -14.679985895368816,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 234898,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "placebo_date_2024_01_07": {
+      "coef": -0.0976571717471809,
+      "se": 0.008039288286629429,
+      "ci_low": -0.1134138872503093,
+      "ci_high": -0.0819004562440525,
+      "p": 5.91540782362556e-34,
+      "pct": -9.304021810062386,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 153673,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "placebo_geography_downtown_brooklyn": {
+      "coef": -0.0373919495057573,
+      "se": 0.006141067867526782,
+      "ci_low": -0.04942822135272598,
+      "ci_high": -0.025355677658788614,
+      "p": 1.137351981414437e-09,
+      "pct": -3.670150302348544,
+      "treated_zones": 4,
+      "control_zones": 183,
+      "obs": 204950,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.036
+    },
+    "spillover_manhattan_north": {
+      "coef": -0.06570513120032133,
+      "se": 0.010831297456765157,
+      "ci_low": -0.08693408412142131,
+      "ci_high": -0.04447617827922134,
+      "p": 1.3094835099114638e-09,
+      "pct": -6.359305922291473,
+      "treated_zones": 28,
+      "control_zones": 187,
+      "obs": 235638,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "spillover_airports": {
+      "coef": -0.09662805833965225,
+      "se": 0.053186518616323286,
+      "ci_low": -0.200871719290715,
+      "ci_high": 0.007615602611410491,
+      "p": 0.06925122386807099,
+      "pct": -9.210637319524322,
+      "treated_zones": 2,
+      "control_zones": 187,
+      "obs": 207142,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.169
+    },
+    "controls_without_river_adjacent": {
+      "coef": -0.15676596973035334,
+      "se": 0.007929832716039927,
+      "ci_low": -0.17230815625721904,
+      "ci_high": -0.14122378320348764,
+      "p": 5.490434459029947e-87,
+      "pct": -14.509589115299365,
+      "treated_zones": 38,
+      "control_zones": 170,
+      "obs": 227966,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "weekends_only": {
+      "coef": -0.16703634379975363,
+      "se": 0.007688452783665534,
+      "ci_low": -0.18210543435257479,
+      "ci_high": -0.15196725324693247,
+      "p": 1.1750910462922438e-104,
+      "pct": -15.383114221318394,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 70425,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "weekdays_only": {
+      "coef": -0.14934139235765193,
+      "se": 0.008419820079087863,
+      "ci_low": -0.16584393646897133,
+      "ci_high": -0.13283884824633252,
+      "p": 2.1766676454464813e-70,
+      "pct": -13.872496801077197,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 176173,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "overnight_0_5h": {
+      "coef": -0.1367940343191228,
+      "se": 0.012621521926326533,
+      "ci_low": -0.1615317627248054,
+      "ci_high": -0.11205630591344018,
+      "p": 2.269982532645756e-27,
+      "pct": -12.785015942999056,
+      "treated_zones": 37,
+      "control_zones": 181,
+      "obs": 238494,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "levels": {
+      "coef": -370.35281947904525,
+      "se": 31.86833077132339,
+      "ci_low": -432.81360003824864,
+      "ci_high": -307.89203891984187,
+      "p": 3.2104735220433563e-31,
+      "pct": NaN,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 246598,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001,
+      "pct_of_treated_pre_mean": -8.068807896809455
+    },
+    "january_dropped": {
+      "coef": -0.15157458280329644,
+      "se": 0.007981848820560897,
+      "ci_low": -0.16721871902163932,
+      "ci_high": -0.13593044658495357,
+      "p": 2.0668635423192683e-80,
+      "pct": -14.064621313169887,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 225673,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "weekly_aggregation": {
+      "coef": -0.1533818188768033,
+      "se": 0.008079310840472255,
+      "ci_low": -0.16921697714403294,
+      "ci_high": -0.13754666060957366,
+      "p": 2.290298972339661e-80,
+      "pct": -14.219786577159846,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 35098,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "volume_weighted": {
+      "coef": -0.13789416960249637,
+      "se": 0.00677212146317563,
+      "ci_low": -0.1511672837692513,
+      "ci_high": -0.12462105543574144,
+      "p": 3.6318672375964615e-92,
+      "pct": -12.880911465503273,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 246598,
+      "clusters": [
+        "zone"
+      ]
+    },
+    "controls_without_bronx": {
+      "coef": -0.15466133645517002,
+      "se": 0.008186248997932176,
+      "ci_low": -0.1707060896595942,
+      "ci_high": -0.13861658325074586,
+      "p": 1.3067266690430758e-79,
+      "pct": -14.329473679857749,
+      "treated_zones": 38,
+      "control_zones": 145,
+      "obs": 200566,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "controls_without_brooklyn": {
+      "coef": -0.16662275493397982,
+      "se": 0.007910737442653857,
+      "ci_low": -0.18212751541273386,
+      "ci_high": -0.15111799445522578,
+      "p": 1.7432655753591834e-98,
+      "pct": -15.34811038140362,
+      "treated_zones": 38,
+      "control_zones": 126,
+      "obs": 179742,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "controls_without_queens": {
+      "coef": -0.14558606079337094,
+      "se": 0.0081618893679142,
+      "ci_low": -0.16158307000028316,
+      "ci_high": -0.12958905158645873,
+      "p": 3.628149189681875e-71,
+      "pct": -13.548451401624332,
+      "treated_zones": 38,
+      "control_zones": 121,
+      "obs": 174264,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "controls_without_staten_island": {
+      "coef": -0.15208208458664574,
+      "se": 0.007952479079179429,
+      "ci_low": -0.16766865716964569,
+      "ci_high": -0.1364955120036458,
+      "p": 1.5983418782030647e-81,
+      "pct": -14.108222606303416,
+      "treated_zones": 38,
+      "control_zones": 169,
+      "obs": 226870,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    }
+  },
+  "secondary": {
+    "wait_minutes_median": {
+      "coef": -0.05305679282883118,
+      "se": 0.002501482386365058,
+      "ci_low": -0.057959608214068,
+      "ci_high": -0.04815397744359436,
+      "p": 7.698290340284372e-100,
+      "pct": -5.1673847171982095,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 246598,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.0001
+    },
+    "duration_median": {
+      "coef": 0.014789135953090178,
+      "se": 0.0024726698164920075,
+      "ci_low": 0.00994279216710658,
+      "ci_high": 0.01963547973907378,
+      "p": 2.217180342802099e-09,
+      "pct": 1.4899036333071034,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 246598,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.0001
+    },
+    "speed_within_group": {
+      "coef": 0.016846551921402504,
+      "se": 0.0016680710256414305,
+      "ci_low": 0.013577192787490512,
+      "ci_high": 0.020115911055314496,
+      "p": 5.556917578792129e-24,
+      "pct": 1.6989255304273994,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 246537,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.0001
+    }
+  },
+  "descriptive": {
+    "toll_zone_share_pct": {
+      "2023": 36.327584591234306,
+      "2024": 34.624342215347205,
+      "2025": 32.74833832024655
+    },
+    "mta_speed_change_2025_vs_2024_pct": {
+      "CBD": 3.0691052791446736,
+      "CBD Adjacent": -1.0989746235533935,
+      "Greater NYC": -0.8887382627428275
+    },
+    "mta_speed_months_compared": [
+      "2025-01-01",
+      "2025-02-01",
+      "2025-03-01",
+      "2025-04-01",
+      "2025-05-01",
+      "2025-06-01",
+      "2025-07-01",
+      "2025-08-01"
+    ]
+  },
+  "language": {
+    "conditions": {
+      "parallel_trends_not_rejected": false,
+      "anticipation_clean": true,
+      "placebo_date_clean": false,
+      "placebo_geography_clean": false,
+      "weekend_sign_agrees": true
+    },
+    "label": "difference-in-differences association",
+    "failed": [
+      "parallel_trends_not_rejected",
+      "placebo_date_clean",
+      "placebo_geography_clean"
+    ]
+  }
+}
