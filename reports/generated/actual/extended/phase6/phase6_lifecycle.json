@@ -1,0 +1,876 @@
+{
+  "provenance": "evaluation",
+  "replay": "historical replay of public data, not a live feed",
+  "challenger": "lgb_flow",
+  "challenger_note": "Fitted without the Phase 2 external columns (the 2025 replay uses the Phase 1 frame only).",
+  "retrain_events": [
+    {
+      "alarm": "2025-01-08",
+      "refit_origin": "2025-02-01"
+    },
+    {
+      "alarm": "2025-12-04",
+      "refit_origin": null,
+      "note": "no month left in 2025"
+    }
+  ],
+  "retrain_backtest": [
+    {
+      "policy": "triggered",
+      "vs": "never",
+      "ratio": 0.9963201404366377,
+      "ci_low": 0.9871893978267066,
+      "ci_high": 1.0029335600990952,
+      "days": 365.0,
+      "better_with_95pct_confidence": 0.0,
+      "worse_with_95pct_confidence": 0.0
+    },
+    {
+      "policy": "monthly",
+      "vs": "never",
+      "ratio": 0.9922479009644904,
+      "ci_low": 0.9853145726192717,
+      "ci_high": 0.9976731141492585,
+      "days": 365.0,
+      "better_with_95pct_confidence": 1.0,
+      "worse_with_95pct_confidence": 0.0
+    },
+    {
+      "policy": "triggered",
+      "vs": "monthly",
+      "ratio": 1.0041040545091493,
+      "ci_low": 0.9999445957598952,
+      "ci_high": 1.0080676492170872,
+      "days": 365.0,
+      "better_with_95pct_confidence": 0.0,
+      "worse_with_95pct_confidence": 0.0
+    }
+  ],
+  "refits": {
+    "triggered": 1,
+    "monthly": 11,
+    "never": 0
+  },
+  "rule_note": "Backtest uses the skill-ratio CUSUM part of the rule; interval coverage is not available for the static model.",
+  "champion_challenger": [
+    {
+      "label": "replay",
+      "promoted_at": "2025-02-03",
+      "rolled_back_at": null,
+      "rollback_delay_days": null,
+      "weeks": [
+        {
+          "week": "2025-01-06",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-01-13",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-01-20",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-01-27",
+          "champion": "lgb_incumbent@2025-01-01",
+          "ratio": 0.9884127559210792,
+          "fw_ci_high": 0.995383135524535,
+          "data_gates": true,
+          "slices_worse": ""
+        },
+        {
+          "week": "2025-02-03",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-02-10",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-02-17",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-02-24",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-03-03",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-03-10",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-03-17",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-03-24",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-03-31",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-04-07",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-04-14",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-04-21",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-04-28",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-05-05",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-05-12",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-05-19",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-05-26",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-06-02",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-06-09",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-06-16",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-06-23",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-06-30",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-07-07",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-07-14",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-07-21",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-07-28",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-08-04",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-08-11",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-08-18",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-08-25",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-09-01",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-09-08",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-09-15",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-09-22",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-09-29",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-10-06",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-10-13",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-10-20",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-10-27",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-11-03",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-11-10",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-11-17",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-11-24",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-12-01",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-12-08",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-12-15",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-12-22",
+          "champion": "lgb_flow@2025-01-01"
+        }
+      ],
+      "events": [
+        {
+          "seq": 1,
+          "kind": "register",
+          "version": "lgb_incumbent@2025-01-01",
+          "at": "2025-01-01",
+          "evidence": {}
+        },
+        {
+          "seq": 2,
+          "kind": "promote",
+          "version": "lgb_incumbent@2025-01-01",
+          "at": "2025-01-01",
+          "evidence": {
+            "reason": "initial champion",
+            "previous_champion": null
+          }
+        },
+        {
+          "seq": 3,
+          "kind": "register",
+          "version": "lgb_flow@2025-01-01",
+          "at": "2025-01-01",
+          "evidence": {}
+        },
+        {
+          "seq": 4,
+          "kind": "promote",
+          "version": "lgb_flow@2025-01-01",
+          "at": "2025-02-03",
+          "evidence": {
+            "week": "2025-01-27",
+            "ratio": 0.9884127559210792,
+            "fw_ci_high": 0.995383135524535,
+            "forced": false,
+            "previous_champion": "lgb_incumbent@2025-01-01"
+          }
+        }
+      ]
+    },
+    {
+      "label": "drill",
+      "promoted_at": "2025-02-03",
+      "rolled_back_at": "2025-03-03",
+      "rollback_delay_days": 28.0,
+      "weeks": [
+        {
+          "week": "2025-01-06",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-01-13",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-01-20",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-01-27",
+          "champion": "lgb_incumbent@2025-01-01",
+          "ratio": 0.9884127559210792,
+          "fw_ci_high": 0.995383135524535,
+          "data_gates": true,
+          "slices_worse": ""
+        },
+        {
+          "week": "2025-02-03",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-02-10",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-02-17",
+          "champion": "lgb_flow@2025-01-01",
+          "alarm": "2025-02-19",
+          "old_vs_new_ci_high": 1.0003022023727504
+        },
+        {
+          "week": "2025-02-24",
+          "champion": "lgb_flow@2025-01-01",
+          "alarm": "2025-02-19",
+          "old_vs_new_ci_high": 0.851231361015225
+        },
+        {
+          "week": "2025-03-03",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-03-10",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-03-17",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-03-24",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-03-31",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-04-07",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-04-14",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-04-21",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-04-28",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-05-05",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-05-12",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-05-19",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-05-26",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-06-02",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-06-09",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-06-16",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-06-23",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-06-30",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-07-07",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-07-14",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-07-21",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-07-28",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-08-04",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-08-11",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-08-18",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-08-25",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-09-01",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-09-08",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-09-15",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-09-22",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-09-29",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-10-06",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-10-13",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-10-20",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-10-27",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-11-03",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-11-10",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-11-17",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-11-24",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-12-01",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-12-08",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-12-15",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-12-22",
+          "champion": "lgb_incumbent@2025-01-01"
+        }
+      ],
+      "events": [
+        {
+          "seq": 1,
+          "kind": "register",
+          "version": "lgb_incumbent@2025-01-01",
+          "at": "2025-01-01",
+          "evidence": {}
+        },
+        {
+          "seq": 2,
+          "kind": "promote",
+          "version": "lgb_incumbent@2025-01-01",
+          "at": "2025-01-01",
+          "evidence": {
+            "reason": "initial champion",
+            "previous_champion": null
+          }
+        },
+        {
+          "seq": 3,
+          "kind": "register",
+          "version": "lgb_flow@2025-01-01",
+          "at": "2025-01-01",
+          "evidence": {}
+        },
+        {
+          "seq": 4,
+          "kind": "promote",
+          "version": "lgb_flow@2025-01-01",
+          "at": "2025-02-03",
+          "evidence": {
+            "week": "2025-01-27",
+            "ratio": 0.9884127559210792,
+            "fw_ci_high": 0.995383135524535,
+            "forced": true,
+            "previous_champion": "lgb_incumbent@2025-01-01"
+          }
+        },
+        {
+          "seq": 5,
+          "kind": "rollback",
+          "version": "lgb_incumbent@2025-01-01",
+          "at": "2025-03-03",
+          "evidence": {
+            "alarm": "2025-02-19",
+            "old_vs_new_ratio": 0.4977972318163869,
+            "old_vs_new_ci_high": 0.851231361015225,
+            "previous_champion": "lgb_flow@2025-01-01"
+          }
+        }
+      ]
+    },
+    {
+      "label": "drill_control",
+      "promoted_at": "2025-02-03",
+      "rolled_back_at": null,
+      "rollback_delay_days": null,
+      "weeks": [
+        {
+          "week": "2025-01-06",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-01-13",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-01-20",
+          "champion": "lgb_incumbent@2025-01-01"
+        },
+        {
+          "week": "2025-01-27",
+          "champion": "lgb_incumbent@2025-01-01",
+          "ratio": 0.9884127559210792,
+          "fw_ci_high": 0.995383135524535,
+          "data_gates": true,
+          "slices_worse": ""
+        },
+        {
+          "week": "2025-02-03",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-02-10",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-02-17",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-02-24",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-03-03",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-03-10",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-03-17",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-03-24",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-03-31",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-04-07",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-04-14",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-04-21",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-04-28",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-05-05",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-05-12",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-05-19",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-05-26",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-06-02",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-06-09",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-06-16",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-06-23",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-06-30",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-07-07",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-07-14",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-07-21",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-07-28",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-08-04",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-08-11",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-08-18",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-08-25",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-09-01",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-09-08",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-09-15",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-09-22",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-09-29",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-10-06",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-10-13",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-10-20",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-10-27",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-11-03",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-11-10",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-11-17",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-11-24",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-12-01",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-12-08",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-12-15",
+          "champion": "lgb_flow@2025-01-01"
+        },
+        {
+          "week": "2025-12-22",
+          "champion": "lgb_flow@2025-01-01"
+        }
+      ],
+      "events": [
+        {
+          "seq": 1,
+          "kind": "register",
+          "version": "lgb_incumbent@2025-01-01",
+          "at": "2025-01-01",
+          "evidence": {}
+        },
+        {
+          "seq": 2,
+          "kind": "promote",
+          "version": "lgb_incumbent@2025-01-01",
+          "at": "2025-01-01",
+          "evidence": {
+            "reason": "initial champion",
+            "previous_champion": null
+          }
+        },
+        {
+          "seq": 3,
+          "kind": "register",
+          "version": "lgb_flow@2025-01-01",
+          "at": "2025-01-01",
+          "evidence": {}
+        },
+        {
+          "seq": 4,
+          "kind": "promote",
+          "version": "lgb_flow@2025-01-01",
+          "at": "2025-02-03",
+          "evidence": {
+            "week": "2025-01-27",
+            "ratio": 0.9884127559210792,
+            "fw_ci_high": 0.995383135524535,
+            "forced": true,
+            "previous_champion": "lgb_incumbent@2025-01-01"
+          }
+        }
+      ]
+    }
+  ],
+  "final_comparison": {
+    "ratio": 0.9914302694490441,
+    "ci_low": 0.9879356337651951,
+    "ci_high": 0.9943888972162909,
+    "days": 365.0,
+    "better_with_95pct_confidence": 1.0,
+    "worse_with_95pct_confidence": 0.0,
+    "family_alpha": 0.000980392156862745,
+    "fw_ci_low": 0.9848483442777222,
+    "fw_ci_high": 0.9957402378975275,
+    "better_familywise": 1.0,
+    "worse_familywise": 0.0
+  },
+  "final_slices_worse": [],
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "983856ef5ad9ed1313d6abb5b503d2b12cc1e2b5",
+    "dirty": true,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-12T20:38:18+00:00"
+  }
+}

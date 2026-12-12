@@ -1,0 +1,47 @@
+{
+  "all_pass": false,
+  "gates": [
+    {
+      "kind": "data",
+      "gate": "schema_compatible",
+      "pass": true,
+      "evidence": "required columns present with compatible types"
+    },
+    {
+      "kind": "data",
+      "gate": "training_serving_skew_zero",
+      "pass": true,
+      "evidence": "0 mismatching values"
+    },
+    {
+      "kind": "data",
+      "gate": "completeness_last_week",
+      "pass": true,
+      "evidence": "statistic 0.00 vs 0.00"
+    },
+    {
+      "kind": "data",
+      "gate": "validity_last_month",
+      "pass": false,
+      "evidence": "statistic 64.17 vs 38.58"
+    },
+    {
+      "kind": "model",
+      "gate": "coverage_last_4_weeks",
+      "pass": false,
+      "evidence": "coverage 0.775, 0.782, 0.778, 0.709"
+    },
+    {
+      "kind": "model",
+      "gate": "challenger_beats_champion",
+      "pass": true,
+      "evidence": "ratio 0.991, familywise upper 0.996"
+    },
+    {
+      "kind": "model",
+      "gate": "challenger_no_worse_slice",
+      "pass": true,
+      "evidence": "none"
+    }
+  ]
+}

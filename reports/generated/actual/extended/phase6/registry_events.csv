@@ -1,0 +1,14 @@
+run,seq,kind,version,at,evidence
+replay,1,register,lgb_incumbent@2025-01-01,2025-01-01,{}
+replay,2,promote,lgb_incumbent@2025-01-01,2025-01-01,"{""reason"": ""initial champion"", ""previous_champion"": null}"
+replay,3,register,lgb_flow@2025-01-01,2025-01-01,{}
+replay,4,promote,lgb_flow@2025-01-01,2025-02-03,"{""week"": ""2025-01-27"", ""ratio"": 0.9884127559210792, ""fw_ci_high"": 0.995383135524535, ""forced"": false, ""previous_champion"": ""lgb_incumbent@2025-01-01""}"
+drill,1,register,lgb_incumbent@2025-01-01,2025-01-01,{}
+drill,2,promote,lgb_incumbent@2025-01-01,2025-01-01,"{""reason"": ""initial champion"", ""previous_champion"": null}"
+drill,3,register,lgb_flow@2025-01-01,2025-01-01,{}
+drill,4,promote,lgb_flow@2025-01-01,2025-02-03,"{""week"": ""2025-01-27"", ""ratio"": 0.9884127559210792, ""fw_ci_high"": 0.995383135524535, ""forced"": true, ""previous_champion"": ""lgb_incumbent@2025-01-01""}"
+drill,5,rollback,lgb_incumbent@2025-01-01,2025-03-03,"{""alarm"": ""2025-02-19"", ""old_vs_new_ratio"": 0.4977972318163869, ""old_vs_new_ci_high"": 0.851231361015225, ""previous_champion"": ""lgb_flow@2025-01-01""}"
+drill_control,1,register,lgb_incumbent@2025-01-01,2025-01-01,{}
+drill_control,2,promote,lgb_incumbent@2025-01-01,2025-01-01,"{""reason"": ""initial champion"", ""previous_champion"": null}"
+drill_control,3,register,lgb_flow@2025-01-01,2025-01-01,{}
+drill_control,4,promote,lgb_flow@2025-01-01,2025-02-03,"{""week"": ""2025-01-27"", ""ratio"": 0.9884127559210792, ""fw_ci_high"": 0.995383135524535, ""forced"": true, ""previous_champion"": ""lgb_incumbent@2025-01-01""}"

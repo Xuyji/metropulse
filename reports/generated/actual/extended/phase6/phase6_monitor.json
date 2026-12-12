@@ -1,0 +1,191 @@
+{
+  "provenance": "evaluation",
+  "replay": "historical replay of public data, not a live feed",
+  "alpha_per_family_week": 0.038461538461538464,
+  "primary_drift_statistic": "psi",
+  "feature_drift": {
+    "psi": {
+      "threshold": 2.521170429536018,
+      "alpha": 0.038461538461538464,
+      "calibration_windows": 43,
+      "calibration_windows_capped": 0,
+      "calibration_alert_rate": 0.046511627906976744,
+      "evaluation_alert_rate": 0.0392156862745098
+    },
+    "js": {
+      "threshold": 2.414240273869388,
+      "alpha": 0.038461538461538464,
+      "calibration_windows": 43,
+      "calibration_windows_capped": 0,
+      "calibration_alert_rate": 0.046511627906976744,
+      "evaluation_alert_rate": 0.058823529411764705
+    },
+    "wasserstein": {
+      "threshold": 3.6381570599708475,
+      "alpha": 0.038461538461538464,
+      "calibration_windows": 43,
+      "calibration_windows_capped": 3,
+      "calibration_alert_rate": 0.06976744186046512,
+      "evaluation_alert_rate": 0.058823529411764705
+    },
+    "ks": {
+      "threshold": 3.9022107799021737,
+      "alpha": 0.038461538461538464,
+      "calibration_windows": 43,
+      "calibration_windows_capped": 3,
+      "calibration_alert_rate": 0.06976744186046512,
+      "evaluation_alert_rate": 0.058823529411764705
+    }
+  },
+  "prediction_drift": {
+    "psi": {
+      "threshold": 1.8790644335562414,
+      "alpha": 0.038461538461538464,
+      "calibration_windows": 40,
+      "calibration_windows_capped": 0,
+      "calibration_alert_rate": 0.05,
+      "evaluation_alert_rate": 0.0196078431372549
+    },
+    "js": {
+      "threshold": 1.8773115134706546,
+      "alpha": 0.038461538461538464,
+      "calibration_windows": 40,
+      "calibration_windows_capped": 0,
+      "calibration_alert_rate": 0.05,
+      "evaluation_alert_rate": 0.0196078431372549
+    },
+    "wasserstein": {
+      "threshold": 1.6302263383509064,
+      "alpha": 0.038461538461538464,
+      "calibration_windows": 40,
+      "calibration_windows_capped": 0,
+      "calibration_alert_rate": 0.05,
+      "evaluation_alert_rate": 0.0196078431372549
+    },
+    "ks": {
+      "threshold": 1.9268101774906428,
+      "alpha": 0.038461538461538464,
+      "calibration_windows": 40,
+      "calibration_windows_capped": 0,
+      "calibration_alert_rate": 0.025,
+      "evaluation_alert_rate": 0.0196078431372549
+    }
+  },
+  "feature_missingness": {
+    "threshold": 3.9174733090677467,
+    "alpha": 0.038461538461538464,
+    "calibration_windows": 43,
+    "calibration_windows_capped": 4,
+    "calibration_alert_rate": 0.09302325581395349,
+    "evaluation_alert_rate": 0.0784313725490196
+  },
+  "concept_drift": {
+    "log_skill": {
+      "h": 9.0,
+      "estimated_arl_days": 185.1851851851852,
+      "calibration_mean": -0.3837662842519078,
+      "calibration_sd": 0.2200307159280082,
+      "alarms_calibration": 3,
+      "alarms_evaluation": 3,
+      "changepoint_p_calibration": 0.254,
+      "changepoint_p_evaluation": 0.178
+    },
+    "bias": {
+      "h": 6.5,
+      "estimated_arl_days": 206.18556701030928,
+      "calibration_mean": 0.0008253595439390739,
+      "calibration_sd": 0.027961435436282794,
+      "alarms_calibration": 2,
+      "alarms_evaluation": 2,
+      "changepoint_p_calibration": 0.105,
+      "changepoint_p_evaluation": 0.096
+    }
+  },
+  "coverage": {
+    "method_adopted": "regime",
+    "method_monitored": "regime",
+    "calibration_mean_gap": -0.006128368440945946,
+    "calibration_sd": 0.028288272770175323,
+    "band": [
+      0.7353176839592095,
+      0.8524255791588986
+    ],
+    "calibration_alert_rate": 0.05714285714285714,
+    "evaluation_alert_rate": 0.0196078431372549
+  },
+  "completeness": {
+    "threshold": 0.0,
+    "alpha": 0.038461538461538464,
+    "calibration_windows": 43,
+    "calibration_windows_capped": 0,
+    "calibration_alert_rate": 0.0,
+    "evaluation_alert_rate": 0.0
+  },
+  "validity": {
+    "threshold": 38.58124468045733,
+    "alpha": 0.1567906944220877,
+    "calibration_windows": 24,
+    "calibration_windows_capped": 0,
+    "calibration_alert_rate": 0.2916666666666667,
+    "evaluation_alert_rate": 0.16666666666666666
+  },
+  "slices": {
+    "slices": 37,
+    "q": 0.1,
+    "flag_rate_calibration": 0.0,
+    "flag_rate_evaluation": 0.005110732538330494,
+    "silent_weeks_evaluation": 2
+  },
+  "alert_rates": {
+    "completeness": {
+      "calibration": 0.0,
+      "evaluation": 0.0
+    },
+    "concept_drift": {
+      "calibration": 0.06976744186046512,
+      "evaluation": 0.0784313725490196
+    },
+    "coverage": {
+      "calibration": 0.05714285714285714,
+      "evaluation": 0.0196078431372549
+    },
+    "feature_drift": {
+      "calibration": 0.046511627906976744,
+      "evaluation": 0.0392156862745098
+    },
+    "feature_missingness": {
+      "calibration": 0.09302325581395349,
+      "evaluation": 0.0784313725490196
+    },
+    "prediction_drift": {
+      "calibration": 0.05,
+      "evaluation": 0.0196078431372549
+    }
+  },
+  "schema_gate_pass": true,
+  "skew_mismatches": 0,
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "0dab73aafc7c8991ba6f74ba70ce9c501960b155",
+    "dirty": true,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-12T20:11:58+00:00"
+  }
+}

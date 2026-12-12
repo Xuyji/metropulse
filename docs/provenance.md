@@ -6,7 +6,7 @@
 - **Code uncommitted:** whether `src`, `app`, `configs`, `pyproject.toml` or `uv.lock` had uncommitted changes (recorded since 2026-12-12; `n/a` for older results). **Tree dirty** also counts untracked result files, so it is `yes` for most results.
 - **Config** and **lock**: hashes of the resolved configuration and of `uv.lock`; **data**: hash of the bronze manifest, which lists every source file's SHA-256.
 
-14 result files carry run metadata; 27 do not.
+16 result files carry run metadata; 28 do not.
 
 | Result | Commit | Code uncommitted | Tree dirty | Profile | Seed | Config | Lock | Data | Generated (UTC) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -20,6 +20,8 @@
 | `actual/extended/phase4/anomaly_summary.json` | `624b00c` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T17:09:55+00:00 |
 | `actual/extended/phase4/phase4_summary.json` | `125191b` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T07:24:14+00:00 |
 | `actual/extended/phase4/tradeoff_summary.json` | `5de39d6` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T17:21:09+00:00 |
+| `actual/extended/phase6/phase6_lifecycle.json` | `983856e` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T20:38:18+00:00 |
+| `actual/extended/phase6/phase6_monitor.json` | `0dab73a` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T20:11:58+00:00 |
 | `actual/extended/warehouse_run.json` | `3e7ad11` | n/a | yes | extended | 20230101 | `a84b304f` | `046e8230` | `0ab09289` | 2026-12-08T21:53:58+00:00 |
 | `actual/study/experiments/summary.json` | `bc68cb0` | n/a | no | study | 20230101 | `3f4c917a` | `b6eb01fc` | `fa5b3d87` | 2026-12-08T20:06:37+00:00 |
 | `reproduction/b79a298/reproduction.json` | `b79a298` | n/a | no | study | 20230101 | `8fd7959a` | `b6eb01fc` | `fa5b3d87` | 2026-12-08T04:43:52+00:00 |
@@ -27,6 +29,7 @@
 
 Result files without run metadata (inputs, schemas or older formats):
 
+- `actual/extended/phase6/gates.json`
 - `actual/pilot/reliability/summary.json`
 - `actual/pilot/warehouse_run.json`
 - `actual/small/reliability/summary.json`
