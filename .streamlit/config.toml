@@ -15,4 +15,4 @@ gatherUsageStats = false
 
 [client]
 toolbarMode = "viewer"  # an internal product: no Deploy button or developer menu (ADR-0020)
-showErrorDetails = false  # pages show a readable error; tracebacks stay in the server log
+showErrorDetails = "none"  # pages show a readable error; tracebacks stay in the server log

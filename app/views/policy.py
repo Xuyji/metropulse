@@ -11,11 +11,32 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from metropulse.policy_analysis import CHECK_REPS, HEADLINE_REPS
 from metropulse.ui.phases_view import phase_info, table
 from metropulse.ui.theme import SERIES, TEXT2, badge, page, table_view
 
 page("Policy Analysis", "Did the January 2025 congestion charge change ride-hail trips into Manhattan's "
      "toll zone? Observational data, pre-registered methods (ADR-0015).")  # fmt: skip
+
+
+def pct(c: float) -> float:
+    """Log-point coefficient to percent change."""
+    return (math.exp(c) - 1) * 100
+
+
+def p_text(p: float | None, reps: int) -> str:
+    """A bootstrap p-value with B draws cannot go below 1/(B+1): show that floor as a bound."""
+    if p is None or math.isnan(p):
+        return "n/a"
+    floor = 1 / (reps + 1)
+    return f"≤ {floor:.4g}" if p <= floor * (1 + 1e-9) else f"{p:.4f}"
+
+
+def p_relation(p: float | None, reps: int) -> str:
+    """p_text for prose: '≤ 0.0001' or '= 0.0360'."""
+    t = p_text(p, reps)
+    return t if t.startswith("≤") or t == "n/a" else f"= {t}"
+
 
 info = phase_info("phase3")
 if info:
@@ -32,12 +53,15 @@ if info:
 
     p = res.get("primary", {})
     if p:
-        pct = lambda c: (math.exp(c) - 1) * 100  # noqa: E731
         c1, c2, c3 = st.columns(3)
         c1.metric("Change in daily trips, toll-zone pickups", f"{pct(p['coef']):+.1f}%",
                   help="exp(coefficient) - 1, two-way fixed-effects difference-in-differences")  # fmt: skip
         c2.metric("95% interval", f"{pct(p['ci_low']):+.1f}% to {pct(p['ci_high']):+.1f}%")
-        c3.metric("Wild cluster bootstrap p", f"{p.get('wild_p', float('nan')):.4f}")
+        c3.metric(
+            "Wild cluster bootstrap p",
+            p_text(p.get("wild_p"), HEADLINE_REPS),
+            help=f"{HEADLINE_REPS:,} draws: the smallest p-value they can show is 1/{HEADLINE_REPS + 1:,}",
+        )
         sample = res.get("sample", {})
         if sample:
             st.caption(", ".join(f"{k.replace('_', ' ')}: {v}" for k, v in sample.items()))
@@ -65,7 +89,7 @@ if info:
     pt = res.get("parallel_trends", {})
     if pt:
         st.markdown(f"**Parallel trends (pre-period event-study coefficients jointly zero):** wild bootstrap "
-                    f"p = {pt.get('wild_bootstrap_p', float('nan')):.3f}. Breakdown M = "
+                    f"p {p_relation(pt.get('wild_bootstrap_p'), HEADLINE_REPS)}. Breakdown M = "
                     f"{res.get('breakdown_m', float('nan')):.2f}: the effect stays non-zero unless the post-period "
                     "trend violation exceeds M times the largest pre-period deviation.")  # fmt: skip
 
@@ -88,17 +112,30 @@ if info:
             checks.append({"Check": name.replace("_", " "), "Estimate %": None, "Low %": None, "High %": None,
                            "p": None, "Note": r["error"]})  # fmt: skip
         elif "coef" in r:
-            checks.append({"Check": name.replace("_", " "), "Estimate %": round(pct(r["coef"]), 2),
-                           "Low %": round(pct(r["ci_low"]), 2), "High %": round(pct(r["ci_high"]), 2),
-                           "p": r.get("wild_p", r.get("p")), "Note": ""})  # fmt: skip
+            p_cell = (
+                p_text(r["wild_p"], CHECK_REPS)
+                if "wild_p" in r
+                else f"{r.get('p', float('nan')):.2g} (analytic)"
+            )
+            # outcome in trips, not logs: scale to the toll zone's pre-period mean
+            if "pct_of_treated_pre_mean" in r:
+                k = r["pct_of_treated_pre_mean"] / r["coef"]
+                est, lo, hi = r["pct_of_treated_pre_mean"], r["ci_low"] * k, r["ci_high"] * k
+                note = f"{r['coef']:+.0f} trips/day, as % of the toll-zone pre-period mean"
+            else:
+                est, lo, hi, note = pct(r["coef"]), pct(r["ci_low"]), pct(r["ci_high"]), ""
+            checks.append({"Check": name.replace("_", " "), "Estimate %": round(est, 2), "Low %": round(lo, 2),
+                           "High %": round(hi, 2), "p": p_cell, "Note": note})  # fmt: skip
     if checks:
         st.dataframe(pd.DataFrame(checks), hide_index=True, width="stretch")
+        st.caption(f"p: wild cluster bootstrap with {CHECK_REPS:,} draws, so '≤ {1 / (CHECK_REPS + 1):.4g}' is the "
+                   "smallest value it can show; 'analytic' marks a check without a bootstrap.")  # fmt: skip
 
     sec = res.get("secondary", {})
     if sec:
         st.header("Secondary outcomes")
         st.dataframe(pd.DataFrame([{"Outcome": k.replace("_", " "), "Change %": round(v.get("pct", float("nan")), 2),
-                                    "p": v.get("wild_p", v.get("p"))} for k, v in sec.items()]),
+                                    "p": p_text(v.get("wild_p"), HEADLINE_REPS)} for k, v in sec.items()]),
                      hide_index=True, width="stretch")  # fmt: skip
 
     st.header("Descriptive context (not causal)")

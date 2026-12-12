@@ -132,7 +132,7 @@ def _synthetic_aggregates(s: Settings, effect: float, seed: int = 0) -> pd.DataF
 
 
 def test_analysis_recovers_a_known_effect_end_to_end(
-    two_months: Settings, monkeypatch: pytest.MonkeyPatch
+    two_months: Settings, monkeypatch: pytest.MonkeyPatch, api_store: Any
 ) -> None:
     from metropulse import policy_analysis as pa
 
@@ -176,6 +176,21 @@ def test_analysis_recovers_a_known_effect_end_to_end(
         assert section in report
     assert "nan" not in report  # every number rendered
     assert len(list((pa.out_dir(s) / "figures").glob("*.png"))) == 6
+
+    # the dashboard's Policy page renders this real pipeline output without errors (ADR-0020)
+    import streamlit as st
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(api_store, "reports", s.paths.reports_dir / "generated")
+    monkeypatch.setattr(api_store, "monitoring_profile", s.profile)
+    monkeypatch.delenv("METROPULSE_API_URL", raising=False)
+    st.cache_data.clear()
+    page = Path(__file__).parents[1] / "app" / "views" / "policy.py"
+    at = AppTest.from_file(str(page), default_timeout=120).run()
+    assert not at.exception and not at.error, [e.value for e in [*at.exception, *at.error]]
+    assert any(res["language"]["label"] in h.value for h in at.header)
+    text = " ".join(m.value for m in at.markdown) + " ".join(str(x.value) for x in at.metric)
+    assert "nan" not in text.lower(), text[:500]
 
 
 def _passing_results() -> dict[str, Any]:
