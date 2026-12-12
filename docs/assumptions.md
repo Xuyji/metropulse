@@ -10,7 +10,7 @@ formulas are in [math.md](math.md).
 |---|---|---|
 | Features use only data available at the forecast origin | Code review of every lag; Phase 7 rebuilds features from panels truncated at quarterly cut points and compares them with the full-panel features (`metropulse pit`) | Holds: 12 cut points, 15 features, 19,617,696 forecast origins compared, 0 mismatches (`reports/generated/actual/extended/pit_validation.csv`) |
 | Test periods are unseen by tuning and selection | Chronological folds; tuning on 2024, selection on 2025, 2026 locked behind a freeze (ADR-0021) | Holds |
-| Days are the right resampling unit and 7-day blocks capture dependence | Block bootstrap over days; errors within a day are strongly correlated across zones and hours | Approximate. Phase 1 folds are 28 days, so each fold offers 4 blocks. With 14-day blocks or whole folds as clusters, the same two candidates pass (audit finding 9); few independent units remain either way |
+| Days are the right resampling unit and 7-day blocks capture dependence | Block bootstrap over days; errors within a day are strongly correlated across zones and hours | Approximate. Phase 1 folds are 28 days, so each fold offers 4 blocks. With 14-day blocks or whole folds as clusters, the same two candidates pass (audit finding 10); few independent units remain either way |
 | One comparison family per decision | Bonferroni across all candidates × slices (Phase 1: 33 comparisons) | Holds |
 | 2025 performance carries over to later periods | The single 2026 scoring | **Not yet tested** |
 

@@ -67,19 +67,25 @@ point-in-time check compares truncated and full panels mechanically.
    end-to-end test runs the anomaly stage for every residual method the rule can adopt; it
    fails without the fix. Phase 4's tradeoff summary also lacked run metadata (`5de39d6`).
 
+7. **The training–serving skew check compared the wrong zones** — *fixed* (`0dab73a`). Found
+   when Phase 6 first ran on real data and crashed. The wait matrix dropped zones that had trips
+   but never a recorded wait, while it was indexed with the trip matrix's column positions, so
+   every later zone was compared against its neighbour's wait. Both matrices now cover every
+   zone; a regression test reproduces the crash without the fix.
+
 ### Medium
 
-7. **Hand-written README numbers had no check** — *fixed* (`df60725`). A test reads the WAPE
+8. **Hand-written README numbers had no check** — *fixed* (`df60725`). A test reads the WAPE
    table, the headline ratio and interval, the record counts and the reproduction claim from
    their source files; changing one digit in the README fails it. All current numbers matched.
-8. **Resume caches without a key** — *partly fixed*: the development feature frame is now keyed on its code, inputs and config (tested); the rest are open. Phase 1's development feature frame
+9. **Resume caches without a key** — *partly fixed*: the development feature frame is now keyed on its code, inputs and config (tested); the rest are open. Phase 1's development feature frame
    (`dev_features.parquet`) and selection folds, and Phase 4's monthly predictions, are reused
    whenever the file exists. A code or config change would silently keep stale inputs. The
    results already produced came from single runs, and the Phase 9 freeze refuses a
    development frame that reaches past `dev_end`, but a keyed cache (as the warehouse, Phase 3,
    Phase 5 and Phase 9 now use) is the durable fix. Phase 4's cache was not changed while its
    prediction run was in progress.
-9. **Phase 1 bootstrap intervals rest on few blocks** — *checked: the decision is robust*.
+10. **Phase 1 bootstrap intervals rest on few blocks** — *checked: the decision is robust*.
    Each 28-day selection fold offers four 7-day blocks (16 in total), and intervals from so few
    blocks can be too narrow. Recomputed with 14-day blocks and with whole folds resampled as
    clusters (`phase1 --stage sensitivity`, `phase1/select_block_sensitivity.csv`): `lgb_flow`'s
@@ -87,23 +93,23 @@ point-in-time check compares truncated and full panels mechanically.
    candidates pass at every block length. Longer blocks also mean fewer independent units, so
    this shows the decision does not depend on the block length, not that the intervals are
    right. The single scoring of 2026 remains the real check.
-10. **README and research report describe only the original study** — *open, planned*. The
+11. **README and research report describe only the original study** — *open, planned*. The
    results of Phases 1–9 are in each phase's report and the dashboard, not yet in the README or
    research report; this was scheduled for after the holdout. The README still lists "repeat
    the evaluation on 2026" as future work. The app page count was corrected (`125191b`).
 
 ### Low
 
-11. **Phase 3's trip filter differs slightly from the warehouse's** — *open*. Phase 3 does not
+12. **Phase 3's trip filter differs slightly from the warehouse's** — *open*. Phase 3 does not
     reject pickups outside their file's month and keeps zones 264/265 in the descriptive flow
     table (they never enter the treated or control units). Across 2023–2025 the warehouse
     rejected 30,719 of 715,550,152 records on these rules, so the effect is below 0.005%.
-12. **Phase 3's volume filter is not stated in its report** — *open*. Controls need 20 daily
+13. **Phase 3's volume filter is not stated in its report** — *fixed*: stated in docs/policy_report.md and docs/dataset.md. Controls need 20 daily
     pre-period trips: this drops 4 of 191 control zones (2 Staten Island, 1 Queens, 1 Bronx;
     0.005% of control trips) and no treated zone. Negligible, but the report should say it.
-13. **The Jekyll workflow's actions are not pinned to commit SHAs** — *open*. CI pins every
+14. **The Jekyll workflow's actions are not pinned to commit SHAs** — *fixed* (`11483c2`): pinned to the SHAs of the same tags; a test fails on any unpinned action. CI pins every
     action; the Pages workflow uses moving tags (`@v4`, `@v5`, `@v1`, `@v3`).
-14. **Docker could not be built on this machine** — *open*. Docker is not installed here; the
+15. **Docker could not be built on this machine** — *open*. Docker is not installed here; the
     image is built and health-checked only by CI's `image` job, which last passed on `3e7ad11`.
 
 ### Checked and found sound
