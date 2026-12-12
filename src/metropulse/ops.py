@@ -67,17 +67,24 @@ def log(event: str, level: int = logging.INFO, **fields: Any) -> None:
     _LOGGER.log(level, event, extra={"fields": fields})
 
 
-def git_commit() -> dict[str, Any]:
-    """Commit of the working tree, or None when there is no repository or no commit yet."""
-    root = Path(__file__).resolve().parents[2]
+CODE_PATHS = ("src", "app", "configs", "pyproject.toml", "uv.lock")
+
+
+def git_commit(root: Path | None = None) -> dict[str, Any]:
+    """Commit of the working tree, or None when there is no repository or no commit yet.
+    `dirty`: anything uncommitted, including result files; `code_dirty`: uncommitted changes to
+    the code and configuration only, which is what decides whether the commit reproduces a run."""
+    where = root or Path(__file__).resolve().parents[2]
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=where, capture_output=True, text=True, timeout=5,
+                              check=True).stdout.strip()  # fmt: skip
+
     try:
-        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True,
-                             timeout=5, check=True).stdout.strip()  # fmt: skip
-        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True,
-                               timeout=5, check=True).stdout.strip() != ""  # fmt: skip
-        return {"commit": sha, "dirty": dirty}
+        return {"commit": git("rev-parse", "HEAD"), "dirty": git("status", "--porcelain") != "",
+                "code_dirty": git("status", "--porcelain", "--", *CODE_PATHS) != ""}  # fmt: skip
     except (OSError, subprocess.SubprocessError):
-        return {"commit": None, "dirty": None}
+        return {"commit": None, "dirty": None, "code_dirty": None}
 
 
 def config_hash(settings: Settings) -> str:
