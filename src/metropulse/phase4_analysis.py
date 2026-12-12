@@ -272,7 +272,8 @@ def run_tradeoff(settings: Settings) -> dict[str, Any]:
     methods.to_csv(out / "tradeoff_methods.csv", index=False)
     cand.to_csv(out / "tradeoff_point_models.csv", index=False)
     summary = {"spearman_mae_vs_calibration_error_point_models": rho, "point_models": len(cand),
-               "note": "nb_conformal within each Phase 1 selection fold: days 1-14 calibrate, days 15+ score."}  # fmt: skip
+               "note": "nb_conformal within each Phase 1 selection fold: days 1-14 calibrate, days 15+ score.",
+               "run": run_metadata(settings)}  # fmt: skip
     write_json(out / "tradeoff_summary.json", summary)
     return summary
 
