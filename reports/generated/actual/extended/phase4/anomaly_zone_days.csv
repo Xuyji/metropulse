@@ -1,0 +1,5 @@
+kind,zone_days,flagged,zone_day_flag_rate
+near_holiday,6049,206,0.034055215738138536
+ordinary,79426,5,6.295167829174326e-05
+stress_period,8153,0,0.0
+unusual_demand_day,2367,1,0.0004224757076468103

@@ -1,0 +1,29 @@
+{
+  "spearman_mae_vs_calibration_error_point_models": 0.6083916083916086,
+  "point_models": 12,
+  "note": "nb_conformal within each Phase 1 selection fold: days 1-14 calibrate, days 15+ score.",
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "5de39d61ddb25d0bb62237009b7184aa6303e512",
+    "dirty": true,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-12T17:21:09+00:00"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "winner": "regime",
+  "flag_p": 0.01,
+  "nominal_false_alarm_rate": 0.01,
+  "ordinary_flag_rate": 0.0065283048379468425,
+  "ordinary_mad_flag_rate": 0.09047783970974908,
+  "injection_note": "SIMULATED: 1% of 2025 zone-hours scaled by 0.5, 1.5 or 2 (rounded).",
+  "pvalue_note": "Two-sided predictive tail p-value of each test row under `method` (ADR-0016):\n    - static: rank of |residual| among past residuals of the same horizon and volume segment;\n    - nb: randomised PIT under the negative binomial;\n    - qr, cqr: PIT under the interpolated quantile function;\n    - conformal methods: rank of the NB-normalised score among past scores (exact for\n      nb_conformal; the pooled rank for its Mondrian, weighted and adaptive variants).",
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "624b00c97d1f6338acd67f88629c77320e26c596",
+    "dirty": true,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-12T17:09:55+00:00"
+  }
+}

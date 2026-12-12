@@ -1,0 +1,110 @@
+{
+  "winner": "regime",
+  "decisions": [
+    {
+      "method": "qr",
+      "passes": false,
+      "wis": 6.800475191544749,
+      "wis_better": true,
+      "calibrated": false,
+      "regimes_no_worse": false
+    },
+    {
+      "method": "cqr",
+      "passes": false,
+      "wis": 6.797030109199682,
+      "wis_better": true,
+      "calibrated": false,
+      "regimes_no_worse": true
+    },
+    {
+      "method": "nb",
+      "passes": false,
+      "wis": 7.090781458566197,
+      "wis_better": true,
+      "calibrated": false,
+      "regimes_no_worse": true
+    },
+    {
+      "method": "nb_conformal",
+      "passes": false,
+      "wis": 6.975991701586118,
+      "wis_better": true,
+      "calibrated": false,
+      "regimes_no_worse": true
+    },
+    {
+      "method": "regime",
+      "passes": true,
+      "wis": 6.924245062066718,
+      "wis_better": true,
+      "calibrated": true,
+      "regimes_no_worse": true
+    },
+    {
+      "method": "geo",
+      "passes": false,
+      "wis": 6.92208312374752,
+      "wis_better": true,
+      "calibrated": false,
+      "regimes_no_worse": true
+    },
+    {
+      "method": "aci",
+      "passes": false,
+      "wis": 9.837714988038407,
+      "wis_better": false,
+      "calibrated": false,
+      "regimes_no_worse": true
+    },
+    {
+      "method": "weighted",
+      "passes": false,
+      "wis": 6.975705529318507,
+      "wis_better": true,
+      "calibrated": false,
+      "regimes_no_worse": true
+    }
+  ],
+  "rule": "ADR-0016: simultaneous interval for the mean-WIS ratio vs static entirely below 1; 80% coverage within 2 points of nominal overall and near holidays; no regime slice more than 5 points worse than static",
+  "family_size": 8,
+  "evaluation_months": [
+    "2025-01-01",
+    "2025-02-01",
+    "2025-03-01",
+    "2025-04-01",
+    "2025-05-01",
+    "2025-06-01",
+    "2025-07-01",
+    "2025-08-01",
+    "2025-09-01",
+    "2025-10-01",
+    "2025-11-01",
+    "2025-12-01"
+  ],
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "125191b3b549f0c853b363510bc095b32b765273",
+    "dirty": true,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-12T07:24:14+00:00"
+  },
+  "test_period_used": false
+}
