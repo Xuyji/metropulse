@@ -55,6 +55,16 @@ scored once, with four pre-registered questions, and reported whatever they show
 
   ![Forecasting Lab](images/forecasting.png)
 
+## Screens
+
+Captured from the running app on 2026-12-12 with the committed results (headless Edge, 1440 × 900).
+
+| | |
+|---|---|
+| ![Executive Overview](images/overview.png) Executive Overview | ![Geospatial Intelligence](images/geospatial.png) Geospatial Intelligence |
+| ![Forecasting Lab](images/forecasting.png) Forecasting Lab: model comparison with bootstrap intervals | ![Policy Analysis](images/policy.png) Policy Analysis: the label comes before the number |
+| ![Decision Optimizer](images/optimizer.png) Decision Optimizer (SIMULATED) | ![Reproducibility](images/reproducibility.png) Reproducibility & Limitations |
+
 ## Reproduce it
 
 Python 3.12 and [uv](https://docs.astral.sh/uv/). The full study downloads about 18 GB and needs
