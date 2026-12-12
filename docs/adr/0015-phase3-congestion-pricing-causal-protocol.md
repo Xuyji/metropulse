@@ -191,3 +191,14 @@ condition named. Descriptive before/after changes are always labelled descriptiv
    difference-in-differences estimate had already been computed (it is logged) when this
    change was made; no synthetic-control, placebo or robustness result had been computed. The
    change is numerical and does not depend on any result.
+8. **Synthetic control on the mean per toll-zone zone** (2026-12-11, **after** seeing results).
+   As registered, the treated series was the weekly *sum* over the 38 toll-zone zones (log ≈ 14)
+   while the donors were single zones. No weighted average of single zones reaches that level,
+   so the fit put all weight on one donor and left a constant gap of ~3.1 log units (reported as
+   "+2,075%"); its pre-period RMSPE (3.16 log units) shows the fit failed. Synthetic control has
+   no intercept, so the constant log(38) offset of a sum versus a mean breaks it. The analysed
+   series is now the *mean* per toll-zone zone. This correction was made after the results were
+   seen; both versions are kept in `phase3_results.json` (`synthetic_control` and
+   `synthetic_control_as_registered`, the latter labelled not interpretable), and the report
+   says so. It does not affect the difference-in-differences estimates, the checks or the
+   causal-language verdict, which do not use the synthetic control.

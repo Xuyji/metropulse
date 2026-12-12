@@ -144,12 +144,29 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
     )  # a week missing a toll-zone zone would dip artificially
     tr = per_week.loc[complete, "sum"]
     donors = wk[wk["treated"] == 0].pivot(index="week", columns="zone", values="trips")
-    sc_panel = pd.concat([tr.rename("toll_zone"), donors], axis=1).dropna(axis=1).astype(float)
-    sc_panel = sc_panel.apply(np.log)
-    sc_panel.columns = sc_panel.columns.astype(str)
-    idx = sc_panel.index
-    pre, post = idx < pd.Timestamp("2024-11-01"), idx >= POLICY_START
-    sc = causal.synth_control(sc_panel, "toll_zone", np.asarray(pre), np.asarray(post))
+
+    def synth_on(treated_series: pd.Series) -> tuple[pd.DataFrame, dict[str, Any]]:
+        panel = (
+            pd.concat([treated_series.rename("toll_zone"), donors], axis=1)
+            .dropna(axis=1)
+            .astype(float)
+        )
+        panel = panel.apply(np.log)
+        panel.columns = panel.columns.astype(str)
+        idx = panel.index
+        pre, post = idx < pd.Timestamp("2024-11-01"), idx >= POLICY_START
+        return panel, causal.synth_control(panel, "toll_zone", np.asarray(pre), np.asarray(post))
+
+    def summary(sc: dict[str, Any], panel: pd.DataFrame) -> dict[str, Any]:
+        return {k: sc[k] for k in ("rmspe_ratio", "p_value", "pre_rmspe", "post_mean_gap")} | {
+            "weeks_dropped_incomplete": int((~complete).sum()), "donors": int(panel.shape[1] - 1),
+            "post_mean_gap_pct": float(np.expm1(sc["post_mean_gap"]) * 100)}  # fmt: skip
+
+    # As registered, the treated series was the SUM over toll-zone zones; no weighted average of
+    # single donor zones reaches that level, so the fit failed (constant ~log(38) gap). The
+    # analysed series is the MEAN per toll-zone zone (ADR-0015 amendment 8, after results).
+    reg_panel, reg = synth_on(tr)
+    sc_panel, sc = synth_on(tr / n_treated)
     pd.DataFrame({"actual": sc_panel["toll_zone"], "gap": sc["gap"]}).to_csv(
         out / "synth_paths.csv"
     )
@@ -160,11 +177,12 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
     sc["weights"][sc["weights"] > 1e-3].sort_values(ascending=False).rename("weight").to_csv(
         out / "synth_weights.csv"
     )
-    res["synthetic_control"] = {
-        k: sc[k] for k in ("rmspe_ratio", "p_value", "pre_rmspe", "post_mean_gap")
+    res["synthetic_control"] = summary(sc, sc_panel) | {
+        "treated_series": "mean weekly trips per toll-zone zone (ADR-0015 amendment 8)"
     }
-    res["synthetic_control"] |= {"weeks_dropped_incomplete": int((~complete).sum()), "donors": int(sc_panel.shape[1] - 1),
-                                 "post_mean_gap_pct": float(np.expm1(sc["post_mean_gap"]) * 100)}  # fmt: skip
+    res["synthetic_control_as_registered"] = summary(reg, reg_panel) | {
+        "treated_series": "sum over toll-zone zones (as registered)",
+        "note": "outside the donors' convex hull: the pre-period fit failed, so this estimate is not interpretable"}  # fmt: skip
 
     # 4. interrupted time series (toll zone only: descriptive unless no coincident shock)
     its = causal.its(np.log(tr[tr.index < pd.Timestamp("2026-01-01")]), POLICY_START)

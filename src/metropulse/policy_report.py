@@ -223,7 +223,16 @@ def write_report(settings: Settings) -> Path:
         f"largest placebo month {np.expm1(pt['max_abs_pre']) * 100:.1f}%. Breakdown value M = {res['breakdown_m']:.2f} "
         "(post-period trend violation, as a multiple of the largest pre-period one, that would make the interval include 0).",
         f"- **Synthetic control:** mean post-period gap {sc['post_mean_gap_pct']:+.1f}%; placebo p = {sc['p_value']:.3f} "
-        f"across {sc['donors']} donor zones.",
+        f"across {sc['donors']} donor zones (treated series: {sc.get('treated_series', 'toll-zone aggregate')}).",
+        *(
+            [
+                f"  As registered, the treated series was the sum over toll-zone zones; its pre-period fit failed "
+                f"(pre-fit RMSPE {res['synthetic_control_as_registered']['pre_rmspe']:.2f} log units), so the mean per "
+                f"zone is used instead (ADR-0015 amendment 8, a correction made after seeing results)."
+            ]
+            if "synthetic_control_as_registered" in res
+            else []
+        ),
         f"- **Wait to pickup:** {_ci_pct(res['secondary']['wait_minutes_median'])}. "
         f"**Trip duration:** {_ci_pct(res['secondary']['duration_median'])}. "
         f"**Speed of trips inside each group:** {_ci_pct(res['secondary']['speed_within_group'])}.",
