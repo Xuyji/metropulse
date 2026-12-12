@@ -19,7 +19,7 @@ share before the charge.
 - The sensitivity bound gives a breakdown M of 1.15: the interval includes zero once a
   post-period trend violation of 1.15 times the largest pre-period deviation is allowed. A
   continuation of the 2023→2024 decline is a violation of about that size.
-- Downtown Brooklyn, which was never charged, also shows a relative fall (−3.7%, p = 0.036),
+- Downtown Brooklyn, which was never charged, also shows a relative fall (−3.7%, p = 0.046),
   so the control comparison picks up some change that is not the toll.
 
 **Estimators that model the earlier path.** The two estimators that use the pre-period path

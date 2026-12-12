@@ -12,6 +12,7 @@ from typing import Any
 import pandas as pd
 
 ROOT = Path(__file__).parents[1]
+MINUS = chr(0x2212)  # the reports use the typographic minus
 TIMES = chr(0xD7)  # multiplication sign, as in the README
 README = (ROOT / "README.md").read_text("utf-8")
 RESEARCH = ROOT / "reports" / "generated" / "actual" / "study" / "research"
@@ -81,3 +82,29 @@ def test_phase_results_in_the_reports_match_their_files() -> None:
     reg["ratio"] = reg["wis_ratio"]
     assert f"**{_ci3(reg)}**" in REPORT and f"**{_pct(reg['cov_80'])}**" in REPORT
     assert f"80% intervals covered {_pct(reg['cov_80'])} in 2025" in README
+
+
+def test_policy_report_matches_phase3_results() -> None:
+    import math
+
+    r = json.loads((EXTENDED / "phase3" / "phase3_results.json").read_text("utf-8"))
+    text = (ROOT / "docs" / "policy_report.md").read_text("utf-8")
+
+    def pct(c: float) -> str:
+        return f"{100 * (math.exp(c) - 1):.1f}%".replace("-", MINUS)
+
+    p = r["primary"]
+    assert f"**{pct(p['coef'])}** | {pct(p['ci_low'])} to {pct(p['ci_high'])}" in text
+    c = r["checks"]
+    assert (
+        f"{pct(c['placebo_date_2024_01_07']['coef'])} ({pct(c['placebo_date_2024_01_07']['ci_low'])}"
+        in text
+    )
+    assert f"p = {c['placebo_geography_downtown_brooklyn']['wild_p']:.3f}" in text
+    s = r["synthetic_control"]
+    assert (
+        f"{s['post_mean_gap_pct']:.1f}%".replace("-", MINUS) in text
+        and f"placebo p = {s['p_value']:.2f}" in text
+    )
+    assert f"The breakdown value is {r['breakdown_m']:.2f}".lower() in text.lower()
+    assert r["language"]["label"] in text
