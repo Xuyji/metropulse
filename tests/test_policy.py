@@ -273,5 +273,5 @@ def test_aggregation_sql_is_deterministic_across_thread_counts(tmp_path: Path) -
     for threads in (1, 8):
         con = duckdb.connect()
         con.execute(f"SET threads={threads}")
-        out.append(con.execute(units + " ORDER BY ALL").df())
+        out.append(con.execute(units).df())  # the query fixes its own row order
     pd.testing.assert_frame_equal(out[0], out[1])
