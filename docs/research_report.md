@@ -1,9 +1,20 @@
-# MetroPulse forecasting study: research report
+# MetroPulse: technical research report
 
 **Provenance: actual results** on public NYC TLC HVFHV records, 2023-01..2025-12 (715,550,152
-trip records, 715,519,433 accepted). Historical replay, not a live system. Every number below is copied from
-`reports/generated/actual/study/research/` (generated tables, figures, model cards); design in
-ADR-0008. Target = completed trips per taxi zone per hour (a lower bound on demand).
+trip records, 715,519,433 accepted). Historical replay, not a live system. Target = accepted
+trips per taxi zone per hour (a lower bound on demand: unserved requests are not recorded).
+Every number is copied from the result files named in each section; the dataset is described in
+[dataset.md](dataset.md), the formulas in [math.md](math.md), the assumptions in
+[assumptions.md](assumptions.md) and the provenance of every result in
+[provenance.md](provenance.md).
+
+- **Part I** (below): the original forecasting study, ADR-0008. Results in
+  `reports/generated/actual/study/research/`.
+- **Part II:** follow-up research on the `extended` profile (Phases 1–4, 7), development data
+  only. Results in `reports/generated/actual/extended/`.
+- **Part III:** pre-registered work not yet run (Phases 5, 6 and the single 2026 scoring).
+
+# Part I: the forecasting study
 
 ## Design
 - Development 2023-01..2024-12; **final test = calendar 2025, scored once** after all choices were fixed.
@@ -206,7 +217,117 @@ Tests check this directly:
 - **Pooled metrics** are dominated by busy Manhattan, Brooklyn and Queens zones. Per-segment and
   per-borough tables are reported for that reason.
 
-## Not done / limits
-No deep temporal or graph model; spatial pooling with k-nearest neighbours is the only
-spatial model tested. No MinT reconciliation (middle-out was tested and failed).
-One final period (a single realization). No weather or events. Completed trips understate demand.
+## Limits of Part I
+One final period (a single realization). Accepted trips understate demand. Part II tested the
+items this study left open (gradient-boosting libraries, graph features, MinT reconciliation,
+external data); see below.
+
+# Part II: follow-up research (Phases 1–4, 7)
+
+2025 had already been scored in Part I, so it became the selection period; 2026-01..10, published
+later, is the unseen test (ADR-0013). Each phase's rule was written before its results existed.
+
+## Phase 1: model families and retraining (ADR-0013)
+
+Four 28-day selection folds in 2025, all horizons pooled; ratio of summed absolute errors against
+the incumbent (Part I's tuned LightGBM, refit per fold) with Bonferroni-simultaneous intervals
+over 33 comparisons (11 candidates × 3 slices). `phase1/select_comparisons.csv`.
+
+| Candidate | MAE ratio vs incumbent [simultaneous] |
+|---|---|
+| Incumbent + flow-graph features (`lgb_flow`) | **0.992 [0.985, 0.998]** |
+| Incumbent + k-nearest-zone features | 0.995 [0.993, 0.997] |
+| Stacked ensemble | 0.998 [0.992, 1.004] |
+| Hurdle model (low-volume zones) | 1.000 [1.000, 1.000] |
+| Zero-inflated Poisson GLM | 1.001 [1.001, 1.001] |
+| XGBoost, Optuna | 1.002 [0.994, 1.013] |
+| LightGBM, Optuna | 1.003 [0.999, 1.007] |
+| Equal-weight ensemble | 1.003 [0.995, 1.011] |
+| SHAP feature selection | 1.024 [1.001, 1.053] |
+| MinT reconciliation | 1.026 [1.006, 1.075] |
+| CatBoost, Optuna | 1.061 [1.042, 1.080] |
+
+- **Adopted:** `lgb_flow`, the lowest all-zone MAE among candidates passing the rule. The gain is
+  0.8%, and the same folds chose it, so the estimate is optimistic. MAE 11.78 vs 11.87; near
+  holidays 14.24 vs 14.69; low-volume zones unchanged (1.30).
+- **Negative results:** retuning LightGBM, XGBoost and CatBoost (unequal search budgets, recorded
+  in ADR-0013), ensembles, hurdle and zero-inflated models, MinT reconciliation and SHAP-based
+  feature selection did not beat the incumbent.
+- **Retraining cadence** (2025, `phase1/drift_summary.json`): monthly refits 0.991
+  [0.981, 0.999] and quarterly 0.991 [0.979, 0.9995] against a static model; error-triggered
+  refits never triggered (1.000). Monthly adopted.
+
+## Phase 2: external data (ADR-0014)
+
+Each feature group added to the adopted recipe, same folds, Bonferroni over 8 groups
+(`phase2/ablation_comparisons.csv`, all zones):
+
+| Group | MAE ratio [simultaneous] |
+|---|---|
+| Sports schedules | 0.999 [0.994, 1.003] |
+| Permitted street events | 1.002 [0.995, 1.011] |
+| Extended calendar | 1.005 [0.972, 1.035] |
+| Transit alerts | 1.013 [1.004, 1.025] |
+| Airport flights | 1.019 [1.008, 1.027] |
+| Weather forecasts | 1.044 [1.020, 1.072] |
+| Congestion-zone entries | 1.049 [1.032, 1.072] |
+| Observed weather | 1.083 [1.043, 1.141] |
+| All groups | 1.084 [1.059, 1.114] |
+| Weather oracle (actual weather at the target hour; diagnostic only) | 1.030 [1.005, 1.057] |
+
+**Nothing adopted.** Even perfect knowledge of the weather made the model worse, so the failure
+is not about forecast quality. The join was checked (the correlation between the weather and
+demand series peaks at a 0-hour lag, 0.982). The likely reason: with 364 days of training, weather
+columns act as proxies for season and regime and add variance; the demand lags already carry
+most of what weather explains. This is a hypothesis, not a tested result.
+
+## Phase 3: congestion pricing (ADR-0015)
+
+Summary only; the full report is [policy_report.md](policy_report.md). Toll-zone pickups fell
+14.3% relative to outer-borough controls after 2025-01-05, but the pre-registered rule labels this
+a difference-in-differences association: parallel trends are rejected, and a placebo start a year
+earlier already shows −9.3%. Estimators that model the earlier trend find −10% to no change.
+
+## Phase 4: prediction intervals and anomalies (ADR-0016)
+
+Twelve monthly folds in 2025, 6,910,062 zone-hour forecasts; eight interval methods against the
+static residual band (`phase4/overall.csv`):
+
+| Method | 80% coverage | 80% width | WIS ratio vs static [simultaneous] |
+|---|---|---|---|
+| Static (reference) | 80.2% | 34.2 | 1 |
+| Normalised conformal | 80.3% | 37.5 | 0.915 [0.911, 0.922] |
+| **Mondrian by regime (`regime`)** | **80.3%** | **37.7** | **0.908 [0.905, 0.912]** |
+| Geographic shrinkage | 80.6% | 38.8 | 0.908 [0.903, 0.915] |
+| Time-weighted conformal | 80.0% | 37.3 | 0.915 [0.911, 0.921] |
+| Negative binomial | 89.1% | 46.5 | 0.930 [0.924, 0.937] |
+| Quantile regression | 75.0% | 36.2 | 0.892 [0.885, 0.899] |
+| Conformalised QR | 80.0% | 37.0 | 0.892 [0.885, 0.898] |
+| Adaptive conformal | 79.9% | 54.3 | 1.290 [1.133, 1.503] |
+
+- **Adopted:** `regime`, the only method meeting all three conditions (better score, calibrated
+  overall and near holidays, no regime worse than static). Near holidays it covers 79.2%
+  against static's 72.6%. Model card: [model_cards/prediction_intervals.md](model_cards/prediction_intervals.md).
+- **Anomaly flags** (p < 0.01): 0.65% of ordinary zone-hours flagged against a nominal 1%.
+- **Accuracy and calibration are related for point models:** across 12 Phase 1 candidates, the
+  Spearman correlation between MAE and interval calibration error is 0.61.
+
+## Phase 7: analytics engineering (ADR-0019)
+
+Incremental per-month warehouse builds keyed on file, SQL and engine version; order-insensitive
+fingerprints; a point-in-time validation of the feature pipeline; a generated lineage registry
+([lineage.md](lineage.md)); and a benchmark harness (`benchmarks/phase7.py`) that measures peak
+memory per case and compares DuckDB with PySpark in local mode. Measured results:
+[benchmarks.md](benchmarks.md).
+
+# Part III: pre-registered, not yet run
+
+- **Phase 5, forecast-driven allocation (SIMULATED, ADR-0017):** rolling-horizon, stochastic,
+  CVaR and minimax LPs on seven 2025 windows; running.
+- **Phase 6, monitoring (ADR-0018):** drift, concept-drift and coverage alerts with thresholds set
+  on 2024 and checked on 2025; champion–challenger and rollback.
+- **Phase 9, the single 2026 scoring (ADR-0021):** four confirmatory questions under Holm —
+  degradation against 2025, adaptive against frozen, interval calibration, and whether the
+  adopted allocation policy still beats planning without forecasts.
+
+No number in this report comes from 2026.

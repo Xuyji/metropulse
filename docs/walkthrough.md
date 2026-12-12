@@ -1,47 +1,90 @@
 # MetroPulse in two minutes
 
-*A script you can read aloud in about two minutes. Every number is in a committed result file.*
+*A script you can read aloud in about two minutes, then the commands to see it yourself. Every
+number is in a committed result file.*
+
+## The script
 
 **The question.** A ride-hail operator has to put vehicles where demand will be, before it
-arrives. So: how well can you forecast completed trips in each of New York City's 263 taxi
-zones, one to 24 hours ahead, and would better forecasts change where vehicles should wait?
+arrives. How well can you forecast pickups in each of New York City's 263 taxi zones, one to 24
+hours ahead, how sure can you be, and does a better forecast change where vehicles should wait?
 
-**The data.** The city publishes every Uber and Lyft trip: 715.6 million of them in 2023-2025,
-17.6 GB. I built a DuckDB pipeline that turns the monthly files into an hourly panel of zones.
-It checks every file, counts every rejected row by reason, and treats a missing hour as missing,
-never as zero.
+**The data.** The city publishes every Uber and Lyft trip: 715.5 million in 2023–2025, 17.6 GB.
+A DuckDB pipeline turns the monthly files into an hourly panel of zones. It checks every file's
+hash, counts every rejected row by reason, and treats a feed outage as missing, never as zero.
 
-**The forecasting study.** The design matters more than the model:
-- Hyperparameters were tuned on early-2024 folds, and models chosen on separate late-2024 folds.
-- Calendar 2025 was scored exactly once, at the end.
-- The baselines were a seasonal naive, a 4-week median, and Poisson and negative binomial GLMs.
-- A tuned LightGBM reached 10.3% error at one hour ahead, two-thirds of the seasonal-naive
-  error. The confidence interval comes from a bootstrap over days, so correlated errors aren't
-  treated as independent, and it survives a multiple-comparison correction.
-- Re-running the whole study from a clean commit reproduced every table exactly.
+**The forecast.** The design matters more than the model:
+- Tuning on early-2024 folds, model choice on late-2024 folds, and 2025 scored once at the end.
+- A tuned LightGBM reached 10.3% error one hour ahead, two-thirds of the seasonal-naive error.
+  The interval comes from a bootstrap over days and survives a multiple-comparison correction.
+- Re-running the study from a clean commit reproduced every table exactly.
 
-**What did not work.** I report the failures too:
-- The count GLMs weren't significantly better than the simple median.
-- In near-empty zones, error stays high. In a follow-up I tested six fixes on 2024 data only,
-  with the adoption rule written down first: spatial pooling, a Poisson loss, a specialist
-  model, hierarchical top-down allocation, a blend, and a GLM. None passed. Under a Poisson
-  approximation, about 87% of that error is chance, so there's little left to win.
-- For intervals, a Poisson-scaled band had the best average score, but holiday coverage dropped
-  to 73%, so I kept the simpler band.
+**Follow-up research.** 2025 then became the selection year and 2026, published later, the
+unseen test:
+- Eleven alternatives were tested against the model, with Bonferroni intervals. Two beat it,
+  both graph features; the adopted one, upstream demand along observed trip flows, is 0.8%
+  better. XGBoost, CatBoost, ensembles and hierarchical reconciliation were not.
+- Eight external data sources, from weather to flights to street permits: none helped. Even
+  knowing the actual weather made the model worse.
+- Conformal intervals calibrated by regime covered 80.3% of 2025 outcomes, and 79.2% near
+  holidays, where the old band covered 72.6%.
 
-**The decision layer.** There's no data on vehicle supply, so allocation can only be simulated,
-and I label it that way everywhere:
-- Hourly linear programs reposition a hypothetical fleet.
-- Across seven windows from fall 2024 to fall 2025, the forecast-driven policy served 1.2 to
-  1.7 points more demand than a static allocation, except over the holidays, where its simple
-  forecast breaks down.
-- Modeling forecast uncertainty didn't help overall.
+**The policy question.** After Manhattan's congestion charge started in January 2025, ride-hail
+pickups in the zone fell 14.3% relative to the outer boroughs. But a fake start date a year
+earlier shows a 9.3% drop, and the pre-trends test fails. So the honest label is an association:
+these data can't separate the charge from a decline that was already happening.
 
-**The honest caveat.** The features assume an operator's live trip feed. The public files
-arrive monthly. So this answers the operator's forecasting question on public history; it is
-not something the public data alone could run in real time.
+**The decision layer.** There is no data on vehicle supply, so positioning can only be
+simulated, and it is labelled that way everywhere. Forecast-driven plans served 1.2 to 1.7
+points more demand than a static plan in five of seven periods, and lost over the year-end
+holidays.
 
-**Where to look.**
-- The dashboard: `site/index.html`, no download needed.
-- The research report: `docs/research_report.md`.
-- The decision record on why 2025 is now a historical benchmark: ADR-0012.
+**What's next.** Ten months of 2026 sit behind a frozen, hash-checked configuration. They will be
+scored once, with four pre-registered questions, and reported whatever they show.
+
+## See it
+
+- **Dashboard, no install:** <https://xuyji.github.io/metropulse/site/index.html>
+- **The full app** (needs the result files from the pipeline):
+
+  ```bash
+  uv sync --extra ml --extra opt --extra api --extra app --extra geo
+  uv run uvicorn metropulse.api.main:app          # API, docs at http://127.0.0.1:8000/docs
+  uv run streamlit run app/main.py                # app at http://127.0.0.1:8501
+  ```
+
+  ![Forecasting Lab](images/forecasting.png)
+
+## Reproduce it
+
+Python 3.12 and [uv](https://docs.astral.sh/uv/). The full study downloads about 18 GB and needs
+32 GB of RAM; the `small` profile runs in minutes.
+
+```bash
+uv sync --extra ml --extra tracking --extra opt --extra boost --extra api --extra app --extra geo
+uv run pytest -m "not network"                          # offline tests on synthetic data
+
+uv run metropulse --profile small ingest                # smoke run: 1 month, 1% sample
+uv run metropulse --profile small warehouse
+
+uv run metropulse --profile study ingest                # 2023-2025, 36 files
+uv run metropulse --profile study warehouse
+uv run metropulse --profile study research              # Part I: tune, cv, final, report
+uv run metropulse --profile study reproduce             # re-run and compare cell by cell
+uv run metropulse --profile study fleet --windows       # SIMULATED positioning, 7 windows
+uv run metropulse --profile study site                  # rebuild site/index.html
+
+uv run metropulse --profile extended ingest             # adds 2026-01..10 (held out)
+uv run metropulse --profile extended warehouse --incremental
+uv run metropulse --profile extended phase1 --stage features   # then hpo --family X, select, drift, report
+uv run metropulse --profile extended phase2 --stage fetch      # then ablate, report
+uv run metropulse --profile extended policy --stage aggregate  # then analyse, report
+uv run metropulse --profile extended phase4 --stage predict    # then evaluate, anomaly, tradeoff, report
+uv run metropulse --profile extended phase5 --stage od         # then simulate --jobs 4, analyse
+uv run metropulse --profile extended phase6 --stage monitor    # then lifecycle, gates, report
+uv run metropulse --profile extended pit                # point-in-time feature check
+uv run metropulse provenance                            # regenerate docs/provenance.md
+```
+
+The 2026 holdout (`phase9 --stage freeze`, then `phase1 --stage holdout`) runs once and is not
+part of a routine reproduction.

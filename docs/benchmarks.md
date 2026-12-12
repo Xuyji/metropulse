@@ -18,6 +18,15 @@ cluster, in a cloud, or on any machine other than the one listed below. The last
   - Percentiles are nearest-rank. When n is small, p99 is simply the slowest run; n is shown in
     every table.
 
+## Phase 7 analytics-engineering benchmarks: not yet run
+
+`benchmarks/phase7.py` (ADR-0019) measures the incremental warehouse build, DuckDB query
+profiles, Parquet layout and predicate pushdown, feature building, parallel Phase 5 tasks,
+LightGBM thread scaling and PySpark in local mode against DuckDB. It has **not yet been run on the
+real data**, and no test exercises it: its timings need an otherwise idle machine, and the
+Phase 5 simulations occupy this one. Until it runs, this page reports only the earlier suite
+below. Reproduce with `uv run python benchmarks/phase7.py`.
+
 ## Environment
 
 | | |
