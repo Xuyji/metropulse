@@ -38,6 +38,14 @@ from 2023–2025.
 5. **Validate before operational use.** The 2026 test is pending; the positioning results come
    from a simulator with assumed fleet size and costs, not from operations.
 
+## Monitoring (Phase 6, replay of 2025)
+
+Thresholds set on 2024 caught nothing systematic in 2025: most alert families stayed near or
+under their budget of one false alert per 26 weeks. The serving check found no difference
+between training and serving features. Two end-of-year quality gates failed for explainable
+reasons: a daylight-saving artifact in trip durations, and interval coverage of 70.9% in the
+week between Christmas and New Year, which the holiday regime does not cover.
+
 ## Pending evidence
 
 - **The single 2026 test (Phase 9).** Ten months the models have never seen will be scored once,
@@ -46,7 +54,6 @@ from 2023–2025.
   be reported whatever they show.
 - **Forecast-driven positioning on 2025 (Phase 5, SIMULATED)** with stochastic and risk-averse
   planners: running.
-- **Monitoring (Phase 6):** alert thresholds set on 2024, checked on 2025.
 
 ## Risks
 

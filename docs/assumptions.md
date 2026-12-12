@@ -63,7 +63,8 @@ costs or savings. See [optimization.md](optimization.md).
 | Assumption | Check | Status |
 |---|---|---|
 | 2024 weekly statistics represent normal variation | Thresholds fit on 2024; false-alert rate measured on 2025 and in 200 simulated calibrations | GEV with a fence: 4.4–5.8% simulated false alerts against the 3.85% (1/26) target, from light to heavy tails |
-| Daily skill is stable enough for CUSUM | Run length set by block bootstrap; change-point permutation test | Holds in calibration |
+| Daily skill is stable enough for CUSUM | Run length set by block bootstrap; change-point permutation test | 3 alarms in each of 2024 and 2025 (7–8% of weeks, above budget); no significant 2025 change point |
+| Calendar artifacts are not data faults | Validity rates by month | **Fails**: trip-duration mismatches spike at every daylight-saving change, so the validity gate alerts each March and November |
 
 ## Reproducibility
 

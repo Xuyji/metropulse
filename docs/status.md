@@ -53,8 +53,8 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 
 | Capability | Status | Evidence |
 |---|---|---|
-| Drift statistics, GEV thresholds, CUSUM, change points, slice tests (Phase 6) | **Partial** | Tested on synthetic data; real-data monitor not yet run |
-| Model registry, champion–challenger, rollback, quality gates | Partial | Tested; real run pending |
+| Drift statistics, GEV thresholds, CUSUM, change points, slice tests (Phase 6) | Completed | 2025 alert rates 0–7.8% per family; skew 0 (after a real-data bug fix) |
+| Model registry, champion–challenger, rollback, quality gates | Completed | `lgb_flow` beats the incumbent (0.991); 5 of 7 gates pass, 2 fail for explained reasons |
 | Monitor replay on 2026 | Partial (built, tested) | After the holdout |
 
 ### Product analytics
@@ -86,7 +86,7 @@ computational cost and complexity.
 | # | Gap | Science | Recruiter | Compute cost | Complexity | Priority |
 |---|---|---|---|---|---|---|
 | 1 | Finish Phase 5 simulations and analysis | 3 | 3 | 3 (hours) | 1 (built) | **P1** |
-| 2 | Run Phase 6 monitoring and lifecycle on real data | 3 | 3 | 2 | 1 | **P1** |
+| 2 | Run Phase 6 monitoring and lifecycle on real data | 3 | 3 | 2 | 1 | **Done** |
 | 3 | Freeze, then the single 2026 scoring and Phase 9 analyses | 3 | 3 | 2 | 1 | **P1** (gated on the owner) |
 | 4 | Policy report and provenance after the Phase 3 rerun | 2 | 3 | 1 | 1 | **Done** |
 | 5 | Push: CI, Docker build, public site on current code | 2 | 3 | 1 | 1 | **P1** (gated on the owner) |

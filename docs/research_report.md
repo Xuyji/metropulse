@@ -10,9 +10,9 @@ Every number is copied from the result files named in each section; the dataset 
 
 - **Part I** (below): the original forecasting study, ADR-0008. Results in
   `reports/generated/actual/study/research/`.
-- **Part II:** follow-up research on the `extended` profile (Phases 1–4, 7), development data
+- **Part II:** follow-up research on the `extended` profile (Phases 1–4, 6, 7), development data
   only. Results in `reports/generated/actual/extended/`.
-- **Part III:** pre-registered work not yet run (Phases 5, 6 and the single 2026 scoring).
+- **Part III:** pre-registered work not yet run (Phase 5 and the single 2026 scoring).
 
 # Part I: the forecasting study
 
@@ -222,7 +222,7 @@ One final period (a single realization). Accepted trips understate demand. Part 
 items this study left open (gradient-boosting libraries, graph features, MinT reconciliation,
 external data); see below.
 
-# Part II: follow-up research (Phases 1–4, 7)
+# Part II: follow-up research (Phases 1–4, 6, 7)
 
 2025 had already been scored in Part I, so it became the selection period; 2026-01..10, published
 later, is the unseen test (ADR-0013). Each phase's rule was written before its results existed.
@@ -312,6 +312,39 @@ static residual band (`phase4/overall.csv`):
 - **Accuracy and calibration are related for point models:** across 12 Phase 1 candidates, the
   Spearman correlation between MAE and interval calibration error is 0.61.
 
+## Phase 6: monitoring, lifecycle and quality gates (ADR-0018)
+
+A historical replay: thresholds set on 2024 weeks, behaviour measured on 2025, with a budget of
+one false alert per 26 weeks per family (3.85% of family-weeks). `phase6/phase6_monitor.json`,
+`phase6/gates.json`, `phase6/phase6_lifecycle.json`.
+
+| Alert family | 2024 (calibration) | 2025 (evaluation) |
+|---|---|---|
+| Data completeness | 0.0% | 0.0% |
+| Interval coverage | 5.7% | 2.0% |
+| Prediction drift (PSI) | 5.0% | 2.0% |
+| Feature drift (PSI) | 4.7% | 3.9% |
+| Feature missingness | 9.3% | 7.8% |
+| Concept drift (CUSUM on daily skill) | 7.0% | 7.8% |
+
+- **Training–serving skew:** 0 mismatches between the training features and features
+  recomputed one row at a time from history (after fixing a zone-alignment bug the first
+  real-data run exposed; Phase 10 audit finding 7). Schema compatible.
+- **Concept drift:** 3 CUSUM alarms on daily skill in each period; no significant change point
+  in 2025 (permutation p = 0.18).
+- **Champion–challenger:** the Phase 1 recipe `lgb_flow` beats the incumbent on the 2025 replay
+  (0.991, family-wise upper bound 0.996), with no slice worse.
+- **Quality gates at the end of 2025: 5 of 7 pass.** Two fail, and both are informative:
+  - *Validity* (last month): driven by the share of trips whose recorded duration disagrees with
+    dropoff minus pickup by over 5 minutes. It spikes every March and November, 2023 to 2025,
+    because wall-clock time jumps at the daylight-saving change. A known calendar artifact, not
+    a data fault; the frozen thresholds were not retuned after seeing it.
+  - *Coverage* (last 4 weeks): 77.5%, 78.2%, 77.8% and 70.9% in the year-end holiday week. The
+    regime intervals treat only the days around a federal holiday as holiday, not the whole week
+    between Christmas and New Year.
+- **Above-budget families:** missingness and concept drift alert more often than 3.85% in both
+  years, so their thresholds are too tight for these series.
+
 ## Phase 7: analytics engineering (ADR-0019)
 
 Incremental per-month warehouse builds keyed on file, SQL and engine version; order-insensitive
@@ -324,8 +357,6 @@ memory per case and compares DuckDB with PySpark in local mode. Measured results
 
 - **Phase 5, forecast-driven allocation (SIMULATED, ADR-0017):** rolling-horizon, stochastic,
   CVaR and minimax LPs on seven 2025 windows; running.
-- **Phase 6, monitoring (ADR-0018):** drift, concept-drift and coverage alerts with thresholds set
-  on 2024 and checked on 2025; champion–challenger and rollback.
 - **Phase 9, the single 2026 scoring (ADR-0021):** four confirmatory questions under Holm —
   degradation against 2025, adaptive against frozen, interval calibration, and whether the
   adopted allocation policy still beats planning without forecasts.
