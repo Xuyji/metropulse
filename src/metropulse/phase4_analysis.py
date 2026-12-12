@@ -146,6 +146,9 @@ def run_anomaly(settings: Settings) -> dict[str, Any]:
         m: pd.read_parquet(work_dir(settings) / f"point_{m:%Y-%m}.parquet")
         for m in months(first, eval_end)
     }
+    for frame in point.values():  # the columns the residual methods group by, as in phase4.evaluate
+        frame["regime"] = _regimes(frame, tables, boroughs)
+        frame["borough"] = frame["borough_name"]
     max_h = max(_research(settings).horizons)
     aci = pr.ACI(0.005) if winner == "aci" else None
     rng = np.random.default_rng(settings.seed)
@@ -157,7 +160,6 @@ def run_anomaly(settings: Settings) -> dict[str, Any]:
             pd.concat([p for k, p in point.items() if k < m], ignore_index=True), m, max_h
         )
         test = point[m].dropna(subset=["target"]).reset_index(drop=True)
-        test["regime"] = _regimes(test, tables, boroughs)
         q = _winner_quantiles(winner, hist, test, m, point, settings, aci)
         p = tail_pvalues(winner, hist, test, q, rng)
         sl = _eval_slices(test, tables, unusual, stress)

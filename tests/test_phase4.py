@@ -136,6 +136,16 @@ def test_phase4_stages_end_to_end(phase1_settings: Settings) -> None:  # noqa: F
     big = inj[(inj["segment"] == "all") & (inj["factor"] == 2.0)]["recall"].to_numpy(float)[0]
     small = inj[(inj["segment"] == "all") & (inj["factor"] == 1.5)]["recall"].to_numpy(float)[0]
     assert big >= small  # a larger anomaly is not harder to detect
+    # every residual method the rule can adopt must run the anomaly stage, not only this winner
+    summary_path = phase4.out_dir(s) / "phase4_summary.json"
+    saved = summary_path.read_text("utf-8")
+    for method in sorted(phase4.RESIDUAL_METHODS - {summary["winner"]}):
+        summary_path.write_text(
+            json.dumps({**json.loads(saved), "winner": method}), encoding="utf-8"
+        )
+        assert 0 <= phase4_analysis.run_anomaly(s)["ordinary_flag_rate"] <= 1, method
+    summary_path.write_text(saved, encoding="utf-8")
+    phase4_analysis.run_anomaly(s)
     rng = np.random.default_rng(0)
     for k, name in enumerate(("select_selection_2025-02-01", "select_selection_2025-05-01")):
         days = pd.date_range(f"2025-0{2 + 3 * k}-01", periods=28 * 24, freq="h")
