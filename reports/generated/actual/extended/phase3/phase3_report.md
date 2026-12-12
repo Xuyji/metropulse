@@ -1,6 +1,6 @@
 # Congestion pricing and ride-hail activity in New York City
 
-*MetroPulse Phase 3 policy analysis. Pre-registered plan: [ADR-0015](../../../../../docs/adr/0015-phase3-congestion-pricing-causal-protocol.md). Generated from `phase3_results.json` (commit `c544e54`).*
+*MetroPulse Phase 3 policy analysis. Pre-registered plan: [ADR-0015](../../../../../docs/adr/0015-phase3-congestion-pricing-causal-protocol.md). Generated from `phase3_results.json` (commit `ffe542e`).*
 
 ## Summary
 
@@ -149,9 +149,9 @@ Independent cross-check: MTA's published taxi and FHV speeds changed by CBD +3.1
 |---|---|---|---|---|
 | Announcement window (14 Nov 2024 - 4 Jan 2025) dropped | -14.7% | -16.0% to -13.3% | 0.001 | 38 / 187 |
 | Placebo date: 7 Jan 2024 (2023-24 data only) | -9.3% | -10.7% to -7.9% | 0.001 | 38 / 187 |
-| Placebo geography: Downtown Brooklyn treated | -3.7% | -4.8% to -2.5% | 0.036 | 4 / 183 |
+| Placebo geography: Downtown Brooklyn treated | -3.7% | -4.8% to -2.5% | 0.046 | 4 / 183 |
 | Spillover: Manhattan above 60th St vs control | -6.4% | -8.3% to -4.4% | 0.001 | 28 / 187 |
-| Spillover: JFK and LaGuardia pickups vs control | -9.2% | -18.2% to +0.8% | 0.169 | 2 / 187 |
+| Spillover: JFK and LaGuardia pickups vs control | -9.2% | -18.2% to +0.8% | 0.190 | 2 / 187 |
 | Controls without zones across the river | -14.5% | -15.8% to -13.2% | 0.001 | 38 / 170 |
 | Weekends only | -15.4% | -16.6% to -14.1% | 0.001 | 38 / 187 |
 | Weekdays only | -13.9% | -15.3% to -12.4% | 0.001 | 38 / 187 |

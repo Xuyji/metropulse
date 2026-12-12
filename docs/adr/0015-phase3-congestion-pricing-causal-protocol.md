@@ -219,3 +219,5 @@ condition named. Descriptive before/after changes are always labelled descriptiv
     move. Clusters are now coded in sorted order and the aggregates are written in a fixed
     order, so a rerun reproduces every p-value. Neither p-value crosses 0.05, so the verdict
     (placebo geography not clean; label "difference-in-differences association") is unchanged.
+    The rerun with the fix (commit `ffe542e`, code clean) gives 0.046 for the Brooklyn placebo
+    and 0.190 for airports; every coefficient is unchanged.
