@@ -202,3 +202,11 @@ condition named. Descriptive before/after changes are always labelled descriptiv
    `synthetic_control_as_registered`, the latter labelled not interpretable), and the report
    says so. It does not affect the difference-in-differences estimates, the checks or the
    causal-language verdict, which do not use the synthetic control.
+9. **Exact daily medians** (2026-12-12, Phase 10 audit, after the results). The daily median
+   wait and trip duration per pickup zone used DuckDB's `approx_quantile`, whose result depends
+   on the thread count: on 2025-03 data, 1 thread and 12 threads gave different medians for 36%
+   of zone-days (at most 0.7% apart). The results therefore could not be reproduced on another
+   machine. They now use the exact `quantile_cont`, and each month's cached aggregate is keyed on
+   its SQL and source file, so the change is picked up. This is a reproducibility fix, not an
+   analytic choice; Phase 3 is rerun with it, and any change in the secondary outcomes is
+   reported.

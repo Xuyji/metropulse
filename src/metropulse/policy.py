@@ -20,6 +20,7 @@ Two tables, both at day x pickup zone (New York local time):
 from __future__ import annotations
 
 import csv
+import hashlib
 from pathlib import Path
 
 import duckdb
@@ -93,8 +94,8 @@ def _sql(path: Path, cbd: list[int], zones: pd.DataFrame, has_fee: bool) -> tupl
     )
     units = base + f"""
         SELECT date, pu, kind, count(*) AS trips, count(*) FILTER (WHERE overnight) AS trips_overnight,
-          approx_quantile(wait_min, 0.5) FILTER (WHERE wait_min BETWEEN 0 AND {WAIT_MAX_MIN}) AS wait_p50,
-          approx_quantile(trip_time, 0.5) FILTER (WHERE trip_time BETWEEN {DUR_MIN_S} AND {DUR_MAX_S}) AS dur_p50_s,
+          quantile_cont(wait_min, 0.5) FILTER (WHERE wait_min BETWEEN 0 AND {WAIT_MAX_MIN}) AS wait_p50,
+          quantile_cont(trip_time, 0.5) FILTER (WHERE trip_time BETWEEN {DUR_MIN_S} AND {DUR_MAX_S}) AS dur_p50_s,
           sum(trip_miles) FILTER (WHERE within_kind AND trip_time BETWEEN {DUR_MIN_S} AND {DUR_MAX_S}) AS within_miles,
           sum(trip_time) FILTER (WHERE within_kind AND trip_time BETWEEN {DUR_MIN_S} AND {DUR_MAX_S}) / 3600.0 AS within_hours
         FROM c WHERE kind IS NOT NULL GROUP BY ALL"""  # fmt: skip
@@ -111,16 +112,28 @@ def aggregate(settings: Settings, zones: pd.DataFrame) -> dict[str, int]:
     con.execute(f"SET memory_limit='{settings.compute.memory_limit}'")
     for month in study_months(settings):
         flows_p, units_p = out / f"flows_{month}.parquet", out / f"units_{month}.parquet"
-        if flows_p.exists() and units_p.exists():
-            continue
+        key_p = out / f"month_{month}.key"
         src = bronze / f"{settings.data.dataset}_tripdata_{month}.parquet"
         cols = con.execute(f"DESCRIBE SELECT * FROM read_parquet('{src.as_posix()}')").df()[
             "column_name"
         ]
         has_fee = "cbd_congestion_fee" in set(cols)
         flows, units = _sql(src, cbd, zones, has_fee)
+        # reuse a month only if it was built by this exact SQL from this exact file
+        st = src.stat()
+        key = hashlib.sha256(
+            "|".join([flows, units, str(st.st_size), str(st.st_mtime_ns)]).encode()
+        ).hexdigest()
+        if (
+            flows_p.exists()
+            and units_p.exists()
+            and key_p.exists()
+            and key_p.read_text("utf-8") == key
+        ):
+            continue
         con.execute(flows).df().to_parquet(flows_p)
         con.execute(units).df().to_parquet(units_p)
+        key_p.write_text(key, encoding="utf-8")  # last: the month is complete
         log("policy.aggregate", month=month)
     con.close()
     flows_all = pd.concat(

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -250,3 +251,27 @@ def test_eligibility_uses_the_analysed_column_and_placebo_stops_at_announcement(
     monkeypatch.setattr(pa, "did", record)
     pa._placebo_date(pa.zone_panel(u, "treated"), 0)
     assert seen[0] < policy.ANNOUNCED
+
+
+def test_aggregation_sql_is_deterministic_across_thread_counts(tmp_path: Path) -> None:
+    """Phase 10 audit: approx_quantile gave thread-dependent medians (0.7% apart on real data);
+    the daily medians must not depend on the machine's thread setting."""
+    import duckdb
+
+    rng = np.random.default_rng(0)
+    n = 400_000
+    t0 = pd.Timestamp("2025-03-01")
+    pickup = t0 + pd.to_timedelta(rng.integers(0, 28 * 86400, n), "s")
+    trips = pd.DataFrame({"pickup_datetime": pickup,
+                          "request_datetime": pickup - pd.to_timedelta(rng.gamma(2, 150, n), "s"),
+                          "PULocationID": rng.integers(1, 7, n), "DOLocationID": rng.integers(1, 7, n),
+                          "trip_time": rng.integers(60, 3600, n), "trip_miles": rng.gamma(2, 2, n)})  # fmt: skip
+    src = tmp_path / "fhvhv_tripdata_2025-03.parquet"
+    trips.to_parquet(src, row_group_size=20_000)
+    _, units = policy._sql(src, [1, 2], ZONES, has_fee=False)
+    out = []
+    for threads in (1, 8):
+        con = duckdb.connect()
+        con.execute(f"SET threads={threads}")
+        out.append(con.execute(units + " ORDER BY ALL").df())
+    pd.testing.assert_frame_equal(out[0], out[1])
