@@ -24,7 +24,7 @@ def _shift(table, days: int):  # type: ignore[no-untyped-def]
     for name in table.column_names:
         col = table[name]
         if str(col.type).startswith("timestamp"):
-            col = pc.add(col, pc.cast(timedelta(days=days), "duration[us]"))  # type: ignore[arg-type]
+            col = pc.add(col, pc.cast(timedelta(days=days), "duration[us]"))
         cols[name] = col
     return table.from_pydict(cols, schema=table.schema)
 

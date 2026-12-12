@@ -282,7 +282,8 @@ def test_weekly_data_gate_combines_completeness_validity_schema_and_skew(p6: Set
     )
     g = lifecycle.weekly_data_gates(p6)
     assert (
-        g[g.index.month == 1].all() and not g[g.index.month == 2].any()
+        g[pd.DatetimeIndex(g.index).month == 1].all()
+        and not g[pd.DatetimeIndex(g.index).month == 2].any()
     )  # February's validity alert
     (out / "phase6_monitor.json").write_text(
         json.dumps({"schema_gate_pass": True, "skew_mismatches": 3}), encoding="utf-8"

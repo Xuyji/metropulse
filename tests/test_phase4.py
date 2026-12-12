@@ -133,8 +133,8 @@ def test_phase4_stages_end_to_end(phase1_settings: Settings) -> None:  # noqa: F
     rates = pd.read_csv(phase4.out_dir(s) / "anomaly_flag_rates.csv")
     assert rates["flag_rate"].between(0, 1).all() and 0 <= an["ordinary_flag_rate"] <= 1
     inj = pd.read_csv(phase4.out_dir(s) / "anomaly_injection_SIMULATED.csv")
-    big = inj[(inj["segment"] == "all") & (inj["factor"] == 2.0)]["recall"].iat[0]
-    small = inj[(inj["segment"] == "all") & (inj["factor"] == 1.5)]["recall"].iat[0]
+    big = inj[(inj["segment"] == "all") & (inj["factor"] == 2.0)]["recall"].to_numpy(float)[0]
+    small = inj[(inj["segment"] == "all") & (inj["factor"] == 1.5)]["recall"].to_numpy(float)[0]
     assert big >= small  # a larger anomaly is not harder to detect
     rng = np.random.default_rng(0)
     for k, name in enumerate(("select_selection_2025-02-01", "select_selection_2025-05-01")):
@@ -146,7 +146,7 @@ def test_phase4_stages_end_to_end(phase1_settings: Settings) -> None:  # noqa: F
                      ).to_parquet(phase1.work_dir(s) / f"{name}.parquet")  # fmt: skip
     t = phase4_analysis.run_tradeoff(s)
     tp = pd.read_csv(phase4.out_dir(s) / "tradeoff_point_models.csv").set_index("candidate")
-    assert t["point_models"] == 2 and tp.loc["good", "mae"] < tp.loc["bad", "mae"]
+    assert t["point_models"] == 2 and tp["mae"].to_dict()["good"] < tp["mae"].to_dict()["bad"]
     report = Path(phase4_analysis.write_report(s)).read_text("utf-8")
     assert "SIMULATED" in report and summary["winner"] in report
 

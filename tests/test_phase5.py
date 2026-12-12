@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -49,10 +50,12 @@ def test_holm_and_pareto_mask() -> None:
     assert phase5_analysis.pareto_mask(x, y).tolist() == [True, True, True, False]
 
 
-def _decide(rows: list[tuple[str, float, float, float, float]]) -> dict[str, object]:
-    """rows: (policy, diff, ci_low, ci_high, solve seconds per hour)."""
-    pairs = pd.DataFrame([(p, phase5_analysis.PRIMARY, d, lo, hi, 21) for p, d, lo, hi, _ in rows],
-                         columns=["policy", "metric", "diff", "ci_low", "ci_high", "days"])  # fmt: skip
+def _decide(
+    rows: Sequence[tuple[str, float, float, float, float]], p: float = 1e-4
+) -> dict[str, object]:
+    """rows: (policy, diff, ci_low, ci_high, solve seconds per hour); every pair gets p-value `p`."""
+    pairs = pd.DataFrame([(pol, phase5_analysis.PRIMARY, d, lo, hi, p, 21) for pol, d, lo, hi, _ in rows],
+                         columns=["policy", "metric", "diff", "ci_low", "ci_high", "p", "days"])  # fmt: skip
     base = pd.DataFrame([(p, s) for p, *_, s in rows] + [("lgb_point", 0.1)],
                         columns=["policy", "solve_seconds_mean"])  # fmt: skip
     return phase5_analysis.decide(base, pairs)
@@ -69,6 +72,12 @@ def test_decide_adopts_only_a_clearly_cheaper_fast_non_oracle_policy() -> None:
     assert oracle["adopted_policy"] == "lgb_point"
     slow = _decide([("lgb_stochastic_mp", -9, -12, -6, 61.0), ("lgb_cvar", -1, -2, -0.5, 1.0)])
     assert slow["adopted_policy"] == "lgb_cvar" and slow["excluded_slow"] == ["lgb_stochastic_mp"]
+    # picked as the cheapest of 4, so p must clear 0.05 / 4 = 0.0125, not 0.05 (winner's curse)
+    four = [("lgb_cvar", -5, -8, -2, 1.0), ("lgb_stochastic", -3, -6, -1, 1.0),
+            ("lgb_robust_box", -1, -4, 2, 1.0), ("median_4wk", 4, 1, 7, 1.0)]  # fmt: skip
+    assert _decide(four, p=0.02)["adopted_policy"] == "lgb_point"
+    assert "Bonferroni" in str(_decide(four, p=0.02)["reason"])
+    assert _decide(four, p=0.01)["adopted_policy"] == "lgb_cvar"
 
 
 def test_paired_uses_matched_days_and_detects_a_shift() -> None:
@@ -94,7 +103,7 @@ def _fake_predictions(settings: Settings, panel: pd.DataFrame) -> None:
         times = last_week.loc[m].index
         rows = []
         for h in phase5.HORIZONS:
-            block = last_week.loc[m].stack().rename("pred").reset_index()
+            block = pd.Series(last_week.loc[m].stack(), name="pred").reset_index()
             block.columns = ["target_time", "zone", "pred"]
             rows.append(block.assign(horizon=h))
         point = pd.concat(rows, ignore_index=True).fillna(0.0)
@@ -164,13 +173,15 @@ def _window(
     if preds is None:
         return phase5.Window(settings, panel, net, w)
     orig = phase5.load_predictions
-    phase5.load_predictions = lambda s, a, b: preds[
-        (preds["target_time"] >= a) & (preds["target_time"] < b)
-    ]  # type: ignore[assignment]
+
+    def fake(settings: Settings, first: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+        return preds[(preds["target_time"] >= first) & (preds["target_time"] < end)]
+
+    phase5.load_predictions = fake
     try:
         return phase5.Window(settings, panel, net, w)
     finally:
-        phase5.load_predictions = orig  # type: ignore[assignment]
+        phase5.load_predictions = orig
 
 
 def test_plans_use_only_forecasts_issued_before_the_hour(p5: Settings) -> None:
@@ -179,7 +190,7 @@ def test_plans_use_only_forecasts_issued_before_the_hour(p5: Settings) -> None:
     preds = phase5.load_predictions(p5, pd.Timestamp("2023-05-01"), pd.Timestamp("2023-07-01"))
     issued_late = preds["target_time"] - pd.to_timedelta(preds["horizon"], "h") >= t  # origin >= t
     tampered = preds.copy()
-    qcols = [c for c in preds if c.startswith("q")]
+    qcols = [str(c) for c in preds.columns if str(c).startswith("q")]
     tampered.loc[issued_late, ["pred", *qcols]] *= 100
     late = _window(p5, tampered)
     np.testing.assert_array_equal(win.fc.lgb(t, 6), late.fc.lgb(t, 6))
@@ -273,7 +284,12 @@ def test_policy_replay_simulates_new_windows_from_given_forecasts(
     monkeypatch.setattr(phase9, "REPLAY_OD", "od")  # the fixture's network
     preds = phase5.load_predictions(p5, pd.Timestamp("2023-05-01"), pd.Timestamp("2023-07-01"))
     seen: list[pd.DataFrame] = []
-    monkeypatch.setattr(phase9, "replay_predictions", lambda st: seen.append(preds) or preds)
+
+    def given(st: Settings) -> pd.DataFrame:
+        seen.append(preds)
+        return preds
+
+    monkeypatch.setattr(phase9, "replay_predictions", given)
     phase1.out_dir(p5).joinpath("holdout.json").write_text("{}", encoding="utf-8")
     res = phase9.policy_replay(p5)
     assert seen and res["provenance"] == "synthetic"

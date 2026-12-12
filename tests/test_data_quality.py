@@ -81,4 +81,6 @@ def test_online_features_match_the_training_frame_and_skew_is_caught() -> None:
     assert report["compared"].eq(400).all()
     assert report["mismatches"].sum() == 0, report
     drifted = batch.assign(y_roll24=batch["y_roll24"] * 1.01)  # e.g. a changed window in serving
-    assert dq.skew_report(drifted, online).set_index("feature").loc["y_roll24", "mismatches"] > 0
+    assert (
+        dq.skew_report(drifted, online).set_index("feature")["mismatches"].to_dict()["y_roll24"] > 0
+    )

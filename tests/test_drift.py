@@ -34,9 +34,12 @@ def test_robust_z_uses_median_and_mad() -> None:
 def test_gev_threshold_keeps_the_alert_budget_over_many_calibration_years(tail: str) -> None:
     """Average realised false-alert rate over 200 simulated 43-week calibrations, for light
     and heavy-tailed weekly maxima (a single draw hid a 1.76x overshoot of the old fit)."""
-    draw = {"normal": rng.normal, "heavy": lambda size: rng.standard_t(4, size=size),
-            "skewed": lambda size: np.exp(rng.normal(size=size))}[tail]  # fmt: skip
-    population = draw(size=(200_000, 9)).max(axis=1)  # weekly max over 9 null features
+
+    def draw(size: tuple[int, int]) -> np.ndarray:
+        z = rng.standard_t(4, size=size) if tail == "heavy" else rng.normal(size=size)
+        return np.exp(z) if tail == "skewed" else z
+
+    population = draw((200_000, 9)).max(axis=1)  # weekly max over 9 null features
     rates = [float((population > drift.family_threshold(rng.choice(population, 43), 1 / 26)[0]).mean())
              for _ in range(200)]  # fmt: skip
     # documented: 1.2-1.5x the budget with 43 weeks; a fixed (Gumbel) shape reaches 1.7x

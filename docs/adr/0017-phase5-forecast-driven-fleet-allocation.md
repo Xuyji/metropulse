@@ -138,3 +138,11 @@ predictions to be saved.
    the optimizer and simulator code are unchanged; otherwise it is rerun, and the analysis
    refuses stale results. A missing forecast for a zone with data stops the run instead of
    counting as zero expected trips.
+
+## Amendment made before any extended-profile simulation existed (2026-12-12, Phase 10 audit)
+4. **The adopted policy is tested at the Bonferroni level.** The decision rule picks the
+   cheapest of K eligible policies after seeing their paired costs. Testing that winner with an
+   unadjusted 95% interval makes adoption much more likely than 5% when no policy is better.
+   The winner is now adopted only if its interval lies below zero *and* its sign-flip p-value is
+   at most 0.05 / K. With 9,999 draws, the smallest p-value (1/10,000) clears the level for
+   any K here.

@@ -227,21 +227,31 @@ def _pareto(rows: pd.DataFrame, hourly: pd.DataFrame) -> pd.DataFrame:
 def decide(base: pd.DataFrame, pairs: pd.DataFrame) -> dict[str, Any]:
     """ADR-0017 rule, on paired differences (policies may cover different days): the non-oracle
     policy with the lowest cost relative to `lgb_point`, among those solving in < 60 s per hour;
-    `lgb_point` if that difference is not below zero or its interval contains zero."""
+    `lgb_point` if that difference is not below zero, its interval contains zero, or its
+    sign-flip p-value exceeds 0.05 / (number of eligible candidates): the cheapest of K is
+    picked after looking, so it is tested at the Bonferroni level (ADR-0017 amendment 4)."""
     speed = base.groupby("policy")["solve_seconds_mean"].mean()
     cost = pairs[pairs["metric"] == PRIMARY].set_index("policy")
     ok = cost[(~cost.index.isin(phase5.ORACLES)) & (speed.reindex(cost.index) < MAX_SOLVE_SECONDS)]
     best, reason = REFERENCE, "no policy had a lower paired cost than lgb_point"
     if len(ok) and ok["diff"].min() < 0:
         cand = str(ok["diff"].idxmin())
-        if ok["ci_high"].to_dict()[cand] < 0:
-            best, reason = cand, "lowest paired simulated cost vs lgb_point, interval below zero"
-        else:
+        level = 0.05 / len(ok)
+        if ok["ci_high"].to_dict()[cand] >= 0:
             reason = f"{cand} had the lowest paired cost but its interval against lgb_point contains zero"
+        elif ok["p"].to_dict()[cand] > level:
+            reason = (f"{cand} had the lowest paired cost but p = {ok['p'].to_dict()[cand]:.4g} exceeds the "
+                      f"Bonferroni level {level:.4g} over {len(ok)} candidates")  # fmt: skip
+        else:
+            best, reason = (
+                cand,
+                f"lowest paired simulated cost vs lgb_point, interval below zero, p <= {level:.4g}",
+            )
     return {
         "adopted_policy": best,
         "reason": reason,
-        "paired_cost_vs_lgb_point": ok[["diff", "ci_low", "ci_high", "days"]]
+        "candidates": len(ok),
+        "paired_cost_vs_lgb_point": ok[["diff", "ci_low", "ci_high", "p", "days"]]
         .round(4)
         .to_dict("index"),
         "excluded_slow": sorted(set(speed.index[speed >= MAX_SOLVE_SECONDS]) - set(phase5.ORACLES)),
