@@ -1,0 +1,59 @@
+{
+  "winner": "lgb_flow",
+  "recipe": "lgb_flow",
+  "cadence": "monthly",
+  "external": [],
+  "interval_method": "regime",
+  "static_origin": "2026-01-01",
+  "static_valid_mae": 17.526497690164476,
+  "static_fit_seconds": 305.86817780000274,
+  "model_sha256": "b6802076a71200a5bc09e03592373ec4171577c0860c3222055496cb9208fcac",
+  "decisions": {
+    "phase1_selection": "ce6ef4fbf39654db15c0d1c3f195dadfed797bb15e21f7e2c31378bf3b084a1f",
+    "phase1_cadence": "59dbe5c4d0fe3eddfa1fa3a8dae8dd00ada08580ab3e210cf8c9c56362799d17",
+    "phase1_hpo_lightgbm": "e8d2bfe3e7da54323e13f76d867f42b2bb2fae061ed336f9c5dfe9b7bd02d85d",
+    "phase1_hpo_xgboost": "d56c3028120a1180ed503223717c248ac5cc7a7cd4248a14d5fdd4ea3f6b6961",
+    "phase1_hpo_catboost": "f009720350fa89741c8582afadc07e3ba87321f81aa285ec132f39082a847eac",
+    "incumbent_params": "7893b97156cf6c43fd22cf09ab62a71f0ea0eecf2b9143d63c55c4f7817d67bf",
+    "phase2_decision": "3016441cb8aa017e099778469da3f24c2a7ca6e16be04bdff7f96f719ecf21a5",
+    "phase4_decision": "164aaf6a9a2c18587c6ea19eae4bc00f89fe708648cb5ff03486ad35ba68a85b",
+    "phase5_decision": "93ed7cedc4f850fd297c2f99b7ca9599648c3cc701a4c58f96d12ea799a7f8e3",
+    "phase6_thresholds": "8e672fc169fb76c9e34f8e5768d1e8b1b360378e13e6c9d5ef17009248c06baf"
+  },
+  "reference_2025": {
+    "period": [
+      "2025-01-01",
+      "2025-10-31"
+    ],
+    "rows": 5755755,
+    "trigger_origins": [
+      "2025-01-01"
+    ]
+  },
+  "src_tree": "fa603755d9591f148ca0e56c46a897943c2a0044",
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "662f3e96dd1ac2c4ebdd106e436a4bc217b846ef",
+    "dirty": false,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-13T04:48:21+00:00"
+  },
+  "dev_data_only": true
+}
