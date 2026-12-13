@@ -17,7 +17,7 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 | Incremental per-month builds, order-insensitive fingerprints | Completed | ADR-0019; `test_incremental.py` |
 | Point-in-time feature validation | Completed | 12 cuts, 19,617,696 origins, 0 mismatches (`pit_validation.csv`) |
 | Lineage registry and provenance page, both generated | Completed | `docs/lineage.md`, `docs/provenance.md` |
-| Phase 7 benchmarks (DuckDB profiling, layout, pushdown, PySpark local mode) | **Untested** on real data | `benchmarks/phase7.py`; needs an idle machine |
+| Phase 7 benchmarks (DuckDB profiling, layout, pushdown, PySpark local mode) | Completed | 63/63 cases on an idle machine; [benchmarks.md](benchmarks.md). E10 LightGBM-by-size cases not implemented |
 | dbt | Not built | Dropped in ADR-0007; DuckDB SQL covers the need |
 
 ### Statistics, forecasting and machine learning
@@ -90,7 +90,7 @@ computational cost and complexity.
 | 3 | Freeze, then the single 2026 scoring and Phase 9 analyses | 3 | 3 | 2 | 1 | **P1** (gated on the owner) |
 | 4 | Policy report and provenance after the Phase 3 rerun | 2 | 3 | 1 | 1 | **Done** |
 | 5 | Push: CI, Docker build, public site on current code | 2 | 3 | 1 | 1 | **P1** (gated on the owner) |
-| 6 | Phase 7 benchmarks on an idle machine | 2 | 3 | 1 | 1 | P2 |
+| 6 | Phase 7 benchmarks on an idle machine | 2 | 3 | 1 | 1 | **Done** (harness bug fixed first, `987fcf5`) |
 | 7 | Remaining screenshots | 1 | 3 | 1 | 1 | **Done** |
 | 8 | Phase 1 interval sensitivity (few bootstrap blocks) from cached predictions | 3 | 1 | 1 | 2 | **Done**: decision robust at 7, 14 and 28-day blocks |
 | 9 | Service-level analytics study (wait times with uncertainty) | 2 | 2 | 1 | 2 | P3 |

@@ -18,14 +18,123 @@ cluster, in a cloud, or on any machine other than the one listed below. The last
   - Percentiles are nearest-rank. When n is small, p99 is simply the slowest run; n is shown in
     every table.
 
-## Phase 7 analytics-engineering benchmarks: not yet run
+## Phase 7 analytics-engineering benchmarks (ADR-0019)
 
-`benchmarks/phase7.py` (ADR-0019) measures the incremental warehouse build, DuckDB query
-profiles, Parquet layout and predicate pushdown, feature building, parallel Phase 5 tasks,
-LightGBM thread scaling and PySpark in local mode against DuckDB. It has **not yet been run on the
-real data**, and no test exercises it: its timings need an otherwise idle machine, and the
-Phase 5 simulations occupy this one. Until it runs, this page reports only the earlier suite
-below. Reproduce with `uv run python benchmarks/phase7.py`.
+Measured with `uv run python benchmarks/phase7.py` on the machine below with nothing else
+running, at commit `987fcf5` (clean tree), 2026-12-13 UTC. All 63 cases succeeded. Raw results
+and environment: `reports/generated/benchmarks/phase7_20261213T011701Z/`. Each case runs in a
+fresh process; times are wall-clock seconds, memory is the case process's peak RSS. Few repeats
+(n shown): medians with min–max, no confidence intervals.
+
+**Run-to-run drift.** E10 repeats the same full build on the same inputs as E1 and E4, later in
+the run, and took about 1.7× as long (7 months: 66 s vs 39 s; 12 months: 121 s vs 75 s). The
+cause was not isolated (candidates: OS file cache, thermal state). Compare timings only within
+one experiment.
+
+### E1, E9: warehouse build, 7 months (142 M trips)
+
+| Setting | n | Median s | Range | Rows/s (M) | Peak GB |
+|---|---|---|---|---|---|
+| 12 threads, preserve_insertion_order=true | 5 | 39.2 | 38.5–42.1 | 3.63 | 5.7 |
+| 12 threads, preserve_insertion_order=false | 5 | 38.6 | 37.8–42.3 | 3.68 | 5.7 |
+| 1 thread | 2 | 111.4 | 111.2–111.5 | 1.28 | 4.7 |
+| 2 threads | 2 | 69.9 | 69.4–70.4 | 2.03 | 4.7 |
+| 4 threads | 2 | 51.5 | 49.5–53.4 | 2.76 | 4.8 |
+| 8 threads | 2 | 38.5 | 38.3–38.7 | 3.69 | 5.3 |
+| 12 threads | 2 | 36.0 | 35.8–36.1 | 3.95 | 5.7 |
+| 16 threads | 2 | 41.8 | 41.2–42.3 | 3.40 | 5.4 |
+
+- Turning off insertion order made no difference beyond run-to-run noise at 7 months. At 36
+  months (one run each) it took 430 s against 456 s, with peak memory 20.9 against 20.2 GB.
+- Scaling flattens after 8 threads, and 16 is slower than 12 (the CPU has 10 physical cores,
+  16 logical CPUs). The configured 12 threads was the fastest setting measured.
+- `EXPLAIN ANALYZE` (7 months): the zone-hour aggregate takes 12.3 s wall, dominated by the
+  hash group-by (82 s summed over threads). The data-quality and wait-sample queries take about
+  4 s each, dominated by projections and filters over all 142 M rows.
+
+### E4: incremental build, 12 months (244 M trips)
+
+| Mode | n | Median s | Range | Peak GB |
+|---|---|---|---|---|
+| Full rebuild | 3 | 75.3 | 74.5–78.5 | 8.7 |
+| Incremental, no cached months | 3 | 70.0 | 65.4–70.7 | 1.2 |
+| Incremental, one new month | 3 | 35.9 | 35.6–39.4 | 1.3 |
+| Incremental, nothing changed | 3 | 31.5 | 30.8–31.6 | 1.2 |
+
+Building month by month cuts peak memory about 7×. Adding one month takes half the time of a
+full rebuild. The 31 s with nothing to rebuild was not profiled.
+
+### E10: full build by dataset size
+
+| Months | Trips | n | Median s | Rows/s (M) | Peak GB |
+|---|---|---|---|---|---|
+| 1 | 20 M | 2 | 9.9 | 2.00 | 1.1 |
+| 3 | 61 M | 2 | 28.4 | 2.14 | 3.0 |
+| 7 | 142 M | 2 | 66.2 | 2.15 | 5.7 |
+| 12 | 244 M | 2 | 121.5 | 2.01 | 8.7 |
+| 24 | 483 M | 1 | 275.8 | 1.75 | 17.5 |
+| 36 | 716 M | 1 | 516.7 | 1.38 | 21.8 |
+
+Throughput falls beyond 12 months while peak memory grows toward the 20 GB DuckDB limit (the
+36-month process peaks above it). The incremental build (E4) keeps peak memory near 1.2 GB.
+LightGBM training and inference by size, also listed for E10 in ADR-0019, are **not
+implemented** in the harness.
+
+### E2: gold panel layout (2023–2025), median ms over 10 runs
+
+| Layout | MB | Files | One zone, one month | All zones, one day | Monthly totals | Full scan |
+|---|---|---|---|---|---|---|
+| Sorted by zone, default row groups (current) | 111.1 | 1 | 5.2 | 18.7 | 51.2 | 10.9 |
+| Sorted by zone, 16k-row groups | 121.4 | 1 | 9.8 | 32.5 | 53.1 | 37.2 |
+| Sorted by hour, default row groups | 67.8 | 1 | 4.8 | 3.5 | 40.6 | 11.6 |
+| Hive partitions by year/month | 70.6 | 36 | 8.6 | 9.7 | 47.7 | 18.2 |
+
+Sorting by hour makes the file 39% smaller and is faster on three of the four queries
+(slightly slower on the full scan). Smaller row groups were slower everywhere. Every query is
+under 0.1 s, so the layout was not changed.
+
+### E3: predicate pushdown on bronze trips (one zone, one day), median ms over 5 runs
+
+| Files | Pushable filter | Same filter, not pushable | Row groups skippable |
+|---|---|---|---|
+| 1 month | 14.9 | 63.2 | 17 of 19 |
+| 12 months | 23.1 | 572.7 | 236 of 238 |
+
+On one month, a pyarrow dataset filter took 24 ms against 266 ms for reading into pandas and
+then filtering (one run each).
+
+### E8: feature frame
+
+| Months | Rows | Build s | Frame MB | MB with strings as categories | Peak GB |
+|---|---|---|---|---|---|
+| 3 | 2,395,930 | 6.7 | 826 | 217 | 2.2 |
+| 12 | 7,564,669 | 16.9 | 2,602 | 685 | 4.5 |
+
+Storing the five string columns as categories would shrink the frame 3.8×. Not changed yet.
+
+### E9: model and simulation parallelism (one run each)
+
+| LightGBM, 1 M rows, 200 rounds | 1 thread | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|
+| Fit seconds | 26.3 | 17.1 | 11.9 | 8.2 | 9.2 |
+
+| Phase 5, 3 tasks | 1 worker | 2 | 4 |
+|---|---|---|---|
+| Seconds | 187.2 | 162.0 | 91.0 |
+
+With three tasks and two workers, one task still runs alone, which limits the gain.
+
+### E11: PySpark local[12] vs DuckDB (zone-hour aggregate)
+
+| Months | Spark start s | Spark query s | DuckDB query s | Groups (both) | Parity | JVM peak GB | toPandas, Arrow on / off (s) |
+|---|---|---|---|---|---|---|---|
+| 1 (March 2025, DST) | 14.4 | 11.4 | 0.46 | 186,607 | yes | 1.6 | 0.9 / 17.8 |
+| 7 | 13.5 | 25.9 | 2.88 | 1,278,955 | yes | 2.9 | 1.0 / 126.7 |
+| 36 | 13.5 | 86.8 | 15.44 | 6,615,498 | yes | 5.8 | 2.9 / 629.9 |
+
+Spark on one machine (not a cluster) produced identical groups and totals, including across the
+daylight-saving hour, and its query was 5.6–25× slower than DuckDB's, before its startup cost.
+This supports keeping DuckDB (ADR-0007); it says nothing about Spark on a cluster.
 
 ## Environment
 
