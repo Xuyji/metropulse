@@ -6,7 +6,7 @@
 - **Code uncommitted:** whether `src`, `app`, `configs`, `pyproject.toml` or `uv.lock` had uncommitted changes (recorded since 2026-12-12; `n/a` for older results). **Tree dirty** also counts untracked result files, so it is `yes` for most results.
 - **Config** and **lock**: hashes of the resolved configuration and of `uv.lock`; **data**: hash of the bronze manifest, which lists every source file's SHA-256.
 
-17 result files carry run metadata; 28 do not.
+17 result files carry run metadata; 30 do not.
 
 | Result | Commit | Code uncommitted | Tree dirty | Profile | Seed | Config | Lock | Data | Generated (UTC) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -56,5 +56,7 @@ Result files without run metadata (inputs, schemas or older formats):
 - `benchmarks/20261207T030246Z/results.json`
 - `benchmarks/20261207T041117Z/environment.json`
 - `benchmarks/20261207T041117Z/results.json`
+- `benchmarks/phase7_20261213T011701Z/environment.json`
+- `benchmarks/phase7_20261213T011701Z/results.json`
 - `synthetic/study/fleet/policy_names.json`
 - `synthetic/study/fleet/run.json`
