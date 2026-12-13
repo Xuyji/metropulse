@@ -1,0 +1,107 @@
+{
+  "provenance": "synthetic",
+  "note": "SIMULATED: assumed fleet, costs and capacities on historical completed-trip demand. Differences are model what-ifs, not observed business impact.",
+  "decision": {
+    "adopted_policy": "lgb_point_mp",
+    "reason": "lowest paired simulated cost vs lgb_point, interval below zero, p <= 0.005556",
+    "candidates": 9,
+    "paired_cost_vs_lgb_point": {
+      "lgb_cvar": {
+        "diff": 22916.9458,
+        "ci_low": 13967.4831,
+        "ci_high": 33056.7668,
+        "p": 0.0008,
+        "days": 86
+      },
+      "lgb_point_mp": {
+        "diff": -37033.5707,
+        "ci_low": -43051.2062,
+        "ci_high": -32670.3258,
+        "p": 0.0008,
+        "days": 86
+      },
+      "lgb_robust_box": {
+        "diff": 67949.4511,
+        "ci_low": 60965.8376,
+        "ci_high": 75416.6317,
+        "p": 0.0001,
+        "days": 86
+      },
+      "lgb_robust_minimax": {
+        "diff": 88586.1271,
+        "ci_low": 69681.4381,
+        "ci_high": 110049.8718,
+        "p": 0.0008,
+        "days": 86
+      },
+      "lgb_stochastic": {
+        "diff": -194.4716,
+        "ci_low": -5068.2333,
+        "ci_high": 5572.9774,
+        "p": 0.9478,
+        "days": 86
+      },
+      "lgb_stochastic_mp": {
+        "diff": -16906.6762,
+        "ci_low": -29619.5291,
+        "ci_high": -2641.2001,
+        "p": 0.2481,
+        "days": 21
+      },
+      "median_4wk": {
+        "diff": 54129.571,
+        "ci_low": 25005.0342,
+        "ci_high": 93915.4199,
+        "p": 0.0008,
+        "days": 86
+      },
+      "seasonal_naive": {
+        "diff": 83867.0131,
+        "ci_low": 52269.5873,
+        "ci_high": 121259.0955,
+        "p": 0.0008,
+        "days": 86
+      },
+      "static_historical": {
+        "diff": 161911.4814,
+        "ci_low": 152713.0373,
+        "ci_high": 172759.0554,
+        "p": 0.0008,
+        "days": 86
+      }
+    },
+    "excluded_slow": []
+  },
+  "accuracy_link": {
+    "spearman": 0.7182131232605311,
+    "ci_low": 0.47475833522764116,
+    "ci_high": 0.8915720475570461,
+    "days": 86,
+    "share_days_mae_better": 1.0,
+    "share_days_cost_better": 0.8953488372093024
+  },
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "9b71618e8fe70490af17db5c65f9b9b91ceba595",
+    "dirty": false,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-13T01:13:55+00:00"
+  }
+}
