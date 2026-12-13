@@ -466,8 +466,8 @@ def plan(exps: list[str]) -> list[tuple[str, str, str, dict[str, Any]]]:
         for th in (1, 2, 4, 8, 16):
             add(("E9", "lgb_threads", f"LightGBM 1M rows, {th} threads", {"threads": th}))
     if "E9" in exps:  # after Phase 5's inputs exist; skips with a reason otherwise
-        for jobs in (1, 2, 4):
-            add(("E9", "phase5_jobs", f"Phase 5, 3 tasks, {jobs} worker(s)", {"jobs": jobs}))
+        for workers in (1, 2, 4):
+            add(("E9", "phase5_jobs", f"Phase 5, 3 tasks, {workers} worker(s)", {"jobs": workers}))
     if "E10" in exps:
         for size in (1, 3, 7, 12, 24, 36):
             for r in range(2 if size <= 12 else 1):
