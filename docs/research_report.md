@@ -321,7 +321,8 @@ static residual band (`phase4/overall.csv`):
 Eleven planners on 86 days in seven 2025 windows (82 simulation tasks, commit `9b71618`, clean
 tree). The decision rule was fixed in advance: adopt the cheapest planner whose paired daily
 cost against `lgb_point` has a 95% interval below zero and p ≤ 0.05/9 (Bonferroni over nine
-candidates). Paired block bootstrap over 13 weekly clusters, so p cannot fall much below 0.001.
+candidates). Intervals: cluster bootstrap over 13 window-weeks. p-values: cluster sign-flip test,
+exact over all 2^13 = 8,192 sign patterns, so the smallest attainable p is 2/8,192 ≈ 0.00024.
 
 | Planner | Mean daily cost | Unmet rate | Paired cost vs `lgb_point` [95% CI] | p |
 |---|---|---|---|---|
@@ -341,9 +342,11 @@ candidates). Paired block bootstrap over 13 weekly clusters, so p cannot fall mu
   stays 6.0% above the multi-period hindsight benchmark.
 - **Negative results.** The two-stage stochastic LP was no better than the point LP (H3,
   p 0.95). CVaR, box-robust and minimax planners all cost more: under these assumed costs,
-  insuring against forecast error paid less than it cost. The stochastic multi-period LP, run
-  only on 21 stress days for its runtime (23 s mean per planned hour), was not distinguishable
-  from the stochastic LP (H7, Holm p 0.50, 3 clusters).
+  insuring against forecast error paid less than it cost. The stochastic multi-period LP ran
+  only on 21 stress days because of its runtime (23 s mean per planned hour). H7, its comparison
+  with the stochastic LP, **could not be tested as designed**: 21 days form 3 clusters, so the
+  smallest attainable p is 2/8 = 0.25. Its estimate (−25,407 per day) favours the multi-period
+  version, but the evidence is uninformative, not negative.
 - **Accuracy carries over.** LightGBM had lower MAE than the 4-week median on every day and
   lower simulated cost on 90% of days; the daily differences correlate (Spearman 0.72 [0.47,
   0.89]).
