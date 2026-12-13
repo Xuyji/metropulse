@@ -108,3 +108,18 @@ def test_policy_report_matches_phase3_results() -> None:
     )
     assert f"The breakdown value is {r['breakdown_m']:.2f}".lower() in text.lower()
     assert r["language"]["label"] in text
+
+
+def test_research_report_phase5_table_matches_summary() -> None:
+    root = ROOT / "reports" / "generated" / "synthetic" / "extended" / "phase5"
+    ladder = json.loads((root / "phase5_summary.json").read_text("utf-8"))["decision"]
+    pairs = ladder["paired_cost_vs_lgb_point"]
+    assert f"**`{ladder['adopted_policy']}` (adopted)**" in REPORT
+    for name, d in pairs.items():
+        sign = MINUS if d["diff"] < 0 else "+"
+        lo, hi = (f"{MINUS if v < 0 else ''}{abs(v):,.0f}" for v in (d["ci_low"], d["ci_high"]))
+        cell = f"{sign}{abs(d['diff']):,.0f} [{lo}, {hi}]"
+        if name == "lgb_stochastic_mp":  # stress days only, reported as H7 in prose
+            continue
+        row = re.search(rf"^\| \**`{name}`.*$", REPORT, re.M)
+        assert row and cell in row.group(0), (name, cell)

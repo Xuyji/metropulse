@@ -23,6 +23,7 @@ from 2023–2025.
 | Can uncertainty be stated reliably? | Yes. 80% intervals covered 80.3% of 2025 outcomes, and 79.2% near holidays, where the previous method covered 72.6% | Development |
 | Did the 2025 congestion charge reduce ride-hail pickups in the zone? | Pickups fell 14.3% relative to outer-borough zones, but they were already falling about as fast the year before. The data cannot separate the charge from that trend | **Association** |
 | Do better forecasts improve vehicle positioning? | In the earlier simulation, a forecast-driven plan left 1.2–1.7 points less demand unmet than a static plan in 5 of 7 periods, and lost over the year-end holidays | **SIMULATED** |
+| Which planner should use the forecasts? | Planning several hours ahead on the point forecast cost 2.1% less per simulated day than planning one hour at a time, and 10.2% less than a static plan, over 86 days of 2025. Planners that hedge against forecast error (stochastic, CVaR, robust) did not help | **SIMULATED** |
 
 ## What to do with this
 
@@ -52,8 +53,6 @@ week between Christmas and New Year, which the holiday regime does not cover.
   after every choice is frozen. It answers whether accuracy and calibration held up, whether
   monthly retraining was worth it, and whether the positioning policy still helps. Results will
   be reported whatever they show.
-- **Forecast-driven positioning on 2025 (Phase 5, SIMULATED)** with stochastic and risk-averse
-  planners: running.
 
 ## Risks
 

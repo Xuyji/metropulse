@@ -6,7 +6,7 @@
 - **Code uncommitted:** whether `src`, `app`, `configs`, `pyproject.toml` or `uv.lock` had uncommitted changes (recorded since 2026-12-12; `n/a` for older results). **Tree dirty** also counts untracked result files, so it is `yes` for most results.
 - **Config** and **lock**: hashes of the resolved configuration and of `uv.lock`; **data**: hash of the bronze manifest, which lists every source file's SHA-256.
 
-16 result files carry run metadata; 28 do not.
+17 result files carry run metadata; 28 do not.
 
 | Result | Commit | Code uncommitted | Tree dirty | Profile | Seed | Config | Lock | Data | Generated (UTC) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -25,6 +25,7 @@
 | `actual/extended/warehouse_run.json` | `3e7ad11` | n/a | yes | extended | 20230101 | `a84b304f` | `046e8230` | `0ab09289` | 2026-12-08T21:53:58+00:00 |
 | `actual/study/experiments/summary.json` | `bc68cb0` | n/a | no | study | 20230101 | `3f4c917a` | `b6eb01fc` | `fa5b3d87` | 2026-12-08T20:06:37+00:00 |
 | `reproduction/b79a298/reproduction.json` | `b79a298` | n/a | no | study | 20230101 | `8fd7959a` | `b6eb01fc` | `fa5b3d87` | 2026-12-08T04:43:52+00:00 |
+| `synthetic/extended/phase5/phase5_summary.json` | `9b71618` | no | no | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-13T01:13:55+00:00 |
 | `synthetic/study/fleet_windows/run.json` | `5be3ab9` | n/a | no | study | 20230101 | `3f4c917a` | `b6eb01fc` | `fa5b3d87` | 2026-12-08T04:59:35+00:00 |
 
 Result files without run metadata (inputs, schemas or older formats):

@@ -10,9 +10,10 @@ Every number is copied from the result files named in each section; the dataset 
 
 - **Part I** (below): the original forecasting study, ADR-0008. Results in
   `reports/generated/actual/study/research/`.
-- **Part II:** follow-up research on the `extended` profile (Phases 1–4, 6, 7), development data
-  only. Results in `reports/generated/actual/extended/`.
-- **Part III:** pre-registered work not yet run (Phase 5 and the single 2026 scoring).
+- **Part II:** follow-up research on the `extended` profile (Phases 1–7), development data
+  only. Results in `reports/generated/actual/extended/` (Phase 5, SIMULATED:
+  `reports/generated/synthetic/extended/phase5/`).
+- **Part III:** pre-registered work not yet run (the single 2026 scoring).
 
 # Part I: the forecasting study
 
@@ -222,7 +223,7 @@ One final period (a single realization). Accepted trips understate demand. Part 
 items this study left open (gradient-boosting libraries, graph features, MinT reconciliation,
 external data); see below.
 
-# Part II: follow-up research (Phases 1–4, 6, 7)
+# Part II: follow-up research (Phases 1–7)
 
 2025 had already been scored in Part I, so it became the selection period; 2026-01..10, published
 later, is the unseen test (ADR-0013). Each phase's rule was written before its results existed.
@@ -312,6 +313,46 @@ static residual band (`phase4/overall.csv`):
 - **Accuracy and calibration are related for point models:** across 12 Phase 1 candidates, the
   Spearman correlation between MAE and interval calibration error is 0.61.
 
+## Phase 5: forecast-driven fleet allocation (SIMULATED, ADR-0017)
+
+> SIMULATED: assumed fleet, costs and capacities replayed on historical completed-trip demand.
+> Differences are model what-ifs, not observed business impact.
+
+Eleven planners on 86 days in seven 2025 windows (82 simulation tasks, commit `9b71618`, clean
+tree). The decision rule was fixed in advance: adopt the cheapest planner whose paired daily
+cost against `lgb_point` has a 95% interval below zero and p ≤ 0.05/9 (Bonferroni over nine
+candidates). Paired block bootstrap over 13 weekly clusters, so p cannot fall much below 0.001.
+
+| Planner | Mean daily cost | Unmet rate | Paired cost vs `lgb_point` [95% CI] | p |
+|---|---|---|---|---|
+| Hindsight, multi-period (benchmark, knows demand) | 1,645,356 | 0.225 | not a policy | |
+| **`lgb_point_mp` (adopted)** | **1,744,079** | **0.241** | **−37,034 [−43,051, −32,670]** | **0.0008** |
+| `lgb_stochastic` | 1,780,918 | 0.249 | −194 [−5,068, 5,573] | 0.948 |
+| `lgb_point` (reference) | 1,781,112 | 0.248 | 0 | |
+| `lgb_cvar` | 1,804,029 | 0.251 | +22,917 [13,967, 33,057] | 0.0008 |
+| `median_4wk` | 1,835,242 | 0.257 | +54,130 [25,005, 93,915] | 0.0008 |
+| `lgb_robust_box` | 1,849,062 | 0.260 | +67,949 [60,966, 75,417] | 0.0001 |
+| `seasonal_naive` | 1,864,979 | 0.261 | +83,867 [52,270, 121,259] | 0.0008 |
+| `lgb_robust_minimax` | 1,869,698 | 0.258 | +88,586 [69,681, 110,050] | 0.0008 |
+| `static_historical` | 1,943,024 | 0.268 | +161,911 [152,713, 172,759] | 0.0008 |
+
+- **Adopted:** the rolling multi-period LP on LightGBM point forecasts, 2.1% cheaper per day
+  than the single-period LP on the same forecasts and 10.2% cheaper than static allocation. It
+  stays 6.0% above the multi-period hindsight benchmark.
+- **Negative results.** The two-stage stochastic LP was no better than the point LP (H3,
+  p 0.95). CVaR, box-robust and minimax planners all cost more: under these assumed costs,
+  insuring against forecast error paid less than it cost. The stochastic multi-period LP, run
+  only on 21 stress days for its runtime (23 s mean per planned hour), was not distinguishable
+  from the stochastic LP (H7, Holm p 0.50, 3 clusters).
+- **Accuracy carries over.** LightGBM had lower MAE than the 4-week median on every day and
+  lower simulated cost on 90% of days; the daily differences correlate (Spearman 0.72 [0.47,
+  0.89]).
+- **Limits.** One assumed fleet and cost structure; the generated report varies planning
+  horizon, scenario count, repositioning cost and service floor on the stress days. Demand is completed trips, so demand that was never served is invisible.
+
+Full tables, stress days, Pareto sweeps and all Holm-corrected hypotheses:
+`reports/generated/synthetic/extended/phase5/phase5_report.md`.
+
 ## Phase 6: monitoring, lifecycle and quality gates (ADR-0018)
 
 A historical replay: thresholds set on 2024 weeks, behaviour measured on 2025, with a budget of
@@ -355,8 +396,6 @@ memory per case and compares DuckDB with PySpark in local mode. Measured results
 
 # Part III: pre-registered, not yet run
 
-- **Phase 5, forecast-driven allocation (SIMULATED, ADR-0017):** rolling-horizon, stochastic,
-  CVaR and minimax LPs on seven 2025 windows; running.
 - **Phase 9, the single 2026 scoring (ADR-0021):** four confirmatory questions under Holm —
   degradation against 2025, adaptive against frozen, interval calibration, and whether the
   adopted allocation policy still beats planning without forecasts.

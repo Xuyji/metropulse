@@ -46,7 +46,7 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 | Capability | Status | Evidence |
 |---|---|---|
 | Single-period LPs, scenario LP, oracle, sensitivity (original study) | Completed | 7 windows, 91 days |
-| Rolling-horizon, two-stage stochastic, CVaR, minimax (Phase 5) | **Partial** | Code and tests complete; real simulation running (7 of 82 tasks) |
+| Rolling-horizon, two-stage stochastic, CVaR, minimax (Phase 5) | Completed | 82/82 tasks, 86 days; multi-period LP adopted (−37,034/day vs single-period, p 0.0008); stochastic, CVaR and robust planners did not help |
 | 2026 policy replay | Partial (built, tested) | Runs after the holdout |
 
 ### ML reliability
@@ -85,7 +85,7 @@ computational cost and complexity.
 
 | # | Gap | Science | Recruiter | Compute cost | Complexity | Priority |
 |---|---|---|---|---|---|---|
-| 1 | Finish Phase 5 simulations and analysis | 3 | 3 | 3 (hours) | 1 (built) | **P1** |
+| 1 | Finish Phase 5 simulations and analysis | 3 | 3 | 3 (hours) | 1 (built) | **Done** |
 | 2 | Run Phase 6 monitoring and lifecycle on real data | 3 | 3 | 2 | 1 | **Done** |
 | 3 | Freeze, then the single 2026 scoring and Phase 9 analyses | 3 | 3 | 2 | 1 | **P1** (gated on the owner) |
 | 4 | Policy report and provenance after the Phase 3 rerun | 2 | 3 | 1 | 1 | **Done** |
