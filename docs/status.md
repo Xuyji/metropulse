@@ -91,7 +91,7 @@ computational cost and complexity.
 | 4 | Policy report and provenance after the Phase 3 rerun | 2 | 3 | 1 | 1 | **Done** |
 | 5 | Push: CI, Docker build, public site on current code | 2 | 3 | 1 | 1 | **P1** (gated on the owner) |
 | 6 | Phase 7 benchmarks on an idle machine | 2 | 3 | 1 | 1 | P2 |
-| 7 | Remaining screenshots | 1 | 3 | 1 | 1 | **Done** except ML Observability (after Phase 6) |
+| 7 | Remaining screenshots | 1 | 3 | 1 | 1 | **Done** |
 | 8 | Phase 1 interval sensitivity (few bootstrap blocks) from cached predictions | 3 | 1 | 1 | 2 | **Done**: decision robust at 7, 14 and 28-day blocks |
 | 9 | Service-level analytics study (wait times with uncertainty) | 2 | 2 | 1 | 2 | P3 |
 | 10 | Keys for the remaining resume caches | 2 | 1 | 1 | 1 | Partial: the development feature frame is keyed; Phase 1 selection and Phase 4 prediction caches are not |
