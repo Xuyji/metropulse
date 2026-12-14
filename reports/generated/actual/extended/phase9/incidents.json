@@ -1,0 +1,70 @@
+[
+  {
+    "stage": "holdout",
+    "reason": "Process stopped on request because the computer was being shut down, not a code failure. holdout_started.json had been written, so 2026 data had been loaded; the last logged step was the lgb_incumbent fit at origin 2026-01-01 (trained on earlier data). No 2026 score, prediction or interval file was written and none was displayed. Rerun from the same freeze with no change to code, model, threshold or metric. The interrupted run's start marker is kept as holdout_started_attempt1.json.",
+    "previous": {
+      "winner": "lgb_flow",
+      "cadence": "monthly",
+      "external": [],
+      "interval_method": "regime",
+      "preflight": {
+        "fold": "selection_2025-11-01",
+        "recipe": "lgb_flow",
+        "external": [],
+        "fit_seconds": 134.02263870000024,
+        "valid_mae": 11.816025083964291,
+        "test_mae": 13.122400067491768,
+        "dev_data_only": true
+      },
+      "frozen_model_sha256": "b6802076a71200a5bc09e03592373ec4171577c0860c3222055496cb9208fcac",
+      "run": {
+        "metropulse": "0.0.1",
+        "commit": "655a599c55b3aa072f03e334424e307bf172a32d",
+        "dirty": false,
+        "code_dirty": false,
+        "config_sha256": "ab707471cc97",
+        "seed": 20230101,
+        "profile": "extended",
+        "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+        "packages": {
+          "duckdb": "1.5.6",
+          "pyarrow": "26.0.1",
+          "pandas": "2.3.3",
+          "numpy": "2.5.5",
+          "lightgbm": "4.7.0",
+          "statsmodels": "0.15.0",
+          "scipy": "1.18.1",
+          "ortools": "9.15.6755"
+        },
+        "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+        "python": "3.12.1",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "generated_at": "2026-12-13T04:50:28+00:00"
+      }
+    },
+    "run": {
+      "metropulse": "0.0.1",
+      "commit": "655a599c55b3aa072f03e334424e307bf172a32d",
+      "dirty": true,
+      "code_dirty": false,
+      "config_sha256": "ab707471cc97",
+      "seed": 20230101,
+      "profile": "extended",
+      "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+      "packages": {
+        "duckdb": "1.5.6",
+        "pyarrow": "26.0.1",
+        "pandas": "2.3.3",
+        "numpy": "2.5.5",
+        "lightgbm": "4.7.0",
+        "statsmodels": "0.15.0",
+        "scipy": "1.18.1",
+        "ortools": "9.15.6755"
+      },
+      "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+      "python": "3.12.1",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "generated_at": "2026-12-14T01:08:54+00:00"
+    }
+  }
+]
