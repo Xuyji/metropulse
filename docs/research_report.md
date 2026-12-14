@@ -260,7 +260,8 @@ over 33 comparisons (11 candidates × 3 slices). `phase1/select_comparisons.csv`
 
 ## Phase 2: external data (ADR-0014)
 
-Each feature group added to the adopted recipe, same folds, Bonferroni over 8 groups
+Each feature group added to the incumbent LightGBM recipe (as registered; not to the adopted
+`lgb_flow`, so external data was never tested on top of it), same folds, Bonferroni over 8 groups
 (`phase2/ablation_comparisons.csv`, all zones):
 
 | Group | MAE ratio [simultaneous] |
@@ -276,18 +277,24 @@ Each feature group added to the adopted recipe, same folds, Bonferroni over 8 gr
 | All groups | 1.084 [1.059, 1.114] |
 | Weather oracle (actual weather at the target hour; diagnostic only) | 1.030 [1.005, 1.057] |
 
-**Nothing adopted.** Even perfect knowledge of the weather made the model worse, so the failure
-is not about forecast quality. The join was checked (the correlation between the weather and
-demand series peaks at a 0-hour lag, 0.982). The likely reason: with 364 days of training, weather
+**Nothing adopted.** Giving the model the observed weather at the target hour also made it worse,
+so forecast quality alone does not explain the failure. That diagnostic is narrower than perfect
+knowledge: it holds temperature, precipitation and snow depth only, and 23% of precipitation and
+98% of snow-depth values are missing (`phase2/coverage.csv`). The likely reason: with 364 days of training, weather
 columns act as proxies for season and regime and add variance; the demand lags already carry
 most of what weather explains. This is a hypothesis, not a tested result.
+
+**Registered but not built:** the NYC public-school calendar and the Port Authority monthly
+passenger counts. The calendar and airport results therefore say nothing about school days or
+passenger totals (ADR-0014, amendment 7).
 
 ## Phase 3: congestion pricing (ADR-0015)
 
 Summary only; the full report is [policy_report.md](policy_report.md). Toll-zone pickups fell
 14.3% relative to outer-borough controls after 2025-01-05, but the pre-registered rule labels this
 a difference-in-differences association: parallel trends are rejected, and a placebo start a year
-earlier already shows −9.3%. Estimators that model the earlier trend find −10% to no change.
+earlier already shows −9.3%. Estimators that use the earlier path find −10% to no change; the
+synthetic control among them fits the toll zone worse than most placebo zones before the charge.
 
 ## Phase 4: prediction intervals and anomalies (ADR-0016)
 
@@ -375,17 +382,20 @@ one false alert per 26 weeks per family (3.85% of family-weeks). `phase6/phase6_
   recomputed one row at a time from history (after fixing a zone-alignment bug the first
   real-data run exposed; Phase 10 audit finding 7). Schema compatible.
 - **Concept drift:** 3 CUSUM alarms on daily skill in each period; no significant change point
-  in 2025 (permutation p = 0.18).
+  in 2025 (permutation p = 0.18). All six alarms are in the direction of *lower* error relative
+  to seasonal naive. The registered test is two-sided, so it flags any change; none of these
+  alarms shows the model getting worse.
 - **Champion–challenger:** the Phase 1 recipe `lgb_flow` beats the incumbent on the 2025 replay
   (0.991, family-wise upper bound 0.996), with no slice worse.
-- **Quality gates at the end of 2025: 5 of 7 pass.** Two fail, and both are informative:
-  - *Validity* (last month): driven by the share of trips whose recorded duration disagrees with
+- **Quality gates at the end of 2025: 6 of 7 pass.** (First published as 5 of 7: the gate read the
+  most severe month, November, as the last one. December passes, 33.8 against 38.6.)
+  - *Coverage* (last 4 weeks) fails: 77.5%, 78.2%, 77.8% and 70.9% in the year-end holiday week. The
+    regime intervals treat only the days around a federal holiday as holiday, not the whole week
+    between Christmas and New Year.
+- **Monthly validity alerts** (29% of 2024 months, 17% of 2025 months, above budget): driven by the share of trips whose recorded duration disagrees with
     dropoff minus pickup by over 5 minutes. It spikes every March and November, 2023 to 2025,
     because wall-clock time jumps at the daylight-saving change. A known calendar artifact, not
     a data fault; the frozen thresholds were not retuned after seeing it.
-  - *Coverage* (last 4 weeks): 77.5%, 78.2%, 77.8% and 70.9% in the year-end holiday week. The
-    regime intervals treat only the days around a federal holiday as holiday, not the whole week
-    between Christmas and New Year.
 - **Above-budget families:** missingness and concept drift alert more often than 3.85% in both
   years, so their thresholds are too tight for these series.
 

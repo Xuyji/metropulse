@@ -109,7 +109,7 @@ class Store:
     def _need(self, path: Path, how: str) -> Path:
         if not path.exists():
             raise ArtifactMissing(
-                f"{path.name} not found under {path.parent}; build it with `{how}`"
+                f"{path.name} not found under {self.rel(path.parent)}; build it with `{how}`"
             )
         return path
 

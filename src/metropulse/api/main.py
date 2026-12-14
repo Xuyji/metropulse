@@ -18,6 +18,7 @@ from typing import Any
 import numpy as np
 from fastapi import FastAPI, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
+from pydantic import NaiveDatetime  # data is New York wall-clock time: an offset is a 422
 
 from metropulse import __version__
 from metropulse.api.schemas import (
@@ -152,8 +153,8 @@ def zone_stats(year: int = Query(2024, ge=2023, le=2025),
 
 
 @app.get("/zones/{zone_id}/history", response_model=HistoryResponse, tags=["zones"])
-def zone_history(zone_id: int = Path(ge=1, le=265), start: datetime = Query(...),
-                 end: datetime = Query(...)) -> HistoryResponse:  # fmt: skip
+def zone_history(zone_id: int = Path(ge=1, le=265), start: NaiveDatetime = Query(...),
+                 end: NaiveDatetime = Query(...)) -> HistoryResponse:  # fmt: skip
     _check_range(start, end)
     df = store().history(zone_id, start, end)
     pts = [
@@ -194,8 +195,8 @@ def od_flows(
 
 
 @app.get("/forecasts", response_model=ForecastResponse, tags=["forecasts"])
-def forecasts(zone_id: int = Query(ge=1, le=263), horizon: int = Query(1), start: datetime = Query(...),
-              end: datetime = Query(...)) -> ForecastResponse:  # fmt: skip
+def forecasts(zone_id: int = Query(ge=1, le=263), horizon: int = Query(1), start: NaiveDatetime = Query(...),
+              end: NaiveDatetime = Query(...)) -> ForecastResponse:  # fmt: skip
     _check_range(start, end)
     df = store().forecasts(zone_id, horizon, start, end)
     if df.empty:
@@ -212,7 +213,7 @@ def forecasts(zone_id: int = Query(ge=1, le=263), horizon: int = Query(1), start
 
 
 @app.get("/forecasts/snapshot", response_model=SnapshotResponse, tags=["forecasts"])
-def forecast_snapshot(target_time: datetime = Query(...), horizon: int = Query(1),
+def forecast_snapshot(target_time: NaiveDatetime = Query(...), horizon: int = Query(1),
                       model: str = Query("lgb_tuned")) -> SnapshotResponse:  # fmt: skip
     if model not in MODELS:
         raise ValueError(f"model must be one of {MODELS}")

@@ -19,7 +19,7 @@ from 2023–2025.
 |---|---|---|
 | Can hourly zone demand be forecast usefully? | Yes. WAPE 10.3% one hour ahead, **0.67× the error of "same hour last week"** (95% interval 0.63–0.71), on a 2025 test year scored once | **Verified** |
 | Does more modelling effort pay? | Little. Of 11 alternatives (other boosting libraries, ensembles, reconciliation, graph features), two beat the current model, both graph features; the better one (flow-weighted upstream demand) lowered error 0.8% | Development |
-| Does weather, transit, sports or event data help? | No. None of eight external sources improved accuracy; even perfect weather knowledge made it worse | Development |
+| Does weather, transit, sports or event data help? | No. None of eight external sources improved accuracy; even the observed weather at the target hour (temperature, rain, snow depth) made it worse | Development |
 | Can uncertainty be stated reliably? | Yes. 80% intervals covered 80.3% of 2025 outcomes, and 79.2% near holidays, where the previous method covered 72.6% | Development |
 | Did the 2025 congestion charge reduce ride-hail pickups in the zone? | Pickups fell 14.3% relative to outer-borough zones, but they were already falling about as fast the year before. The data cannot separate the charge from that trend | **Association** |
 | Do better forecasts improve vehicle positioning? | In the earlier simulation, a forecast-driven plan left 1.2–1.7 points less demand unmet than a static plan in 5 of 7 periods, and lost over the year-end holidays | **SIMULATED** |
@@ -43,9 +43,10 @@ from 2023–2025.
 
 Thresholds set on 2024 caught nothing systematic in 2025: most alert families stayed near or
 under their budget of one false alert per 26 weeks. The serving check found no difference
-between training and serving features. Two end-of-year quality gates failed for explainable
-reasons: a daylight-saving artifact in trip durations, and interval coverage of 70.9% in the
-week between Christmas and New Year, which the holiday regime does not cover.
+between training and serving features. One of seven end-of-year quality gates failed:
+interval coverage fell to 70.9% in the week between Christmas and New Year, which the holiday
+regime does not cover. Trip-duration checks also alert every March and November, an artifact of
+the daylight-saving change.
 
 ## Pending evidence
 

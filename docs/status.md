@@ -54,7 +54,7 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 | Capability | Status | Evidence |
 |---|---|---|
 | Drift statistics, GEV thresholds, CUSUM, change points, slice tests (Phase 6) | Completed | 2025 alert rates 0–7.8% per family; skew 0 (after a real-data bug fix) |
-| Model registry, champion–challenger, rollback, quality gates | Completed | `lgb_flow` beats the incumbent (0.991); 5 of 7 gates pass, 2 fail for explained reasons |
+| Model registry, champion–challenger, rollback, quality gates | Completed | `lgb_flow` beats the incumbent (0.991); 6 of 7 gates pass; year-end interval coverage fails |
 | Monitor replay on 2026 | Partial (built, tested) | After the holdout |
 
 ### Product analytics

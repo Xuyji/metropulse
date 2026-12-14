@@ -243,9 +243,11 @@ def gates(settings: Settings) -> pd.DataFrame:
     if not path.exists():
         raise FileNotFoundError(f"{path} missing: run `phase6 --stage lifecycle` first")
     life = json.loads(path.read_text("utf-8"))
-    comp = pd.read_csv(out / "completeness_weekly.csv")
-    val = pd.read_csv(out / "validity_monthly.csv")
-    cov = pd.read_csv(out / "coverage_weekly.csv")
+    # the family files are saved in order of severity, so "last" needs a sort by date
+    comp, val, cov = (
+        pd.read_csv(out / f"{name}.csv").sort_values("window")
+        for name in ("completeness_weekly", "validity_monthly", "coverage_weekly")
+    )
     final = life["final_comparison"]
     rows = [
         ("data", "schema_compatible", mon["schema_gate_pass"], "required columns present with compatible types"),

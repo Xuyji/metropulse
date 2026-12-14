@@ -146,3 +146,10 @@ predictions to be saved.
    The winner is now adopted only if its interval lies below zero *and* its sign-flip p-value is
    at most 0.05 / K. With 9,999 draws, the smallest p-value (1/10,000) clears the level for
    any K here.
+
+## Amendment after the results (2026-12-13, code review and independent check)
+5. **Sign-flip p-values are exact.** G clusters (window × ISO week) have 2^G sign patterns, so no
+   p below 2/2^G is possible; sampled flips could report one, and amendment 4's "1/10,000" ignores
+   this floor. With 13 clusters the floor is 2/8,192 ≈ 0.00024, still below 0.05/K. All patterns
+   are now enumerated when 2^G is at most the number of draws, each result carries its floor, and
+   the comparison tolerance is relative to the costs. Intervals and the rule are unchanged.

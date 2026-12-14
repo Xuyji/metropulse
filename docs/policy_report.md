@@ -62,7 +62,7 @@ trend violation of 1.15 times the largest pre-period deviation is allowed. A con
 
 | Estimator | Change | Uncertainty | Note |
 |---|---|---|---|
-| Synthetic control (mean per toll zone vs 186 donors) | −9.6% | placebo p = 0.25 | Pre-period RMSPE 0.058 on the log scale; indistinguishable from placebo zones |
+| Synthetic control (mean per toll zone vs 186 donors) | −9.6% | placebo p = 0.25 | Pre-period RMSPE 0.058 on the log scale, a looser fit than most placebo zones; the registered ratio does not separate it from them |
 | Interrupted time series, toll zone only | +0.6% | −7.1% to +8.9%, p = 0.89 | No level change at the start date |
 | Doubly robust DiD | −6.4% | −10.4% to −2.3% | Covariate overlap not supported: rests on extrapolation |
 
@@ -72,10 +72,10 @@ trend violation of 1.15 times the largest pre-period deviation is allowed. A con
 - **Airports:** −9.2% (−18.2% to +0.8%), p = 0.19, with 2 zones; the bootstrap is unreliable
   with so few treated clusters.
 - **Median pickup wait** −5.2% (−5.6% to −4.7%), **median trip duration** +1.5% (+1.0% to
-  +2.0%), **speed within trip-length groups** +1.7% (+1.4% to +2.0%), all relative to controls.
+  +2.0%), **speed of trips that stay inside their area group** +1.7% (+1.4% to +2.0%), all relative to controls.
   The MTA's published speed change for the zone in 2025 (+3.1%) points the same way.
-- **Context:** the toll zone's share of all pickups was 36.3% in 2023, 34.6% in 2024 and 32.7% in
-  2025.
+- **Context:** trips that start or end in the toll zone were 36.3% of all trips in 2023, 34.6% in
+  2024 and 32.7% in 2025. Toll-zone pickups alone were 27.8%, 26.4% and 24.9%.
 
 ## Interpretation
 

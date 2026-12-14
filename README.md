@@ -41,8 +41,8 @@ hours, how sure can we be, and does a better forecast change where idle vehicles
 | Does it hold on new data? | 2026-01..10 is held out and will be scored once, after every choice is frozen | Pending |
 
 **Honest negatives:** count GLMs were not significantly better than a 4-week median; nothing
-reduced error in low-volume zones (mostly Poisson noise); even perfect weather knowledge made the
-model worse; the congestion-pricing estimate fails three of five causal checks.
+reduced error in low-volume zones (mostly Poisson noise); even the observed weather at the target
+hour made the model worse; the congestion-pricing estimate fails three of five causal checks.
 
 ## How it works
 

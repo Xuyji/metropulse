@@ -327,7 +327,7 @@ def write_report(settings: Settings) -> Path:
         "",
         f"![Weekly trends]({rel['trends']})",
         "",
-        "Year-over-year change in completed trips, 5 Jan - 31 Dec 2025 vs the same dates of 2024:",
+        "Year-over-year change in completed trips, 5 Jan - 31 Dec 2025 vs the same dates of 2024 (29 February excluded):",
         "",
         "| Trip touches toll zone | Pickup class | 2024 | 2025 | Change |",
         "|---|---|---|---|---|",
