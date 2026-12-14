@@ -4,6 +4,8 @@
     metropulse --profile extended policy --stage analyse
     metropulse --profile extended policy --stage report
 
+Add `--extension` to each stage for the 2026 extension (ADR-0015 amendment 13).
+
 Two tables, both at day x pickup zone (New York local time):
 - flows: by destination class and hour band, with the count of trips that carried the toll
   charge (`cbd_congestion_fee` > 0, recorded from 2025-01). Used for the geography check,
@@ -21,6 +23,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+from dataclasses import dataclass
 from pathlib import Path
 
 import duckdb
@@ -32,14 +35,34 @@ from metropulse.sources import month_range
 
 POLICY_START = pd.Timestamp("2025-01-05")
 ANNOUNCED = pd.Timestamp("2024-11-14")
-STUDY_END = "2025-12"  # ADR-0015: 2026 stays unread until the forecasting holdout is scored
 AIRPORTS = (1, 132, 138)  # Newark, JFK, LaGuardia
 OUTER = ("Bronx", "Brooklyn", "Queens", "Staten Island")
 WAIT_MAX_MIN, DUR_MIN_S, DUR_MAX_S = 120, 60, 4 * 3600  # recording errors outside these bounds
 
 
-def policy_dir(settings: Settings) -> Path:
-    d = settings.paths.data_dir / "gold" / settings.profile / "phase3"
+@dataclass(frozen=True)
+class Study:
+    """One run of the ADR-0015 plan: the output folder name and the last month it reads."""
+
+    folder: str
+    end_month: str
+
+    @property
+    def year(self) -> int:
+        """The policy year compared with 2024."""
+        return int(self.end_month[:4])
+
+    @property
+    def end(self) -> pd.Timestamp:
+        return pd.Period(self.end_month, freq="M").end_time.normalize()
+
+
+MAIN = Study("phase3", "2025-12")
+EXTENSION = Study("phase3_2026", "2026-10")  # amendment 13: only after the holdout is scored
+
+
+def policy_dir(settings: Settings, study: Study = MAIN) -> Path:
+    d = settings.paths.data_dir / "gold" / settings.profile / study.folder
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -50,8 +73,8 @@ def cbd_zones(settings: Settings) -> list[int]:
         return sorted(int(r["Taxi Zone"]) for r in csv.DictReader(f))
 
 
-def study_months(settings: Settings) -> list[str]:
-    end = min(settings.data.end_month, STUDY_END)
+def study_months(settings: Settings, study: Study = MAIN) -> list[str]:
+    end = min(settings.data.end_month, study.end_month)
     return month_range(settings.data.start_month, end)
 
 
@@ -102,15 +125,23 @@ def _sql(path: Path, cbd: list[int], zones: pd.DataFrame, has_fee: bool) -> tupl
     return flows, units
 
 
-def aggregate(settings: Settings, zones: pd.DataFrame) -> dict[str, int]:
+def aggregate(settings: Settings, zones: pd.DataFrame, study: Study = MAIN) -> dict[str, int]:
     """One pass per month (memory stays bounded); months already done are reused."""
-    out = policy_dir(settings)
+    if study != MAIN:
+        from metropulse import phase1
+
+        if not (phase1.out_dir(settings) / "holdout.json").exists():
+            raise RuntimeError(
+                "the 2026 extension runs only after the holdout is scored (ADR-0015)"
+            )
+    months = study_months(settings, study)
+    out = policy_dir(settings)  # the monthly files are shared by both studies
     cbd = cbd_zones(settings)
     bronze = settings.paths.data_dir / "bronze"
     con = duckdb.connect()
     con.execute(f"SET threads={settings.compute.threads}")
     con.execute(f"SET memory_limit='{settings.compute.memory_limit}'")
-    for month in study_months(settings):
+    for month in months:
         flows_p, units_p = out / f"flows_{month}.parquet", out / f"units_{month}.parquet"
         key_p = out / f"month_{month}.key"
         src = bronze / f"{settings.data.dataset}_tripdata_{month}.parquet"
@@ -137,14 +168,15 @@ def aggregate(settings: Settings, zones: pd.DataFrame) -> dict[str, int]:
         log("policy.aggregate", month=month)
     con.close()
     flows_all = pd.concat(
-        [pd.read_parquet(p) for p in sorted(out.glob("flows_*.parquet"))], ignore_index=True
+        [pd.read_parquet(out / f"flows_{m}.parquet") for m in months], ignore_index=True
     )
     units_all = pd.concat(
-        [pd.read_parquet(p) for p in sorted(out.glob("units_*.parquet"))], ignore_index=True
+        [pd.read_parquet(out / f"units_{m}.parquet") for m in months], ignore_index=True
     )
+    out = policy_dir(settings, study)
     flows_all.to_parquet(out / "flows.parquet")
     units_all.to_parquet(out / "units.parquet")
-    info = {"months": len(study_months(settings)), "flow_rows": len(flows_all), "unit_rows": len(units_all),
+    info = {"months": len(months), "flow_rows": len(flows_all), "unit_rows": len(units_all),
             "trips": int(flows_all["trips"].sum()), "cbd_zones": cbd}  # fmt: skip
     write_json(out / "aggregate.json", info)
     return {k: v for k, v in info.items() if isinstance(v, int)}

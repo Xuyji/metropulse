@@ -87,16 +87,45 @@ def test_aggregate_assigns_units_and_filters_errors(two_months: Settings) -> Non
 def test_aggregate_never_reads_2026(study_settings: Settings, tmp_path: Path) -> None:  # noqa: F811
     s = study_settings.model_copy(update={"data": study_settings.data.model_copy(update={"start_month": "2025-11", "end_month": "2026-10"})})  # fmt: skip
     assert policy.study_months(s) == ["2025-11", "2025-12"]
+    assert policy.study_months(s, policy.EXTENSION)[-1] == "2026-10"
 
 
-def _synthetic_aggregates(s: Settings, effect: float, seed: int = 0) -> pd.DataFrame:
+def test_the_extension_needs_the_holdout_and_leaves_the_main_study_alone(
+    two_months: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from metropulse import phase1
+
+    s = two_months.model_copy(
+        update={
+            "paths": two_months.paths.model_copy(
+                update={"reports_dir": two_months.paths.data_dir / "reports"}
+            )
+        }
+    )
+    monkeypatch.setattr(policy, "MAIN", policy.Study("phase3", "2024-12"))
+    later = policy.Study("phase3_later", "2025-01")
+    policy.aggregate(s, ZONES, policy.MAIN)
+    with pytest.raises(RuntimeError, match="after the holdout"):
+        policy.aggregate(s, ZONES, later)
+    holdout = phase1.out_dir(s) / "holdout.json"
+    holdout.write_text("{}", encoding="utf-8")
+    assert policy.aggregate(s, ZONES, later)["months"] == 2
+    # the later month is now cached beside the main study's files, and must not leak into it
+    assert policy.aggregate(s, ZONES, policy.MAIN)["months"] == 1
+    main = pd.read_parquet(policy.policy_dir(s) / "flows.parquet")
+    assert pd.to_datetime(main["date"]).max() < pd.Timestamp("2025-01-01")
+
+
+def _synthetic_aggregates(
+    s: Settings, effect: float, seed: int = 0, study: policy.Study = policy.MAIN
+) -> pd.DataFrame:
     """Daily units and flows for 2023-2025 with a known effect on the treated kind."""
     import json
 
     import numpy as np
 
     rng = np.random.default_rng(seed)
-    days = pd.date_range("2023-01-01", "2025-12-31", freq="D")
+    days = pd.date_range("2023-01-01", study.end, freq="D")
     spec = ([(z, "Manhattan", "treated") for z in (4, 12, 13, 45, 48, 50, 68, 79)]
             + [(z, b, "control") for z, b in ((33, "Brooklyn"), (65, "Brooklyn"), (66, "Brooklyn"), (97, "Brooklyn"),
                                                (61, "Brooklyn"), (17, "Brooklyn"), (7, "Queens"), (82, "Queens"),
@@ -120,7 +149,7 @@ def _synthetic_aggregates(s: Settings, effect: float, seed: int = 0) -> pd.DataF
                                    "overnight": False, "trips": trips,
                                    "fee_trips": np.where(days >= policy.POLICY_START, trips if kind == "treated" else 0, 0),
                                    "fee_sum": 0.0}))  # fmt: skip
-    out = policy.policy_dir(s)
+    out = policy.policy_dir(s, study)
     pd.concat(rows, ignore_index=True).to_parquet(out / "units.parquet")
     pd.concat(flows, ignore_index=True).to_parquet(out / "flows.parquet")
     (out / "aggregate.json").write_text(json.dumps({"cbd_zones": [4, 12, 13, 45, 48, 50, 68, 79]}))
@@ -192,6 +221,38 @@ def test_analysis_recovers_a_known_effect_end_to_end(
     assert any(res["language"]["label"] in h.value for h in at.header)
     text = " ".join(m.value for m in at.markdown) + " ".join(str(x.value) for x in at.metric)
     assert "nan" not in text.lower(), text[:500]
+
+
+def test_extension_analysis_and_report_use_the_last_year(
+    two_months: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from metropulse import policy_analysis as pa
+    from metropulse import policy_report
+
+    monkeypatch.setattr(pa, "HEADLINE_REPS", 99)
+    monkeypatch.setattr(pa, "CHECK_REPS", 49)
+    s = two_months.model_copy(
+        update={
+            "paths": two_months.paths.model_copy(
+                update={"reports_dir": two_months.paths.data_dir / "reports"}
+            )
+        }
+    )
+    ext = policy.EXTENSION
+    res = pa.run(s, _synthetic_aggregates(s, effect=-0.08, study=ext), ext)
+    assert res["period"] == ["2023-01-01", "2026-10-31"]
+    held = res["persistence"]  # the planted effect is the same in both years, zero in 2023
+    assert held["change"]["ci_low"] <= 0 <= held["change"]["ci_high"]
+    assert held["2026"]["coef"] == pytest.approx(-0.08, abs=0.02)
+    assert held["change"]["coef"] == pytest.approx(held["2026"]["coef"] - held["2025"]["coef"])
+    yoy = pd.read_csv(pa.out_dir(s, ext) / "yoy_by_flow_class.csv")
+    assert "change_2026_vs_2024_pct" in yoy
+    assert res["descriptive"]["mta_speed_change_2026_vs_2024_pct"] == {}
+    report = policy_report.write_report(s, ext).read_text("utf-8")
+    assert (
+        "nan" not in report and "has no 2026 months" in report and "Did the gap persist" in report
+    )
+    assert not (s.paths.reports_dir / "generated" / "actual" / s.profile / "phase3").exists()
 
 
 def _passing_results() -> dict[str, Any]:
