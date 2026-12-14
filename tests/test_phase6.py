@@ -289,3 +289,37 @@ def test_weekly_data_gate_combines_completeness_validity_schema_and_skew(p6: Set
         json.dumps({"schema_gate_pass": True, "skew_mismatches": 3}), encoding="utf-8"
     )
     assert not lifecycle.weekly_data_gates(p6).any()  # any skew blocks every week
+
+
+def test_gates_read_the_latest_window_not_the_most_severe(p6: Settings) -> None:
+    """The family files are saved in order of severity; the gates are about the last window."""
+    out = phase6.out_dir(p6)
+    fams = {
+        "completeness_weekly": ["2025-12-22", "2025-12-15"],
+        "validity_monthly": ["2025-12", "2025-11"],
+    }
+    for name, (last, worst) in fams.items():
+        pd.DataFrame(
+            {
+                "window": [last, worst],
+                "statistic": [1.0, 9.0],
+                "threshold": 5.0,
+                "alert": [False, True],
+            }
+        ).to_csv(out / f"{name}.csv", index=False)
+    weeks = phase6.mondays(date(2025, 11, 24), date(2025, 12, 22))
+    pd.DataFrame({"window": weeks, "coverage": 0.8, "alert": [True] + [False] * 4}).sort_values(
+        "alert"
+    ).to_csv(out / "coverage_weekly.csv", index=False)
+    (out / "phase6_monitor.json").write_text(
+        json.dumps({"schema_gate_pass": True, "skew_mismatches": 0}), encoding="utf-8"
+    )
+    (out / "phase6_lifecycle.json").write_text(
+        json.dumps(
+            {"final_comparison": {"ratio": 0.99, "fw_ci_high": 0.995}, "final_slices_worse": []}
+        ),
+        encoding="utf-8",
+    )
+    g = lifecycle.gates(p6).set_index("gate")
+    assert g["pass"].all(), g
+    assert g.loc["validity_last_month", "evidence"] == "statistic 1.00 vs 5.00"

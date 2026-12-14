@@ -104,3 +104,11 @@ with its simultaneous interval, and the borough and holiday slices.
 6. **Permitted events.** Only events that close a street are used: full street closures, and
    sidewalk-and-street closures. Counts are by borough, because the records carry no
    coordinates.
+
+## Amendments after the results (2026-12-13, independent check)
+7. **Registered inputs that were never built.** The NYC public-school calendar (`calendar_ext`) and
+   the Port Authority monthly passengers (`airport`) are not in the feature groups. The groups
+   tested are narrower than the table above, and their results do not cover those inputs.
+8. **Registered outputs not reported.** The borough slices and the number of moved games. Games the
+   source marks as postponed are counted at their listed time; only cancelled games are dropped.
+   Sports was not adopted, so no forecast depends on this.

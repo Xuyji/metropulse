@@ -137,3 +137,11 @@ For every method:
    with exponential tails beyond 0.025 / 0.975 whose decay matches the two outermost knots on
    each side (a linear, clipped tail gave p = 0 to ~3% of rows and a 3.2% false-alarm rate on
    correctly specified test data; the exponential tail gives 0.7% against the nominal 1%).
+
+## Deviations found after the results (2026-12-13, independent check)
+9. **`weighted` decay.** The table registers exp(−age / 28 days); the code halves the weight every
+   28 days. Recomputed with the registered decay, WIS is 6.974 instead of 6.976 and coverage near
+   holidays is 69.3%, so the method still fails its rule.
+10. **`cqr` calibration window.** It calibrates on the whole previous month and ignores the 24-hour
+    cut of amendment 6. With the cut, WIS is 6.797 and near-holiday coverage 73.8%: still fails.
+11. Both stay as run. Neither method was adopted, and the 2026 holdout uses `regime` only.

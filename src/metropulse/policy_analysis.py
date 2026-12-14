@@ -319,7 +319,8 @@ def _descriptives(
     fee.to_csv(out / "charge_by_od_class_2025.csv")
     # Year-over-year change by flow class, same calendar window (5 Jan - 31 Dec).
     f["touches_cbd"] = f["pu"].isin(cbd) | (f["do_class"] == "cbd")
-    w = f[f["date"].dt.dayofyear >= 5]
+    leap_day = (f["date"].dt.month == 2) & (f["date"].dt.day == 29)  # 2024 only
+    w = f[(f["date"].dt.dayofyear >= 5) & ~leap_day]
     yoy = w.groupby([w["date"].dt.year, "touches_cbd", "pu_class"])["trips"].sum().unstack(0)
     yoy["change_2025_vs_2024_pct"] = (yoy[2025] / yoy[2024] - 1) * 100
     yoy.to_csv(out / "yoy_by_flow_class.csv")

@@ -24,10 +24,11 @@ Measured with `uv run python benchmarks/phase7.py` on the machine below with not
 running, at commit `987fcf5` (clean tree), 2026-12-13 UTC. All 63 cases succeeded. Raw results
 and environment: `reports/generated/benchmarks/phase7_20261213T011701Z/`. Each case runs in a
 fresh process; times are wall-clock seconds, memory is the case process's peak RSS. Few repeats
-(n shown): medians with min–max, no confidence intervals.
+(n shown): median times with min–max, no confidence intervals. "Peak GB" is the highest run, not
+the median.
 
 **Run-to-run drift.** E10 repeats the same full build on the same inputs as E1 and E4, later in
-the run, and took about 1.7× as long (7 months: 66 s vs 39 s; 12 months: 121 s vs 75 s). The
+the run, and took 1.6–1.7× as long (7 months: 66 s vs 39 s; 12 months: 121 s vs 75 s). The
 cause was not isolated (candidates: OS file cache, thermal state). Compare timings only within
 one experiment.
 

@@ -93,6 +93,10 @@ def test_missing_hours_are_null_not_zero(client: TestClient) -> None:
         ),  # outside test period
         ("/forecasts/snapshot?target_time=2023-06-05T08:00&horizon=1&model=gpt", 422),
         ("/zones/999/history?start=2023-03-01&end=2023-03-02", 422),
+        # an offset (Z) used to crash against the zone-less New York times
+        ("/zones/1/history?start=2023-03-01T00:00:00Z&end=2023-03-02T00:00:00Z", 422),
+        ("/forecasts?zone_id=1&start=2023-06-01T00:00:00Z&end=2023-06-02T00:00:00Z", 422),
+        ("/forecasts/snapshot?target_time=2023-06-05T08:00:00Z", 422),
     ],
 )
 def test_invalid_requests_fail_cleanly(client: TestClient, path: str, status: int) -> None:
@@ -114,6 +118,7 @@ def test_missing_artifact_is_a_503_with_build_instructions(
     main.store = lambda: empty  # type: ignore[assignment]  # monkeypatch fixture restores it
     r = client.get("/volume/monthly")
     assert r.status_code == 503 and "serving" in r.json()["detail"]
+    assert str(empty.serving) not in r.json()["detail"]  # no absolute path (it holds a username)
 
 
 def test_scenario_is_simulated_conserves_fleet_and_validates(client: TestClient) -> None:

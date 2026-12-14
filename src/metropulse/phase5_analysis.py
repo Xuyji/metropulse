@@ -64,11 +64,24 @@ def paired(
     pick = rng.integers(0, len(g), size=(reps, len(g)))
     boot = s[pick].sum(axis=1) / n[pick].sum(axis=1)
     obs = s.sum() / n.sum()
-    flips = rng.choice([-1.0, 1.0], size=(reps, len(g))) @ s / n.sum()
     return {"diff": float(obs), "ci_low": float(np.quantile(boot, 0.025)),
-            "ci_high": float(np.quantile(boot, 0.975)),
-            "p": float((1 + np.sum(np.abs(flips) >= abs(obs) - 1e-12)) / (reps + 1)),
-            "days": int(n.sum()), "clusters": len(g)}  # fmt: skip
+            "ci_high": float(np.quantile(boot, 0.975)), "p": sign_flip_p(s / n.sum(), obs, rng, reps),
+            "p_floor": 2.0 / 2 ** len(g), "days": int(n.sum()), "clusters": len(g)}  # fmt: skip
+
+
+def sign_flip_p(contrib: np.ndarray, obs: float, rng: np.random.Generator, reps: int) -> float:
+    """Two-sided cluster sign-flip p over per-cluster contributions to the mean. G clusters have
+    only 2^G sign patterns and the observed one and its mirror always count, so p >= 2/2^G.
+    Exact when 2^G <= reps; otherwise random flips, floored at 2/2^G so sampling noise cannot
+    report a p the test cannot give."""
+    g = len(contrib)
+    # tolerance relative to the costs: an absolute one is below rounding error at 1e5
+    cut = abs(obs) - 1e-12 * np.abs(contrib).sum()
+    if 2**g <= reps:
+        signs = 1.0 - 2.0 * ((np.arange(2**g)[:, None] >> np.arange(g)) & 1)
+        return float(np.mean(np.abs(signs @ contrib) >= cut))
+    flips = rng.choice([-1.0, 1.0], size=(reps, g)) @ contrib
+    return float(max((1 + np.sum(np.abs(flips) >= cut)) / (reps + 1), 2.0 / 2**g))
 
 
 def holm(p: list[float]) -> list[float]:
@@ -343,10 +356,25 @@ it with this table, never with the base table above.
 {_md(stress, TABLE)}
 
 ## Pre-registered hypotheses (daily total cost, a - b; Holm over H1-H7)
+Cluster sign-flip p-values, exact when every sign pattern can be enumerated. `p_floor` = 2/2^clusters
+is the smallest p the test can give: a hypothesis whose floor exceeds its level cannot be rejected
+whatever the data show.
 {
         _md(
             res["hypotheses"],
-            ["id", "a", "b", "diff", "ci_low", "ci_high", "p", "p_holm", "days", "clusters"],
+            [
+                "id",
+                "a",
+                "b",
+                "diff",
+                "ci_low",
+                "ci_high",
+                "p",
+                "p_floor",
+                "p_holm",
+                "days",
+                "clusters",
+            ],
         )
     }
 

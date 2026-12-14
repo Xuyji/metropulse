@@ -191,9 +191,11 @@ class Forecasts:
         qcols = [f"q{t}" for t in pr.TAUS]
         self.point: dict[int, Vec] = {}
         self.quant: dict[int, npt.NDArray[np.float64]] = {}
-        # an hour with no observed demand (a DST-overlap hour, a feed outage) has nothing to plan
-        # for or calibrate against, and the forecaster scores no target there either
+        # a calibration hour with no observed demand (a DST-overlap hour, a feed outage) has
+        # nothing to calibrate against and the forecaster scores no target there; planning hours
+        # always need a forecast, since the lookahead plans on it whether or not demand is observed
         observed = ~np.isnan(y.reindex(self.times).to_numpy(float)[:, covered])
+        observed[self.times >= start] = True
         for h in HORIZONS:
             part = preds[preds["horizon"] == h].set_index(["target_time", "zone"])
             full = pd.MultiIndex.from_product([self.times, zones])

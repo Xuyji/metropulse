@@ -161,3 +161,9 @@ is an extension after the single holdout is scored.
    much more with moments). No fit from 43 weeks is both exactly calibrated and outlier-proof;
    the realised overshoot is stated, and each family reports how many calibration weeks it
    capped.
+
+## Amendment after the results (2026-12-13, independent check)
+4. **The "last window" gates read the wrong row.** Family files are saved in order of severity, and
+   the completeness and validity gates took the final row. They reported the worst window, not the
+   latest: validity showed November 2025 (fail) instead of December (pass). The gates now sort by
+   date. Thresholds and alerts are unchanged.

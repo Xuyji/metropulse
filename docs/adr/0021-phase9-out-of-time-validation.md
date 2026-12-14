@@ -129,3 +129,20 @@ intervals. Multi-period policies run only if one was adopted.
      freeze's own outputs are committed afterwards.
    - **The monitor replay ends on Monday 2026-10-19**, the last week with seven days of targets;
      the week of 10-26 has six.
+
+## Amendment while the holdout was running, before any 2026 result was seen (2026-12-13)
+3. **Q4's p-value is recomputed with the corrected sign-flip test.** The frozen `paired` samples
+   sign flips with an absolute tolerance and can report a p below 2/2^G, the smallest the test can
+   give (about 0.002 for ten clusters). After the frozen stages finish, Q4 and the Holm adjustment
+   are recomputed from the saved daily results with the corrected test (ADR-0017 amendment 5).
+   Both versions are reported and the rerun is recorded as an incident. The corrected one is used
+   for the conclusion, whichever direction it moves. Cost differences, intervals, models and
+   thresholds do not change.
+4. **First-day overlap, disclosed and not changed.** A refit trains on targets up to the midnight
+   that starts its first test day, but forecasts for that day can be issued up to 24 hours before
+   midnight. About 1.5% of test rows therefore come from a model that saw up to a day of later
+   targets. On the 2025 selection folds, dropping those rows leaves the `lgb_flow` ratio at 0.992.
+   Monthly refits have more such rows than a static model, so Q2 carries a small bias towards the
+   refitted one.
+5. **What 2025 predicts for Q2, noted in advance.** In 2025 monthly refitting beat the static model
+   by 0.9%, but by 0.2% without December. The 2026 period has no December.

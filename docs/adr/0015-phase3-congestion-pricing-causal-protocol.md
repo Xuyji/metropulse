@@ -221,3 +221,8 @@ condition named. Descriptive before/after changes are always labelled descriptiv
     (placebo geography not clean; label "difference-in-differences association") is unchanged.
     The rerun with the fix (commit `ffe542e`, code clean) gives 0.046 for the Brooklyn placebo
     and 0.190 for airports; every coefficient is unchanged.
+11. **Year-over-year dates** (2026-12-13, independent check, after the results). The descriptive
+    "same dates" comparison kept 29 February 2024, so 2024 had one day more than 2025. The day is
+    now excluded. The difference-in-differences estimates do not use this table.
+12. **Registered but not reported:** separate June and July 2024 anticipation coefficients.
+    Amendment 1 made 2024 the event-study baseline and covers only November and December.

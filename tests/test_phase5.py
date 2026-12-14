@@ -87,9 +87,27 @@ def test_paired_uses_matched_days_and_detects_a_shift() -> None:
     a = b.assign(m=b["m"] - 0.5)
     r = phase5_analysis.paired(a, b, "m", seed=0, reps=999)
     assert r["diff"] == pytest.approx(-0.5) and r["ci_high"] < 0 and r["clusters"] == 4
-    assert r["p"] == pytest.approx(2 / 16, abs=0.03)  # 4 clusters: 16 sign patterns, 2 as extreme
+    assert r["p"] == 2 / 16 == r["p_floor"]  # 4 clusters: 16 sign patterns, exact, 2 as extreme
     same = phase5_analysis.paired(b, b, "m", seed=0, reps=999)
     assert same["diff"] == 0 and same["p"] == 1.0
+
+
+def test_sign_flip_p_never_reports_below_what_the_test_can_give() -> None:
+    rng = np.random.default_rng(0)
+    contrib = np.full(13, -1.0 / 13)  # every cluster agrees: only the observed and mirror count
+    exact = phase5_analysis.sign_flip_p(contrib, -1.0, rng, reps=9999)  # 8192 <= 9999: enumerated
+    assert exact == 2 / 2**13
+    # 14 clusters, 9,999 draws: sampled, and 1/10,000 would sit below the attainable 2/2^14
+    contrib = np.full(14, -1.0 / 14)
+    for seed in range(40):
+        p = phase5_analysis.sign_flip_p(contrib, -1.0, np.random.default_rng(seed), reps=9999)
+        assert p >= 2 / 2**14
+    # costs near 1e5: rounding must not drop the observed pattern or its mirror (gave p = 0)
+    for seed in range(100):
+        r = np.random.default_rng(seed)
+        sums, n = -r.uniform(1e5, 9e5, 10), r.integers(5, 8, 10)
+        obs = sums.sum() / n.sum()
+        assert phase5_analysis.sign_flip_p(sums / n.sum(), obs, r, reps=9999) == 2 / 2**10
 
 
 # ---------------------------------------------------------------- end to end
@@ -214,6 +232,11 @@ def test_missing_forecast_for_a_zone_with_data_is_refused(p5: Settings) -> None:
     panel = pd.read_parquet(p5.paths.data_dir / "gold" / "small" / "panel.parquet")
     panel.loc[panel["hour"] == hour, "status"] = "dst_overlap"
     _window(p5, preds[preds["target_time"] != hour], panel)
+    # in the planning days the lookahead plans on every hour, so a forecast is still required
+    plan = pd.Timestamp("2023-06-05 10:00")
+    panel.loc[panel["hour"] == plan, "status"] = "dst_overlap"
+    with pytest.raises(ValueError, match="no horizon-"):
+        _window(p5, preds[(preds["target_time"] != hour) & (preds["target_time"] != plan)], panel)
 
 
 def test_scenarios_are_crn_and_calibrated_on_the_past_only(p5: Settings) -> None:
