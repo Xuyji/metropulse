@@ -174,3 +174,56 @@ def test_monitor_replay_keeps_the_frozen_thresholds_and_flags_a_shifted_period(
     assert (
         res["alert_rate_2026"]["feature_drift"] == expected
     )  # no shift: no alert; shifted: every week
+
+
+def test_q4_correction_keeps_the_original_files_and_respects_the_floor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from metropulse.config import load_settings
+
+    s = load_settings("extended", Path(__file__).parents[1] / "configs")
+    s = s.model_copy(update={"paths": s.paths.model_copy(update={"reports_dir": tmp_path})})
+    monkeypatch.setattr(phase9, "run_metadata", lambda _: {"commit": "x"})
+    out = phase9.out_dir(s)
+    gen = s.paths.reports_dir / "generated" / "synthetic" / s.profile / "phase5"
+    gen.mkdir(parents=True, exist_ok=True)
+    names = ["static_historical", "lgb_point", "lgb_point_mp"]
+    level = dict(zip(names, (2.0e5, 1.8e5, 1.7e5), strict=True))
+    rng = np.random.default_rng(0)
+    days = pd.DataFrame(
+        [{"experiment": "base", "window": w, "policy": n, "day": str(d.date()),
+          "total_cost": level[n] + rng.normal(0, 500)}
+         for w, start in (("a", "2026-01-05"), ("b", "2026-04-06"))
+         for d in pd.date_range(start, periods=14) for n in names]
+    )  # fmt: skip
+    days.to_csv(out / "policy_days_2026.csv", index=False)
+    days.to_csv(gen / "policy_days.csv", index=False)
+    old = phase9.policy_pairs(days, days, names, s.seed).assign(p=0.0001)
+    old.to_csv(out / "policy_pairs.csv", index=False)
+    q4 = old[old["policy"] == "lgb_point_mp"].iloc[0].to_dict()
+    confirm = {
+        "q1_skill_vs_2025": {"ratio": 1.0, "p": 0.9},
+        "q2_adaptive_vs_frozen": None,
+        "q3_coverage_80": {"coverage": 0.8, "nominal": 0.8, "p": 0.5},
+        "q4_policy_vs_static": {k: q4[k] for k in ("diff", "p")},
+    }
+    for name, body in {
+        "policy_2026": {"policies": names, "q4_policy": "lgb_point_mp"},
+        "analyse_done": {},
+        "phase9_summary": {"confirmatory": confirm, "holm_adjusted_p": {}, "conclusions": {}},
+    }.items():
+        (out / f"{name}.json").write_text(json.dumps(body), encoding="utf-8")
+    before = {f.name: f.read_bytes() for f in out.iterdir()}
+
+    with pytest.raises(RuntimeError, match="--incident"):
+        phase9.correct_q4(s)
+    res = phase9.correct_q4(s, "test reason")
+
+    # two 14-day windows are four clusters, so no p below 2/2^4
+    assert res["corrected"]["confirmatory"]["p"] == pytest.approx(0.125)
+    assert res["as_run"]["confirmatory"]["p"] == 0.0001
+    assert res["corrected"]["conclusions"]["q4"].startswith("no detectable")
+    assert {n: (out / n).read_bytes() for n in before} == before
+    assert json.loads((out / "incidents.json").read_text("utf-8"))[-1]["stage"] == "q4"
+    with pytest.raises(RuntimeError, match="already been applied"):
+        phase9.correct_q4(s, "again")

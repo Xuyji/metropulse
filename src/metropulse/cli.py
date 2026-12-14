@@ -84,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     p5.add_argument("--jobs", type=int, default=1, help="parallel (experiment, window) tasks")
     p9 = sub.add_parser("phase9", help="Phase 9 out-of-time validation on 2026 (ADR-0021)")
     p9.add_argument(
-        "--stage", required=True, choices=["freeze", "policy", "monitor", "analyse", "report"]
+        "--stage", required=True, choices=["freeze", "policy", "monitor", "analyse", "q4", "report"]
     )
     p9.add_argument("--incident", help="reason for rerunning a stage that already read 2026")
     p3 = sub.add_parser(
@@ -264,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
             print(phase9.write_report(settings))
         else:
             stage = {"policy": phase9.policy_replay, "monitor": phase9.monitor_replay,
-                     "analyse": phase9.analyse}[args.stage]  # fmt: skip
+                     "analyse": phase9.analyse, "q4": phase9.correct_q4}[args.stage]  # fmt: skip
             print(json.dumps(stage(settings, args.incident), default=str))
     elif args.command == "phase5":
         if args.stage == "od":

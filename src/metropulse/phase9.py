@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pickle
+from collections.abc import Sequence
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -537,12 +538,73 @@ def replay_predictions(settings: Settings) -> pd.DataFrame:
     return pd.concat([dev, hold[dev.columns]], ignore_index=True)
 
 
+def policy_pairs(
+    days: pd.DataFrame, base25: pd.DataFrame, names: Sequence[str], seed: int
+) -> pd.DataFrame:
+    """Paired cost of every policy against the no-forecast policy and `lgb_point`, by year."""
+    from metropulse.phase5_analysis import PRIMARY, paired
+
+    pairs = []
+    for year, d in ((2026, days), (2025, base25)):
+        for pol in names:
+            if pol == NO_FORECAST or pol not in set(d["policy"]):
+                continue
+            for ref in (NO_FORECAST, "lgb_point"):
+                if pol != ref and ref in set(d["policy"]):
+                    pairs.append({"year": year, "policy": pol, "reference": ref,
+                                  **paired(d[d["policy"] == pol], d[d["policy"] == ref], PRIMARY, seed)})  # fmt: skip
+    return pd.DataFrame(pairs)
+
+
+def correct_q4(settings: Settings, incident: str | None = None) -> dict[str, Any]:
+    """Recompute the policy p-values and Holm from the saved daily results with the corrected
+    sign-flip test (ADR-0021 amendment 3). The files of the original run are left untouched."""
+    from metropulse.phase5_analysis import holm
+
+    out = out_dir(settings)
+    path = out / "q4_correction.json"
+    if path.exists():
+        raise RuntimeError("the Q4 correction has already been applied (ADR-0021 amendment 3)")
+    if not incident:
+        raise RuntimeError("the Q4 correction needs --incident '<reason>' (ADR-0021 amendment 3)")
+    summary = json.loads((out / "phase9_summary.json").read_text("utf-8"))
+    pol = json.loads((out / "policy_2026.json").read_text("utf-8"))
+    gen = settings.paths.reports_dir / "generated" / "synthetic" / settings.profile / "phase5"
+    base25 = pd.read_csv(gen / "policy_days.csv")
+    new = policy_pairs(pd.read_csv(out / "policy_days_2026.csv"),
+                       base25[base25["experiment"] == "base"], pol["policies"], settings.seed)  # fmt: skip
+    old = pd.read_csv(out / "policy_pairs.csv")
+    same = ["diff", "ci_low", "ci_high", "days", "clusters"]
+    ids = ["year", "policy", "reference"]
+    if not (new[ids].equals(old[ids]) and np.allclose(new[same], old[same], rtol=1e-9)):
+        raise RuntimeError("the saved daily results do not reproduce the original differences")
+    row = new[(new["year"] == 2026) & (new["policy"] == pol["q4_policy"])
+              & (new["reference"] == NO_FORECAST)].iloc[0]  # fmt: skip
+    confirm = {**summary["confirmatory"], "q4_policy_vs_static": row.drop(ids).to_dict()}
+    pvals = {k: v["p"] for k, v in confirm.items() if v is not None}
+    adj = dict(zip(pvals, holm(list(pvals.values())), strict=True))
+    res = {"as_run": {"confirmatory": summary["confirmatory"]["q4_policy_vs_static"],
+                      "holm_adjusted_p": summary["holm_adjusted_p"], "conclusions": summary["conclusions"]},
+           "corrected": {"confirmatory": confirm["q4_policy_vs_static"], "holm_adjusted_p": adj,
+                         "conclusions": conclusions(confirm, adj)},
+           "run": run_metadata(settings)}  # fmt: skip
+    new.to_csv(out / "policy_pairs_corrected.csv", index=False)
+    log_path = out / "incidents.json"
+    entries = json.loads(log_path.read_text("utf-8")) if log_path.exists() else []
+    entries.append({"stage": "q4", "reason": incident,
+                    "previous": json.loads((out / "analyse_done.json").read_text("utf-8")),
+                    "run": res["run"]})  # fmt: skip
+    write_json(log_path, entries)
+    write_json(path, res)  # last: the correction is complete
+    return res
+
+
 def policy_replay(settings: Settings, incident: str | None = None) -> dict[str, Any]:
     """Simulate the Phase 5 policies on the 2026 windows from the frozen forecasts. SIMULATED."""
     from metropulse import phase5
     from metropulse.contracts import check
     from metropulse.od import load_network
-    from metropulse.phase5_analysis import PRIMARY, paired
+    from metropulse.phase5_analysis import PRIMARY
 
     if not (phase1.out_dir(settings) / "holdout.json").exists():
         raise RuntimeError("the holdout has not been scored (phase1 --stage holdout)")
@@ -588,16 +650,7 @@ def policy_replay(settings: Settings, incident: str | None = None) -> dict[str, 
     days.to_csv(out / "policy_days_2026.csv", index=False)
     base25 = pd.read_csv(gen / "policy_days.csv")  # Phase 5's analysed development results
     base25 = base25[base25["experiment"] == "base"]
-    pairs = []
-    for year, d in ((2026, days), (2025, base25)):
-        for pol in names:
-            if pol == NO_FORECAST or pol not in set(d["policy"]):
-                continue
-            for ref in (NO_FORECAST, "lgb_point"):
-                if pol != ref and ref in set(d["policy"]):
-                    pairs.append({"year": year, "policy": pol, "reference": ref,
-                                  **paired(d[d["policy"] == pol], d[d["policy"] == ref], PRIMARY, settings.seed)})  # fmt: skip
-    pairs_df = pd.DataFrame(pairs)
+    pairs_df = policy_pairs(days, base25, names, settings.seed)
     pairs_df.to_csv(out / "policy_pairs.csv", index=False)
     # if Phase 5 adopted the no-forecast policy itself, Q4 tests the forecast-driven reference
     tested = adopted if adopted != NO_FORECAST else "lgb_point"  # ADR-0021 amendment 1
@@ -718,6 +771,19 @@ def write_report(settings: Settings) -> Path:
     mon = json.loads((out / "monitor_2026.json").read_text("utf-8"))
     frozen = json.loads((out / "frozen.json").read_text("utf-8"))
     c, adj, con = s["confirmatory"], s["holm_adjusted_p"], s["conclusions"]
+    fix_path, q4_note, pairs_file = out / "q4_correction.json", [], "policy_pairs.csv"
+    if fix_path.exists():  # ADR-0021 amendment 3: both versions shown, the corrected one concludes
+        fix = json.loads(fix_path.read_text("utf-8"))
+        new, pairs_file = fix["corrected"], "policy_pairs_corrected.csv"
+        q4_note = [
+            f"Q4's p-value is corrected (ADR-0021 amendment 3). As first run it was "
+            f"{fix['as_run']['confirmatory']['p']:.4g} (Holm {fix['as_run']['holm_adjusted_p']['q4_policy_vs_static']:.4g}), "
+            f"below {new['confirmatory']['p_floor']:.4g}, the smallest value a sign-flip test on "
+            f"{new['confirmatory']['clusters']:.0f} clusters can give. The difference and its interval did not change.",
+            "",
+        ]
+        c = {**c, "q4_policy_vs_static": new["confirmatory"]}
+        adj, con = new["holm_adjusted_p"], new["conclusions"]
     rows = [
         (
             "Q1 skill vs 2025 (ratio of MAE/seasonal-naive)",
@@ -774,6 +840,7 @@ def write_report(settings: Settings) -> Path:
         "",
         _md(conf),
         "",
+        *q4_note,
         "## Accuracy, 2026 against the 2025 reference",
         "",
         _md(allrow),
@@ -839,7 +906,7 @@ def write_report(settings: Settings) -> Path:
         f"OD from {', '.join(pol['od_months'])}.",
         "",
         _md(
-            pd.read_csv(out / "policy_pairs.csv")[
+            pd.read_csv(out / pairs_file)[
                 ["year", "policy", "reference", "diff", "ci_low", "ci_high", "p", "days"]
             ]
         ),
