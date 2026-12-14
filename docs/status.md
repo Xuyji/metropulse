@@ -1,4 +1,4 @@
-# Status, gap analysis and roadmap (2026-12-12)
+# Status, gap analysis and roadmap (2026-12-13)
 
 What exists, what does not, and what to do next, ranked. Supersedes the status section of
 [roadmap.md](roadmap.md), which is kept as the original project plan. Labels:
@@ -31,7 +31,7 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 | Retraining cadence | Completed | Monthly adopted (0.991 [0.981, 0.999]) |
 | Conformal intervals, 8 methods (Phase 4) | Completed | `regime`: 80.3% coverage, WIS 0.908× static |
 | Anomaly flags with planted-anomaly validation | Completed | 0.65% ordinary flag rate vs 1% nominal |
-| Unseen 2026 evaluation (Phase 9) | **Partial**: built, tested, frozen pending | ADR-0021; requires Phases 5–6 and the owner's go-ahead |
+| Unseen 2026 evaluation (Phase 9) | Completed | Scored once: skill 0.993 [0.919, 1.071] of 2025, coverage 79.4%, monthly refits no better than static; two incidents recorded (an interrupted run, a p-value correction) |
 
 ### Causal inference
 
@@ -47,7 +47,7 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 |---|---|---|
 | Single-period LPs, scenario LP, oracle, sensitivity (original study) | Completed | 7 windows, 91 days |
 | Rolling-horizon, two-stage stochastic, CVaR, minimax (Phase 5) | Completed | 82/82 tasks, 86 days; multi-period LP adopted (−37,034/day vs single-period, p 0.0008); stochastic, CVaR and robust planners did not help |
-| 2026 policy replay | Partial (built, tested) | Runs after the holdout |
+| 2026 policy replay | Completed | 5 windows, 70 days; adopted planner 9.7% cheaper than static, Holm p 0.0078 after correction |
 
 ### ML reliability
 
@@ -55,7 +55,7 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 |---|---|---|
 | Drift statistics, GEV thresholds, CUSUM, change points, slice tests (Phase 6) | Completed | 2025 alert rates 0–7.8% per family; skew 0 (after a real-data bug fix) |
 | Model registry, champion–challenger, rollback, quality gates | Completed | `lgb_flow` beats the incumbent (0.991); 6 of 7 gates pass; year-end interval coverage fails |
-| Monitor replay on 2026 | Partial (built, tested) | After the holdout |
+| Monitor replay on 2026 | Completed | Alerts only between 5 January and the week of 9 March |
 
 ### Product analytics
 
@@ -74,7 +74,7 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 | Static site on GitHub Pages | Partial | Live and working, but an older build until the next push |
 | Docker image | **Untested** locally | No Docker on this machine; CI built it on the last pushed commit |
 | CI on current code | **Untested** | 56 commits not pushed; local lint, types and tests pass |
-| Portfolio documents | Completed for current results | README, executive, technical, policy, dataset, math, assumptions, model cards; to be updated with Phases 5, 6 and 9 |
+| Portfolio documents | Completed for current results | README, executive, technical, policy, dataset, math, assumptions, model cards; |
 | Screenshots | Partial | 6 pages current; ML Observability after Phase 6 |
 | Versioned release | Not done | Needs a push and the owner's decision on timing |
 
@@ -87,7 +87,7 @@ computational cost and complexity.
 |---|---|---|---|---|---|---|
 | 1 | Finish Phase 5 simulations and analysis | 3 | 3 | 3 (hours) | 1 (built) | **Done** |
 | 2 | Run Phase 6 monitoring and lifecycle on real data | 3 | 3 | 2 | 1 | **Done** |
-| 3 | Freeze, then the single 2026 scoring and Phase 9 analyses | 3 | 3 | 2 | 1 | **P1** (gated on the owner) |
+| 3 | Freeze, then the single 2026 scoring and Phase 9 analyses | 3 | 3 | 2 | 1 | **Done** |
 | 4 | Policy report and provenance after the Phase 3 rerun | 2 | 3 | 1 | 1 | **Done** |
 | 5 | Push: CI, Docker build, public site on current code | 2 | 3 | 1 | 1 | **P1** (gated on the owner) |
 | 6 | Phase 7 benchmarks on an idle machine | 2 | 3 | 1 | 1 | **Done** (harness bug fixed first, `987fcf5`) |
@@ -126,9 +126,8 @@ models (no gap in the results they would plausibly close, ADR-0013); new depende
    work meanwhile: 12, 10, 11, 13.
 2. **When Phase 5 finishes:** Phase 5 analysis (1), then Phase 6 (2).
 3. **With the machine idle:** Phase 7 benchmarks (6), screenshots (7), Phase 1 sensitivity (8).
-4. **Freeze** (3, first half). Stop and ask the owner before scoring 2026.
-5. **After the go-ahead:** holdout, Phase 9 analyses, Phase 3 and 6 extensions to 2026, docs
-   updated with the 2026 results whatever they show.
+4. **Freeze and the single 2026 scoring** (3): done.
+5. **Phase 9 analyses and the Phase 3 and 6 extensions to 2026:** done.
 6. **On the owner's decision:** push (5) and a versioned release.
 7. **Optional:** service-level analytics (9).
 

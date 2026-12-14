@@ -48,7 +48,15 @@ Detection of planted anomalies is in the Phase 4 report (SIMULATED injections).
 ## Unseen evaluation
 
 Scored once on 2026, both as pre-registered (calibration grows with each observed 2026 month)
-and with calibration frozen at 2025 (Phase 9). **Not yet done.**
+and with calibration frozen at 2025 (Phase 9):
+
+| Calibration | 50% | 80% | 95% | 80% width |
+|---|---|---|---|---|
+| Grows with each observed month | 49.6% | 79.4% | 94.4% | 39.4 trips |
+| Frozen at 2025 | 49.0% | 78.7% | 93.9% | 38.1 trips |
+
+The 80% coverage is consistent with its target over the period (95% interval 77.9–80.7%), but was
+72.4% in January and 75.2% in February.
 
 ## Limitations
 

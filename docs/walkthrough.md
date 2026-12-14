@@ -39,8 +39,11 @@ simulated, and it is labelled that way everywhere. Forecast-driven plans served 
 points more demand than a static plan in five of seven periods, and lost over the year-end
 holidays.
 
-**What's next.** Ten months of 2026 sit behind a frozen, hash-checked configuration. They will be
-scored once, with four pre-registered questions, and reported whatever they show.
+**The unseen test.** January to October 2026 was scored once, behind a frozen, hash-checked
+configuration. Relative to the baseline the model kept its skill (0.993 of the 2025 ratio, interval
+0.919–1.071) and the 80% intervals covered 79.4%. Raw error rose from 11.1% to 11.8%, mostly in January
+and February. Two choices did not pay off: monthly retraining did not help, and with it the adopted
+model was no better than the one it replaced.
 
 ## See it
 
@@ -84,7 +87,7 @@ uv run metropulse --profile study reproduce             # re-run and compare cel
 uv run metropulse --profile study fleet --windows       # SIMULATED positioning, 7 windows
 uv run metropulse --profile study site                  # rebuild site/index.html
 
-uv run metropulse --profile extended ingest             # adds 2026-01..10 (held out)
+uv run metropulse --profile extended ingest             # adds 2026-01..10 (the unseen test)
 uv run metropulse --profile extended warehouse --incremental
 uv run metropulse --profile extended phase1 --stage features   # then hpo --family X, select, drift, report
 uv run metropulse --profile extended phase2 --stage fetch      # then ablate, report
@@ -96,5 +99,5 @@ uv run metropulse --profile extended pit                # point-in-time feature 
 uv run metropulse provenance                            # regenerate docs/provenance.md
 ```
 
-The 2026 holdout (`phase9 --stage freeze`, then `phase1 --stage holdout`) runs once and is not
+The 2026 holdout (`phase9 --stage freeze`, then `phase1 --stage holdout`) was run once and is not
 part of a routine reproduction.

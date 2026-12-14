@@ -12,7 +12,7 @@ formulas are in [math.md](math.md).
 | Test periods are unseen by tuning and selection | Chronological folds; tuning on 2024, selection on 2025, 2026 locked behind a freeze (ADR-0021) | Holds |
 | Days are the right resampling unit and 7-day blocks capture dependence | Block bootstrap over days; errors within a day are strongly correlated across zones and hours | Approximate. Phase 1 folds are 28 days, so each fold offers 4 blocks. With 14-day blocks or whole folds as clusters, the same two candidates pass (audit finding 10); few independent units remain either way |
 | One comparison family per decision | Bonferroni across all candidates × slices (Phase 1: 33 comparisons) | Holds |
-| 2025 performance carries over to later periods | The single 2026 scoring | **Not yet tested** |
+| 2025 performance carries over to later periods | The single 2026 scoring | Holds relative to the baseline (skill ratio 0.993 [0.919, 1.071]); raw WAPE rose from 11.1% to 11.8%, and January–February coverage fell to 72–75% |
 
 **Limitations.** Phase 1's adopted model is 0.8% better than the incumbent on 2025 folds
 (ratio 0.992, simultaneous interval 0.985–0.998): a real but small gain, and the 2025 folds also

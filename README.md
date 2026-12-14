@@ -9,7 +9,7 @@ hours, how sure can we be, and does a better forecast change where idle vehicles
   715,519,433 accepted, 30,719 rejected), aggregated by DuckDB to a 263-zone × 26,304-hour panel.
 - **Method:** time-ordered folds, a test year scored once, block-bootstrap intervals with
   multiple-comparison corrections, adoption rules written before results, and a 2026 test period
-  locked behind a hash-checked freeze.
+  scored once behind a hash-checked freeze.
 - **Verified result:** a tuned LightGBM has 10.3% error at 1 hour (WAPE), **0.67× the error of a
   seasonal-naive baseline** (95% interval 0.63-0.71) on the 2025 test year. Re-run from a clean
   commit, every compared result table matched exactly.
@@ -38,9 +38,10 @@ hours, how sure can we be, and does a better forecast change where idle vehicles
 | Are the intervals calibrated? | 80% intervals covered 80.3% in 2025, and 79.2% near holidays (previous method 72.6%) | Development |
 | Did the 2025 congestion charge cut ride-hail pickups? | −14.3% relative to outer boroughs, but parallel trends fail and the decline predates the charge: an association, not an effect | Observational, pre-registered rule |
 | Do forecasts improve positioning? | A forecast-driven LP left 1.2–1.7 points less demand unmet than static allocation in 5 of 7 periods, and lost over the year-end holidays | SIMULATED |
-| Does it hold on new data? | 2026-01..10 is held out and will be scored once, after every choice is frozen | Pending |
+| Does it hold on new data? | Yes, relative to the baseline: on Jan–Oct 2026 the frozen model kept its skill (0.993× the 2025 error ratio, 0.919–1.071) and 80% intervals covered 79.4%. Raw WAPE rose from 11.1% to 11.8%, mostly in January and February. Monthly retraining did not help | Verified: 2026 test, scored once |
 
-**Honest negatives:** count GLMs were not significantly better than a 4-week median; nothing
+**Honest negatives:** on 2026 the adopted monthly-refit model was no better than the plain LightGBM
+it replaced (1.000, 0.994–1.006); count GLMs were not significantly better than a 4-week median; nothing
 reduced error in low-volume zones (mostly Poisson noise); even the observed weather at the target
 hour made the model worse; the congestion-pricing estimate fails three of five causal checks.
 

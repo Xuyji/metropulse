@@ -97,4 +97,4 @@ none of them (Phase 2 report).
 | 2023 | training history only |
 | 2024 | hyperparameter search, follow-up experiments, monitoring calibration |
 | 2025 | model and method selection (Phases 1, 2, 4, 5), policy analysis |
-| 2026-01 to 2026-10 | scored once, after every choice is frozen (Phase 9) |
+| 2026-01 to 2026-10 | scored once, after every choice was frozen (Phase 9) |

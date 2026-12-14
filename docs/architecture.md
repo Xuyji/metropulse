@@ -39,8 +39,8 @@ flowchart TB
   H --> A[phase9 analyse, policy,<br/>monitor: rerun only<br/>with a recorded incident]
 ```
 
-Every development frame is cut at `research.dev_end`; the 2026 files are downloaded but only the
-holdout stage reads them, and it refuses to run a second time.
+Every development frame is cut at `research.dev_end`; among the forecasting stages only the
+holdout reads the 2026 files, and it refuses to run a second time.
 
 ## Serving
 

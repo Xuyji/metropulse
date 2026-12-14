@@ -44,8 +44,13 @@ Four 28-day folds starting 2025-02-01, 05-01, 08-01 and 11-01, all horizons pool
 
 ## Unseen evaluation
 
-The frozen model will be scored once on 2026-01 to 2026-10 (Phase 9, ADR-0021). **Not yet
-done.** Until then, every number above is from data that informed some choice.
+Scored once on 2026-01 to 2026-10 (Phase 9, ADR-0021):
+
+- **WAPE** 11.8% without refits and 11.9% with monthly refits (11.1% for the same recipe in 2025); 0.681×
+  the error of seasonal naive, against 0.686× in 2025 (ratio 0.993 [0.919, 1.071]).
+- **Against the plain LightGBM it replaced:** 1.000 [0.994, 1.006] with monthly refits, 0.996 [0.994, 0.999]
+  without. The adopted cadence gave no benefit in 2026.
+- **Weak months:** January (WAPE 15.5%) and February (14.0%).
 
 ## Limitations and risks
 
