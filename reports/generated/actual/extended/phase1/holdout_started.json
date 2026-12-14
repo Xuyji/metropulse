@@ -1,0 +1,40 @@
+{
+  "winner": "lgb_flow",
+  "cadence": "monthly",
+  "external": [],
+  "interval_method": "regime",
+  "preflight": {
+    "fold": "selection_2025-11-01",
+    "recipe": "lgb_flow",
+    "external": [],
+    "fit_seconds": 142.4568481,
+    "valid_mae": 11.816025083964291,
+    "test_mae": 13.122400067491768,
+    "dev_data_only": true
+  },
+  "frozen_model_sha256": "b6802076a71200a5bc09e03592373ec4171577c0860c3222055496cb9208fcac",
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "f4beacf65bc193d964c340ab98f34ad1c5e7d55a",
+    "dirty": false,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-14T01:09:17+00:00"
+  }
+}

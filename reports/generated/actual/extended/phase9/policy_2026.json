@@ -1,0 +1,81 @@
+{
+  "provenance": "synthetic",
+  "adopted_policy": "lgb_point_mp",
+  "q4_policy": "lgb_point_mp",
+  "policies": [
+    "static_historical",
+    "seasonal_naive",
+    "median_4wk",
+    "lgb_point",
+    "lgb_point_mp",
+    "oracle_hindsight"
+  ],
+  "windows": [
+    [
+      "winter_2026",
+      "2026-01-05"
+    ],
+    [
+      "late_winter_2026",
+      "2026-02-09"
+    ],
+    [
+      "spring_2026",
+      "2026-04-06"
+    ],
+    [
+      "summer_2026",
+      "2026-07-06"
+    ],
+    [
+      "fall_2026",
+      "2026-10-05"
+    ]
+  ],
+  "od_months": [
+    "2025-10",
+    "2025-11",
+    "2025-12"
+  ],
+  "metric": "total_cost",
+  "confirmatory": {
+    "diff": -200284.57500135596,
+    "ci_low": -211116.59157592925,
+    "ci_high": -189719.10281742044,
+    "p": 0.0001,
+    "days": 70,
+    "clusters": 10
+  },
+  "mean_by_policy_2026": {
+    "lgb_point": 1902026.1969061915,
+    "lgb_point_mp": 1862156.1109648626,
+    "median_4wk": 1936076.0816611683,
+    "oracle_hindsight": 1802077.1063924236,
+    "seasonal_naive": 1964399.9899375818,
+    "static_historical": 2062440.6859662184
+  },
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "f4beacf65bc193d964c340ab98f34ad1c5e7d55a",
+    "dirty": true,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-14T03:19:59+00:00"
+  }
+}

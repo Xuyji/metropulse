@@ -1,0 +1,84 @@
+{
+  "provenance": "evaluation",
+  "primary_drift_statistic": "psi",
+  "weeks_2026": 42,
+  "alert_rate_2026": {
+    "concept_drift": 0.11904761904761904,
+    "coverage": 0.07142857142857142,
+    "feature_drift": 0.047619047619047616,
+    "feature_missingness": 0.047619047619047616,
+    "prediction_drift": 0.0
+  },
+  "alert_rate_2025": {
+    "completeness": 0.0,
+    "concept_drift": 0.0784313725490196,
+    "coverage": 0.0196078431372549,
+    "feature_drift": 0.0392156862745098,
+    "feature_missingness": 0.0784313725490196,
+    "prediction_drift": 0.0196078431372549
+  },
+  "budget_per_family_week": 0.038461538461538464,
+  "thresholds": {
+    "frozen": {
+      "feature_drift": 2.521170429536018,
+      "prediction_drift": 1.8790644335562414,
+      "feature_missingness": 3.9174733090677467
+    },
+    "recomputed": {
+      "feature_drift": 2.521170429536018,
+      "prediction_drift": 1.8790644335562414,
+      "feature_missingness": 3.9174733090677467
+    },
+    "identical": true
+  },
+  "coverage_band": [
+    0.7353176839592095,
+    0.8524255791588986
+  ],
+  "concept_drift": {
+    "log_skill": {
+      "h": 9.0,
+      "estimated_arl_days": 185.1851851851852,
+      "calibration_mean": -0.3837662842519078,
+      "calibration_sd": 0.2200307159280082,
+      "alarms_calibration": 3,
+      "alarms_evaluation": 1,
+      "changepoint_p_calibration": 0.254,
+      "changepoint_p_evaluation": 0.262
+    },
+    "bias": {
+      "h": 6.5,
+      "estimated_arl_days": 206.18556701030928,
+      "calibration_mean": 0.0008253595439390739,
+      "calibration_sd": 0.027961435436282794,
+      "alarms_calibration": 2,
+      "alarms_evaluation": 8,
+      "changepoint_p_calibration": 0.105,
+      "changepoint_p_evaluation": 0.242
+    }
+  },
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "f4beacf65bc193d964c340ab98f34ad1c5e7d55a",
+    "dirty": true,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-14T03:21:45+00:00"
+  }
+}

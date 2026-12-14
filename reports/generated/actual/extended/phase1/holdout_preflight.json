@@ -2,7 +2,7 @@
   "fold": "selection_2025-11-01",
   "recipe": "lgb_flow",
   "external": [],
-  "fit_seconds": 134.02263870000024,
+  "fit_seconds": 142.4568481,
   "valid_mae": 11.816025083964291,
   "test_mae": 13.122400067491768,
   "dev_data_only": true

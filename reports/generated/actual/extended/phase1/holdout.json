@@ -1,0 +1,111 @@
+{
+  "period": [
+    "2026-01-01",
+    "2026-10-31"
+  ],
+  "winner": "lgb_flow",
+  "recipe": "lgb_flow",
+  "cadence": "monthly",
+  "external": [],
+  "intervals": {
+    "wis": 7.620995057672278,
+    "pinball": 3.8104975288361396,
+    "abs_err_median": 13.105348680323887,
+    "cov_50": 0.49579056092554324,
+    "width_50": 19.542678789255213,
+    "cov_80": 0.7942311651555704,
+    "width_80": 39.42784310707421,
+    "cov_95": 0.943877215065617,
+    "width_95": 67.57191539257313,
+    "calibration_error": 0.0053670196177564855,
+    "rows": 5755755.0
+  },
+  "rows": 5755755,
+  "comparisons": [
+    {
+      "model": "seasonal_naive",
+      "reference": "lgb_incumbent",
+      "ratio": 1.4632782713559018,
+      "ci_low": 1.3930636565612216,
+      "ci_high": 1.5528867424413375,
+      "days": 304.0,
+      "better_with_95pct_confidence": 0.0,
+      "worse_with_95pct_confidence": 1.0,
+      "family_alpha": 0.0125,
+      "fw_ci_low": 1.3769054857104515,
+      "fw_ci_high": 1.576587570483844,
+      "better_familywise": 0.0,
+      "worse_familywise": 1.0
+    },
+    {
+      "model": "hist_median_4wk",
+      "reference": "lgb_incumbent",
+      "ratio": 1.236205275978053,
+      "ci_low": 1.1841056285021072,
+      "ci_high": 1.2958199393084584,
+      "days": 304.0,
+      "better_with_95pct_confidence": 0.0,
+      "worse_with_95pct_confidence": 1.0,
+      "family_alpha": 0.0125,
+      "fw_ci_low": 1.1708532884711544,
+      "fw_ci_high": 1.312642104111047,
+      "better_familywise": 0.0,
+      "worse_familywise": 1.0
+    },
+    {
+      "model": "winner_static",
+      "reference": "lgb_incumbent",
+      "ratio": 0.9962752887503276,
+      "ci_low": 0.9942201318441369,
+      "ci_high": 0.9982146080904546,
+      "days": 304.0,
+      "better_with_95pct_confidence": 1.0,
+      "worse_with_95pct_confidence": 0.0,
+      "family_alpha": 0.0125,
+      "fw_ci_low": 0.9937680358425177,
+      "fw_ci_high": 0.9986593503414386,
+      "better_familywise": 1.0,
+      "worse_familywise": 0.0
+    },
+    {
+      "model": "winner_cadence",
+      "reference": "lgb_incumbent",
+      "ratio": 1.0000986492986168,
+      "ci_low": 0.9955079093558845,
+      "ci_high": 1.0044680442640044,
+      "days": 304.0,
+      "better_with_95pct_confidence": 0.0,
+      "worse_with_95pct_confidence": 0.0,
+      "family_alpha": 0.0125,
+      "fw_ci_low": 0.9942826394462193,
+      "fw_ci_high": 1.005776709353544,
+      "better_familywise": 0.0,
+      "worse_familywise": 0.0
+    }
+  ],
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "f4beacf65bc193d964c340ab98f34ad1c5e7d55a",
+    "dirty": false,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-14T01:09:17+00:00"
+  },
+  "scored_once": true
+}

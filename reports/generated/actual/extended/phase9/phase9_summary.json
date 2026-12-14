@@ -1,0 +1,86 @@
+{
+  "frozen": {
+    "winner": "lgb_flow",
+    "recipe": "lgb_flow",
+    "cadence": "monthly",
+    "external": [],
+    "interval_method": "regime",
+    "model_sha256": "b6802076a71200a5bc09e03592373ec4171577c0860c3222055496cb9208fcac"
+  },
+  "confirmatory": {
+    "q1_skill_vs_2025": {
+      "skill_2026": 0.6808515565717789,
+      "skill_2025": 0.6858838271087553,
+      "ratio": 0.9926630861698704,
+      "ci_low": 0.9191982515030183,
+      "ci_high": 1.070790585869889,
+      "p": 0.8388838883888389
+    },
+    "q2_adaptive_vs_frozen": {
+      "ratio": 1.0038376547039372,
+      "ci_low": 0.9995181444878367,
+      "ci_high": 1.0082215653806699,
+      "days": 304.0,
+      "better_with_95pct_confidence": 0.0,
+      "worse_with_95pct_confidence": 0.0,
+      "p": 0.07660766076607661
+    },
+    "q3_coverage_80": {
+      "coverage": 0.7942311651555704,
+      "nominal": 0.8,
+      "ci_low": 0.7793123849723455,
+      "ci_high": 0.8065984479881441,
+      "p": 0.4154415441544154
+    },
+    "q4_policy_vs_static": {
+      "diff": -200284.57500135596,
+      "ci_low": -211116.59157592925,
+      "ci_high": -189719.10281742044,
+      "p": 0.0001,
+      "days": 70,
+      "clusters": 10
+    }
+  },
+  "holm_adjusted_p": {
+    "q1_skill_vs_2025": 0.8388838883888389,
+    "q2_adaptive_vs_frozen": 0.22982298229822984,
+    "q3_coverage_80": 0.8308830883088308,
+    "q4_policy_vs_static": 0.0004
+  },
+  "family_alpha": 0.05,
+  "conclusions": {
+    "q1": "no detectable change in skill against 2025",
+    "q2": "no detectable difference",
+    "q3": "coverage consistent with 80%",
+    "q4": "still lower simulated cost than the no-forecast policy"
+  },
+  "exploratory": {
+    "spearman_monthly_mae_ratio_vs_psi": -0.19999999999999998,
+    "months": 10
+  },
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "f4beacf65bc193d964c340ab98f34ad1c5e7d55a",
+    "dirty": true,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-14T03:25:09+00:00"
+  },
+  "reps": 9999
+}
