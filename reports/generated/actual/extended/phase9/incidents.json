@@ -66,5 +66,59 @@
       "platform": "Windows-11-10.0.26300-SP0",
       "generated_at": "2026-12-14T01:08:54+00:00"
     }
+  },
+  {
+    "stage": "q4",
+    "reason": "Q4 and the policy-pair p-values recomputed from the saved daily results with the corrected sign-flip test, as written in ADR-0021 amendment 3 before any 2026 result was seen. No simulation, forecast, model, threshold, difference or interval changed; the original files are kept.",
+    "previous": {
+      "run": {
+        "metropulse": "0.0.1",
+        "commit": "f4beacf65bc193d964c340ab98f34ad1c5e7d55a",
+        "dirty": true,
+        "code_dirty": false,
+        "config_sha256": "ab707471cc97",
+        "seed": 20230101,
+        "profile": "extended",
+        "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+        "packages": {
+          "duckdb": "1.5.6",
+          "pyarrow": "26.0.1",
+          "pandas": "2.3.3",
+          "numpy": "2.5.5",
+          "lightgbm": "4.7.0",
+          "statsmodels": "0.15.0",
+          "scipy": "1.18.1",
+          "ortools": "9.15.6755"
+        },
+        "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+        "python": "3.12.1",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "generated_at": "2026-12-14T03:25:09+00:00"
+      }
+    },
+    "run": {
+      "metropulse": "0.0.1",
+      "commit": "edd441c197fdf6c2140b1854cf3d4e821d29d6b8",
+      "dirty": false,
+      "code_dirty": false,
+      "config_sha256": "ab707471cc97",
+      "seed": 20230101,
+      "profile": "extended",
+      "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+      "packages": {
+        "duckdb": "1.5.6",
+        "pyarrow": "26.0.1",
+        "pandas": "2.3.3",
+        "numpy": "2.5.5",
+        "lightgbm": "4.7.0",
+        "statsmodels": "0.15.0",
+        "scipy": "1.18.1",
+        "ortools": "9.15.6755"
+      },
+      "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+      "python": "3.12.1",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "generated_at": "2026-12-14T03:29:52+00:00"
+    }
   }
 ]

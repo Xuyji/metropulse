@@ -15,8 +15,10 @@
 | Q1 skill vs 2025 (ratio of MAE/seasonal-naive) | 0.993 [0.919, 1.071] | 0.8389 | 0.8389 | no detectable change in skill against 2025 |
 | Q2 adaptive / frozen MAE | 1.004 [1.000, 1.008] | 0.07661 | 0.2298 | no detectable difference |
 | Q3 coverage of the 80% interval | 79.4% [77.9%, 80.7%] | 0.4154 | 0.8309 | coverage consistent with 80% |
-| Q4 paired simulated cost, lgb_point_mp - static_historical | -200284.575 [-211116.592, -189719.103] | 0.0001 | 0.0004 | still lower simulated cost than the no-forecast policy |
+| Q4 paired simulated cost, lgb_point_mp - static_historical | -200284.575 [-211116.592, -189719.103] | 0.001953 | 0.007812 | still lower simulated cost than the no-forecast policy |
 
+
+Q4's p-value is corrected (ADR-0021 amendment 3). As first run it was 0.0001 (Holm 0.0004), below 0.001953, the smallest value a sign-flip test on 10 clusters can give. The difference and its interval did not change.
 
 ## Accuracy, 2026 against the 2025 reference
 
@@ -207,24 +209,24 @@ Adopted Phase 5 policy: `lgb_point_mp`. Windows: winter_2026, late_winter_2026, 
 
 | year | policy | reference | diff | ci_low | ci_high | p | days |
 |---|---|---|---|---|---|---|---|
-| 2026 | seasonal_naive | static_historical | -9.804e+04 | -1.243e+05 | -6.807e+04 | 0.0028 | 70 |
-| 2026 | seasonal_naive | lgb_point | 6.237e+04 | 4.06e+04 | 9.109e+04 | 0.0024 | 70 |
-| 2026 | median_4wk | static_historical | -1.264e+05 | -1.466e+05 | -1.068e+05 | 0.0024 | 70 |
-| 2026 | median_4wk | lgb_point | 3.405e+04 | 1.959e+04 | 5.004e+04 | 0.0024 | 70 |
-| 2026 | lgb_point | static_historical | -1.604e+05 | -1.702e+05 | -1.517e+05 | 0.0024 | 70 |
-| 2026 | lgb_point_mp | static_historical | -2.003e+05 | -2.111e+05 | -1.897e+05 | 0.0001 | 70 |
-| 2026 | lgb_point_mp | lgb_point | -3.987e+04 | -4.3e+04 | -3.69e+04 | 0.0001 | 70 |
-| 2026 | oracle_hindsight | static_historical | -2.604e+05 | -2.7e+05 | -2.513e+05 | 0.0024 | 70 |
-| 2026 | oracle_hindsight | lgb_point | -9.995e+04 | -1.051e+05 | -9.497e+04 | 0.0001 | 70 |
-| 2025 | seasonal_naive | static_historical | -7.804e+04 | -1.06e+05 | -4.636e+04 | 0.0017 | 86 |
-| 2025 | seasonal_naive | lgb_point | 8.387e+04 | 5.227e+04 | 1.213e+05 | 0.0008 | 86 |
-| 2025 | median_4wk | static_historical | -1.078e+05 | -1.317e+05 | -7.622e+04 | 0.0007 | 86 |
-| 2025 | median_4wk | lgb_point | 5.413e+04 | 2.501e+04 | 9.392e+04 | 0.0008 | 86 |
-| 2025 | lgb_point | static_historical | -1.619e+05 | -1.728e+05 | -1.527e+05 | 0.0008 | 86 |
-| 2025 | lgb_point_mp | static_historical | -1.989e+05 | -2.14e+05 | -1.869e+05 | 0.0001 | 86 |
-| 2025 | lgb_point_mp | lgb_point | -3.703e+04 | -4.305e+04 | -3.267e+04 | 0.0008 | 86 |
-| 2025 | oracle_hindsight | static_historical | -2.632e+05 | -2.841e+05 | -2.467e+05 | 0.0008 | 86 |
-| 2025 | oracle_hindsight | lgb_point | -1.013e+05 | -1.133e+05 | -9.248e+04 | 0.0008 | 86 |
+| 2026 | seasonal_naive | static_historical | -9.804e+04 | -1.243e+05 | -6.807e+04 | 0.003906 | 70 |
+| 2026 | seasonal_naive | lgb_point | 6.237e+04 | 4.06e+04 | 9.109e+04 | 0.001953 | 70 |
+| 2026 | median_4wk | static_historical | -1.264e+05 | -1.466e+05 | -1.068e+05 | 0.001953 | 70 |
+| 2026 | median_4wk | lgb_point | 3.405e+04 | 1.959e+04 | 5.004e+04 | 0.001953 | 70 |
+| 2026 | lgb_point | static_historical | -1.604e+05 | -1.702e+05 | -1.517e+05 | 0.001953 | 70 |
+| 2026 | lgb_point_mp | static_historical | -2.003e+05 | -2.111e+05 | -1.897e+05 | 0.001953 | 70 |
+| 2026 | lgb_point_mp | lgb_point | -3.987e+04 | -4.3e+04 | -3.69e+04 | 0.001953 | 70 |
+| 2026 | oracle_hindsight | static_historical | -2.604e+05 | -2.7e+05 | -2.513e+05 | 0.001953 | 70 |
+| 2026 | oracle_hindsight | lgb_point | -9.995e+04 | -1.051e+05 | -9.497e+04 | 0.001953 | 70 |
+| 2025 | seasonal_naive | static_historical | -7.804e+04 | -1.06e+05 | -4.636e+04 | 0.001709 | 86 |
+| 2025 | seasonal_naive | lgb_point | 8.387e+04 | 5.227e+04 | 1.213e+05 | 0.0002441 | 86 |
+| 2025 | median_4wk | static_historical | -1.078e+05 | -1.317e+05 | -7.622e+04 | 0.0007324 | 86 |
+| 2025 | median_4wk | lgb_point | 5.413e+04 | 2.501e+04 | 9.392e+04 | 0.0002441 | 86 |
+| 2025 | lgb_point | static_historical | -1.619e+05 | -1.728e+05 | -1.527e+05 | 0.0002441 | 86 |
+| 2025 | lgb_point_mp | static_historical | -1.989e+05 | -2.14e+05 | -1.869e+05 | 0.0002441 | 86 |
+| 2025 | lgb_point_mp | lgb_point | -3.703e+04 | -4.305e+04 | -3.267e+04 | 0.0002441 | 86 |
+| 2025 | oracle_hindsight | static_historical | -2.632e+05 | -2.841e+05 | -2.467e+05 | 0.0002441 | 86 |
+| 2025 | oracle_hindsight | lgb_point | -1.013e+05 | -1.133e+05 | -9.248e+04 | 0.0002441 | 86 |
 
 
 ## Unsuccessful, inconclusive and failed analyses
@@ -232,6 +234,7 @@ Adopted Phase 5 policy: `lgb_point_mp`. Windows: winter_2026, late_winter_2026, 
 - Q1 skill vs 2025 (ratio of MAE/seasonal-naive): no detectable change in skill against 2025
 - Q2 adaptive / frozen MAE: no detectable difference
 - Incident in `holdout`: Process stopped on request because the computer was being shut down, not a code failure. holdout_started.json had been written, so 2026 data had been loaded; the last logged step was the lgb_incumbent fit at origin 2026-01-01 (trained on earlier data). No 2026 score, prediction or interval file was written and none was displayed. Rerun from the same freeze with no change to code, model, threshold or metric. The interrupted run's start marker is kept as holdout_started_attempt1.json.
+- Incident in `q4`: Q4 and the policy-pair p-values recomputed from the saved daily results with the corrected sign-flip test, as written in ADR-0021 amendment 3 before any 2026 result was seen. No simulation, forecast, model, threshold, difference or interval changed; the original files are kept.
 
 ## Limitations
 
