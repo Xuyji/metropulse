@@ -102,6 +102,12 @@ def test_sign_flip_p_never_reports_below_what_the_test_can_give() -> None:
     for seed in range(40):
         p = phase5_analysis.sign_flip_p(contrib, -1.0, np.random.default_rng(seed), reps=9999)
         assert p >= 2 / 2**14
+    # costs near 1e5: rounding must not drop the observed pattern or its mirror (gave p = 0)
+    for seed in range(100):
+        r = np.random.default_rng(seed)
+        sums, n = -r.uniform(1e5, 9e5, 10), r.integers(5, 8, 10)
+        obs = sums.sum() / n.sum()
+        assert phase5_analysis.sign_flip_p(sums / n.sum(), obs, r, reps=9999) == 2 / 2**10
 
 
 # ---------------------------------------------------------------- end to end

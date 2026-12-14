@@ -75,11 +75,13 @@ def sign_flip_p(contrib: np.ndarray, obs: float, rng: np.random.Generator, reps:
     Exact when 2^G <= reps; otherwise random flips, floored at 2/2^G so sampling noise cannot
     report a p the test cannot give."""
     g = len(contrib)
+    # tolerance relative to the costs: an absolute one is below rounding error at 1e5
+    cut = abs(obs) - 1e-12 * np.abs(contrib).sum()
     if 2**g <= reps:
         signs = 1.0 - 2.0 * ((np.arange(2**g)[:, None] >> np.arange(g)) & 1)
-        return float(np.mean(np.abs(signs @ contrib) >= abs(obs) - 1e-12))
+        return float(np.mean(np.abs(signs @ contrib) >= cut))
     flips = rng.choice([-1.0, 1.0], size=(reps, g)) @ contrib
-    return float(max((1 + np.sum(np.abs(flips) >= abs(obs) - 1e-12)) / (reps + 1), 2.0 / 2**g))
+    return float(max((1 + np.sum(np.abs(flips) >= cut)) / (reps + 1), 2.0 / 2**g))
 
 
 def holm(p: list[float]) -> list[float]:
