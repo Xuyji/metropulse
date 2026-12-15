@@ -22,8 +22,8 @@
     {
       "kind": "data",
       "gate": "validity_last_month",
-      "pass": false,
-      "evidence": "statistic 64.17 vs 38.58"
+      "pass": true,
+      "evidence": "statistic 33.84 vs 38.58"
     },
     {
       "kind": "model",

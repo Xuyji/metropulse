@@ -104,7 +104,7 @@ Challenger: lgb_flow. Fitted without the Phase 2 external columns (the 2025 repl
 | data | schema_compatible | True | required columns present with compatible types |
 | data | training_serving_skew_zero | True | 0 mismatching values |
 | data | completeness_last_week | True | statistic 0.00 vs 0.00 |
-| data | validity_last_month | False | statistic 64.17 vs 38.58 |
+| data | validity_last_month | True | statistic 33.84 vs 38.58 |
 | model | coverage_last_4_weeks | False | coverage 0.775, 0.782, 0.778, 0.709 |
 | model | challenger_beats_champion | True | ratio 0.991, familywise upper 0.996 |
 | model | challenger_no_worse_slice | True | none |
