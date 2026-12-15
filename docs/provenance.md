@@ -6,31 +6,46 @@
 - **Code uncommitted:** whether `src`, `app`, `configs`, `pyproject.toml` or `uv.lock` had uncommitted changes (recorded since 2026-12-12; `n/a` for older results). **Tree dirty** also counts untracked result files, so it is `yes` for most results.
 - **Config** and **lock**: hashes of the resolved configuration and of `uv.lock`; **data**: hash of the bronze manifest, which lists every source file's SHA-256.
 
-17 result files carry run metadata; 30 do not.
+29 result files carry run metadata; 33 do not.
 
 | Result | Commit | Code uncommitted | Tree dirty | Profile | Seed | Config | Lock | Data | Generated (UTC) |
 |---|---|---|---|---|---|---|---|---|---|
 | `actual/extended/phase1/drift_summary.json` | `fd94daa` | n/a | yes | extended | 20230101 | `c6ee1511` | `046e8230` | `0ab09289` | 2026-12-11T00:10:50+00:00 |
+| `actual/extended/phase1/holdout.json` | `f4beacf` | no | no | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-14T01:09:17+00:00 |
+| `actual/extended/phase1/holdout_started.json` | `f4beacf` | no | no | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-14T01:09:17+00:00 |
 | `actual/extended/phase1/hpo_catboost.json` | `9f0c6dd` | n/a | yes | extended | 20230101 | `a84b304f` | `046e8230` | `0ab09289` | 2026-12-10T04:53:36+00:00 |
 | `actual/extended/phase1/hpo_lightgbm.json` | `38ddfe4` | n/a | yes | extended | 20230101 | `a84b304f` | `046e8230` | `0ab09289` | 2026-12-09T00:47:27+00:00 |
 | `actual/extended/phase1/hpo_xgboost.json` | `38ddfe4` | n/a | yes | extended | 20230101 | `a84b304f` | `046e8230` | `0ab09289` | 2026-12-09T05:38:49+00:00 |
 | `actual/extended/phase1/select_summary.json` | `a3e6766` | n/a | yes | extended | 20230101 | `c6ee1511` | `046e8230` | `0ab09289` | 2026-12-11T02:07:46+00:00 |
 | `actual/extended/phase2/phase2_summary.json` | `e72ec65` | n/a | yes | extended | 20230101 | `c6ee1511` | `046e8230` | `0ab09289` | 2026-12-11T02:09:37+00:00 |
-| `actual/extended/phase3/phase3_results.json` | `ffe542e` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T18:07:10+00:00 |
+| `actual/extended/phase3/phase3_results.json` | `8b597a2` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-15T02:57:40+00:00 |
+| `actual/extended/phase3_2026/phase3_results.json` | `c080cea` | no | no | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-15T04:07:29+00:00 |
 | `actual/extended/phase4/anomaly_summary.json` | `624b00c` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T17:09:55+00:00 |
 | `actual/extended/phase4/phase4_summary.json` | `125191b` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T07:24:14+00:00 |
 | `actual/extended/phase4/tradeoff_summary.json` | `5de39d6` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T17:21:09+00:00 |
 | `actual/extended/phase6/phase6_lifecycle.json` | `983856e` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T20:38:18+00:00 |
 | `actual/extended/phase6/phase6_monitor.json` | `0dab73a` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-12T20:11:58+00:00 |
+| `actual/extended/phase9/analyse_done.json` | `f4beacf` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-14T03:25:09+00:00 |
+| `actual/extended/phase9/frozen.json` | `662f3e9` | no | no | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-13T04:48:21+00:00 |
+| `actual/extended/phase9/holdout_started_attempt1.json` | `655a599` | no | no | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-13T04:50:28+00:00 |
+| `actual/extended/phase9/monitor_2026.json` | `f4beacf` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-14T03:21:45+00:00 |
+| `actual/extended/phase9/monitor_done.json` | `f4beacf` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-14T03:21:45+00:00 |
+| `actual/extended/phase9/phase9_summary.json` | `f4beacf` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-14T03:25:09+00:00 |
+| `actual/extended/phase9/policy_2026.json` | `f4beacf` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-14T03:19:59+00:00 |
+| `actual/extended/phase9/policy_done.json` | `f4beacf` | no | yes | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-14T03:19:59+00:00 |
+| `actual/extended/phase9/q4_correction.json` | `edd441c` | no | no | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-14T03:29:52+00:00 |
 | `actual/extended/warehouse_run.json` | `3e7ad11` | n/a | yes | extended | 20230101 | `a84b304f` | `046e8230` | `0ab09289` | 2026-12-08T21:53:58+00:00 |
 | `actual/study/experiments/summary.json` | `bc68cb0` | n/a | no | study | 20230101 | `3f4c917a` | `b6eb01fc` | `fa5b3d87` | 2026-12-08T20:06:37+00:00 |
 | `reproduction/b79a298/reproduction.json` | `b79a298` | n/a | no | study | 20230101 | `8fd7959a` | `b6eb01fc` | `fa5b3d87` | 2026-12-08T04:43:52+00:00 |
-| `synthetic/extended/phase5/phase5_summary.json` | `9b71618` | no | no | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-13T01:13:55+00:00 |
+| `synthetic/extended/phase5/phase5_summary.json` | `52675c7` | no | no | extended | 20230101 | `ab707471` | `5bff80a5` | `0ab09289` | 2026-12-15T05:43:06+00:00 |
 | `synthetic/study/fleet_windows/run.json` | `5be3ab9` | n/a | no | study | 20230101 | `3f4c917a` | `b6eb01fc` | `fa5b3d87` | 2026-12-08T04:59:35+00:00 |
 
 Result files without run metadata (inputs, schemas or older formats):
 
+- `actual/extended/phase1/holdout_intervals.json`
+- `actual/extended/phase1/holdout_preflight.json`
 - `actual/extended/phase6/gates.json`
+- `actual/extended/phase9/incidents.json`
 - `actual/pilot/reliability/summary.json`
 - `actual/pilot/warehouse_run.json`
 - `actual/small/reliability/summary.json`
