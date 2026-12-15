@@ -1,6 +1,6 @@
 # Congestion pricing and ride-hail activity in New York City
 
-*MetroPulse Phase 3 policy analysis. Pre-registered plan: [ADR-0015](../../../../../docs/adr/0015-phase3-congestion-pricing-causal-protocol.md). Generated from `phase3_results.json` (commit `ffe542e`).*
+*MetroPulse Phase 3 policy analysis. Pre-registered plan: [ADR-0015](../../../../../docs/adr/0015-phase3-congestion-pricing-causal-protocol.md). Generated from `phase3_results.json` (commit `8b597a2`).*
 
 ## Summary
 
@@ -95,19 +95,19 @@ Covariates: 2023 log volume, 2023-24 growth, airport share and Manhattan-bound s
 
 ![Weekly trends](figures/weekly_trends.png)
 
-Year-over-year change in completed trips, 5 Jan - 31 Dec 2025 vs the same dates of 2024:
+Year-over-year change in completed trips, 5 Jan - 31 Dec 2025 vs the same dates of 2024 (29 February excluded):
 
 | Trip touches toll zone | Pickup class | 2024 | 2025 | Change |
 |---|---|---|---|---|
-| no | airport | 6,061,015 | 5,973,161 | -1.4% |
-| no | manhattan_north | 22,227,500 | 22,401,703 | +0.8% |
-| no | other | 9,173 | 10,027 | +9.3% |
-| no | outer | 126,827,519 | 133,766,762 | +5.5% |
-| yes | airport | 2,907,715 | 2,924,481 | +0.6% |
-| yes | cbd | 62,590,221 | 60,139,918 | -3.9% |
-| yes | manhattan_north | 7,493,176 | 6,745,746 | -10.0% |
-| yes | other | 181 | 252 | +39.2% |
-| yes | outer | 9,166,324 | 9,149,692 | -0.2% |
+| no | airport | 6,042,989 | 5,973,161 | -1.2% |
+| no | manhattan_north | 22,157,689 | 22,401,703 | +1.1% |
+| no | other | 9,142 | 10,027 | +9.7% |
+| no | outer | 126,451,894 | 133,766,762 | +5.8% |
+| yes | airport | 2,899,629 | 2,924,481 | +0.9% |
+| yes | cbd | 62,399,614 | 60,139,918 | -3.6% |
+| yes | manhattan_north | 7,470,364 | 6,745,746 | -9.7% |
+| yes | other | 180 | 252 | +40.0% |
+| yes | outer | 9,141,096 | 9,149,692 | +0.1% |
 
 Share of all trips that start or end in the toll zone: 2023: 36.3%, 2024: 34.6%, 2025: 32.7%.
 
@@ -193,8 +193,8 @@ share before the charge.
   from 2024 to 2025 is about the same size as the decline from 2023 to 2024, when there was no
   charge. The primary −14.3% compares 2025 with 2023 and 2024 pooled, so it includes part of that
   earlier decline.
-- The placebo start in January 2024 gives −9.3%, and the descriptive toll-zone share of
-  pickups fell from 36.3% (2023) to 34.6% (2024) to 32.7% (2025).
+- The placebo start in January 2024 gives −9.3%, and the descriptive share of trips
+  that start or end in the toll zone fell from 36.3% (2023) to 34.6% (2024) to 32.7% (2025).
 - The sensitivity bound gives a breakdown M of 1.15: the interval includes zero once a
   post-period trend violation of 1.15 times the largest pre-period deviation is allowed. A
   continuation of the 2023→2024 decline is a violation of about that size.
@@ -205,14 +205,16 @@ share before the charge.
 rather than a pooled pre-period mean find a smaller or no effect. The interrupted time series
 on the toll zone alone gives +0.6% (95% CI −7.1% to +8.9%). The synthetic control, rebuilt on
 the mean per toll-zone zone after its scale error was found (ADR-0015 amendment 8, a
-post-result correction), fits 2023–2024 well (pre-period RMSPE 0.058 on the log scale) and
-gives a post-period gap of −9.6%. That gap ranks 47th of 187 in the placebo distribution
-(p = 0.25), so it cannot be told apart from the gaps of untreated zones. The doubly robust
-estimate is −6.4% (95% CI −10.3% to −2.3%), but covariate overlap is not supported, so it rests
+post-result correction), has a pre-period RMSPE of 0.058 on the log scale, a looser fit than most
+placebo zones get. Its gap already drifts before the charge (mean +0.03 log units in 2023, −0.04
+in 2024), so the post-period gap of −9.6% includes part of that drift. That gap ranks 47th of 187 in the placebo distribution
+(p = 0.25), so on the registered
+statistic, the post/pre RMSPE ratio, it cannot be told apart from untreated zones. The doubly robust
+estimate is −6.4% (95% CI −10.4% to −2.3%), but covariate overlap is not supported, so it rests
 on extrapolation.
 
-**Secondary outcomes.** Median wait fell 5.2%, median trip duration rose 1.5%, and speed within
-trip-length groups rose 1.7%, all relative to controls. These are associations under the same
+**Secondary outcomes.** Median wait fell 5.2%, median trip duration rose 1.5%, and the speed of
+trips that stay inside their area group rose 1.7%, all relative to controls. These are associations under the same
 failed conditions. The speed change agrees in direction with the MTA's published CBD speed
 change for 2025 (+3.1%), which is a separate source.
 

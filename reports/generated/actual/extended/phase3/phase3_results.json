@@ -1,7 +1,7 @@
 {
   "run": {
     "metropulse": "0.0.1",
-    "commit": "ffe542e52f347f6ea70dbfacf59ba86c6727e80b",
+    "commit": "8b597a23059c5d70dc3f05b6d469914cc48145ae",
     "dirty": true,
     "code_dirty": false,
     "config_sha256": "ab707471cc97",
@@ -21,7 +21,7 @@
     "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
     "python": "3.12.1",
     "platform": "Windows-11-10.0.26300-SP0",
-    "generated_at": "2026-12-12T18:07:10+00:00"
+    "generated_at": "2026-12-15T02:57:40+00:00"
   },
   "period": [
     "2023-01-01",
@@ -424,7 +424,7 @@
   "descriptive": {
     "toll_zone_share_pct": {
       "2023": 36.327584591234306,
-      "2024": 34.624342215347205,
+      "2024": 34.62399451108025,
       "2025": 32.74833832024655
     },
     "mta_speed_change_2025_vs_2024_pct": {
