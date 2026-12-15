@@ -110,6 +110,34 @@ def test_policy_report_matches_phase3_results() -> None:
     assert r["language"]["label"] in text
 
 
+def test_the_2026_extension_in_the_docs_matches_its_results() -> None:
+    import math
+
+    r, main = (
+        json.loads((EXTENDED / d / "phase3_results.json").read_text("utf-8"))
+        for d in ("phase3_2026", "phase3")
+    )
+    docs = [
+        (ROOT / "docs" / f).read_text("utf-8")
+        for f in ("policy_report.md", "policy/interpretation_2026.md")
+    ]
+
+    def pct(c: float) -> str:
+        return f"{100 * (math.exp(c) - 1):+.1f}%".replace("-", MINUS)
+
+    gaps = r["persistence"]
+    values = [pct(r["primary"]["coef"]), pct(r["its"]["coef"])]
+    values += [pct(gaps[k]["coef"]) for k in ("2025", "2026", "change")]
+    values += [pct(gaps["change"][k]) for k in ("ci_low", "ci_high")]
+    values += [pct(r["checks"]["placebo_geography_downtown_brooklyn"]["coef"])]
+    for text in docs:
+        assert [v for v in values if v not in text] == []
+    # The placebo date uses only pre-announcement data, so both studies must agree (amendment 13).
+    name = "placebo_date_2024_01_07"
+    assert r["checks"][name]["coef"] == main["checks"][name]["coef"]
+    assert r["language"]["failed"] == main["language"]["failed"]
+
+
 def test_research_report_phase5_table_matches_summary() -> None:
     root = ROOT / "reports" / "generated" / "synthetic" / "extended" / "phase5"
     ladder = json.loads((root / "phase5_summary.json").read_text("utf-8"))["decision"]

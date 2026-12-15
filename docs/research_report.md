@@ -297,6 +297,10 @@ a difference-in-differences association: parallel trends are rejected, and a pla
 earlier already shows −9.3%. Estimators that use the earlier path find −10% to no change; the
 synthetic control among them fits the toll zone worse than most placebo zones before the charge.
 
+A separate pre-registered extension to October 2026 gives −18.7% with the same three conditions
+failing. The gap widened by 11.5% (95% CI 10.6% to 12.5%) from 2025 to 2026, about as fast as it
+did from 2023 to 2024, before the charge. The longer period does not separate the charge from that trend.
+
 ## Phase 4: prediction intervals and anomalies (ADR-0016)
 
 Twelve monthly folds in 2025, 6,910,062 zone-hour forecasts; eight interval methods against the

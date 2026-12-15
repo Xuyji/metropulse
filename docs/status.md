@@ -39,7 +39,7 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 |---|---|---|
 | DiD with wild cluster bootstrap, event study, placebos, sensitivity, synthetic control, DR-DiD, ITS | Completed | Phase 3: −14.3%, labelled an association (3 of 5 conditions fail) |
 | Reproducible inference (exact medians, order-independent bootstrap) | Completed | ADR-0015 amendments 9–10; rerun in progress |
-| Extension to 2026 | Not built (by design) | Runs only after the holdout |
+| Extension to 2026 | Completed | Separate study to October 2026: −18.7%, same 3 of 5 conditions fail; the gap kept widening (−11.5% from 2025 to 2026) |
 
 ### Operations research (SIMULATED)
 

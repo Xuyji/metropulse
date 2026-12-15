@@ -43,5 +43,5 @@ change for 2025 (+3.1%), which is a separate source.
 would predict, but it was already falling relative to them at a similar rate before the charge.
 These data do not separate the effect of the charge from that existing trend. An upper reading
 is about −14% (pooled pre-period); readings that model the earlier path range from about −10%
-to no change. The 2026 holdout will show whether the 2025 level persists or the decline
-continues, but it cannot resolve the identification problem by itself.
+to no change. The separate 2026 extension (`interpretation_2026.md`) finds that the decline
+continued, which does not resolve the identification problem.

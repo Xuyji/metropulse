@@ -110,7 +110,7 @@ def figures(settings: Settings, study: Study = MAIN) -> dict[str, Path]:
     )
     ax.set_title("Event study: toll-zone vs control, same month of 2024 = 0")
     ax.set_ylabel("Difference (%)")
-    ax.legend(loc="lower left", fontsize=8.5)
+    ax.legend(loc="lower left" if study == MAIN else "lower right", fontsize=8.5)
     paths["event"] = save_figure(
         fig, fig_dir / "event_study.png", source + " 95% intervals clustered by zone."
     )

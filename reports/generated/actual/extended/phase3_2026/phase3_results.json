@@ -1,0 +1,479 @@
+{
+  "run": {
+    "metropulse": "0.0.1",
+    "commit": "c080cea7d7bebe993046134f45bbc4686d512657",
+    "dirty": false,
+    "code_dirty": false,
+    "config_sha256": "ab707471cc97",
+    "seed": 20230101,
+    "profile": "extended",
+    "uv_lock_sha256": "5bff80a53460bc198ee52d1278b804795ac0c8d74d5c45cfdf1743e88303a771",
+    "packages": {
+      "duckdb": "1.5.6",
+      "pyarrow": "26.0.1",
+      "pandas": "2.3.3",
+      "numpy": "2.5.5",
+      "lightgbm": "4.7.0",
+      "statsmodels": "0.15.0",
+      "scipy": "1.18.1",
+      "ortools": "9.15.6755"
+    },
+    "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
+    "python": "3.12.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "generated_at": "2026-12-15T04:07:29+00:00"
+  },
+  "period": [
+    "2023-01-01",
+    "2026-10-31"
+  ],
+  "policy_start": "2025-01-05",
+  "sample": {
+    "treated_zones": 38,
+    "control_zones": 187,
+    "zone_days": 314998,
+    "min_daily_pre": 20
+  },
+  "primary": {
+    "coef": -0.20741224684244325,
+    "se": 0.008346669992146347,
+    "ci_low": -0.2237714194178913,
+    "ci_high": -0.1910530742669952,
+    "p": 2.6052354957517397e-136,
+    "pct": -18.731544572016126,
+    "treated_zones": 38,
+    "control_zones": 187,
+    "obs": 314998,
+    "clusters": [
+      "zone"
+    ],
+    "wild_p": 0.0001
+  },
+  "primary_two_way": {
+    "coef": -0.20741224684244325,
+    "se": 0.009922427032706049,
+    "ci_low": -0.22685984646577373,
+    "ci_high": -0.18796464721911277,
+    "p": 4.988633964327756e-97,
+    "pct": -18.731544572016126,
+    "treated_zones": 38,
+    "control_zones": 187,
+    "obs": 314998,
+    "clusters": [
+      "zone",
+      "date"
+    ]
+  },
+  "parallel_trends": {
+    "wild_bootstrap_p": 0.0001,
+    "analytic": {
+      "chi2": 844.0772852363814,
+      "df": 12,
+      "p_chi2": 5.803496099829982e-173,
+      "F": 70.33977376969845,
+      "p_F": 5.526327610450294e-69
+    },
+    "max_abs_pre": 0.121455080178836
+  },
+  "breakdown_m": 1.5730348535909733,
+  "persistence": {
+    "months": [
+      1,
+      10
+    ],
+    "2023": {
+      "coef": 0.09670049754560661,
+      "se": 0.008103056780002449,
+      "ci_low": 0.08081879809211871,
+      "ci_high": 0.11258219699909451
+    },
+    "2025": {
+      "coef": -0.10195812184776298,
+      "se": 0.005740680295441471,
+      "ci_low": -0.11320964847358703,
+      "ci_high": -0.09070659522193894
+    },
+    "2026": {
+      "coef": -0.22448196049753935,
+      "se": 0.008376801860777432,
+      "ci_low": -0.24090019045029124,
+      "ci_high": -0.20806373054478747
+    },
+    "change": {
+      "coef": -0.1225238386497764,
+      "se": 0.005622221335383674,
+      "ci_low": -0.1335431899802411,
+      "ci_high": -0.1115044873193117
+    }
+  },
+  "synthetic_control": {
+    "rmspe_ratio": 2.6095036523318713,
+    "p_value": 0.1443850267379679,
+    "pre_rmspe": 0.058321196445816494,
+    "post_mean_gap": -0.13182528992390546,
+    "weeks_dropped_incomplete": 0,
+    "donors": 186,
+    "post_mean_gap_pct": -12.350588594336703,
+    "treated_series": "mean weekly trips per toll-zone zone (ADR-0015 amendment 8)"
+  },
+  "synthetic_control_as_registered": {
+    "rmspe_ratio": 0.9625950197369164,
+    "p_value": 0.9518716577540107,
+    "pre_rmspe": 3.1620134619451585,
+    "post_mean_gap": 3.0421925991314525,
+    "weeks_dropped_incomplete": 0,
+    "donors": 186,
+    "post_mean_gap_pct": 1995.1130340883487,
+    "treated_series": "sum over toll-zone zones (as registered)",
+    "note": "outside the donors' convex hull: the pre-period fit failed, so this estimate is not interpretable"
+  },
+  "its": {
+    "coef": -0.005790706412015234,
+    "se": 0.027560894174423763,
+    "ci_low": -0.059809066375605596,
+    "ci_high": 0.04822765355157513,
+    "p": 0.8335850225173721
+  },
+  "dr_did": {
+    "att": -0.11723702078297857,
+    "se": 0.04085433083298623,
+    "ci_low": -0.19731003782811585,
+    "ci_high": -0.03716400373784129,
+    "treated_share_ps_above_trim": 1.0,
+    "treated_share_trimmed": 1.0,
+    "supported": false,
+    "naive_did": -0.22484005297936152,
+    "bootstrap_reps_used": 999,
+    "pct": -11.062563202963524,
+    "zones": 225
+  },
+  "checks": {
+    "anticipation_window_dropped": {
+      "coef": -0.2118393270675417,
+      "se": 0.008510571574687048,
+      "ci_low": -0.22851974084177865,
+      "ci_high": -0.19515891329330473,
+      "p": 9.238983002469528e-137,
+      "pct": -19.090531326069573,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 303298,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "placebo_date_2024_01_07": {
+      "coef": -0.09765717174718054,
+      "se": 0.008039288286629432,
+      "ci_low": -0.11341388725030895,
+      "ci_high": -0.08190045624405214,
+      "p": 5.9154078236292e-34,
+      "pct": -9.304021810062354,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 153673,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "placebo_geography_downtown_brooklyn": {
+      "coef": -0.06195313088519562,
+      "se": 0.007804759984539944,
+      "ci_low": -0.0772501793628733,
+      "ci_high": -0.04665608240751794,
+      "p": 2.0569108416364694e-15,
+      "pct": -6.007306069764434,
+      "treated_zones": 4,
+      "control_zones": 183,
+      "obs": 261798,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.044
+    },
+    "spillover_manhattan_north": {
+      "coef": -0.09318643878869208,
+      "se": 0.011052561458581342,
+      "ci_low": -0.114849061184427,
+      "ci_high": -0.07152381639295716,
+      "p": 3.421165726128059e-17,
+      "pct": -8.89763656810232,
+      "treated_zones": 28,
+      "control_zones": 187,
+      "obs": 300998,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "spillover_airports": {
+      "coef": -0.14330320062226795,
+      "se": 0.052091526278944346,
+      "ci_low": -0.24540071602872066,
+      "ci_high": -0.04120568521581526,
+      "p": 0.005941569124467041,
+      "pct": -13.350869164096139,
+      "treated_zones": 2,
+      "control_zones": 187,
+      "obs": 264598,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.159
+    },
+    "controls_without_river_adjacent": {
+      "coef": -0.2104446543608711,
+      "se": 0.008357611852968648,
+      "ci_low": -0.2268252725894547,
+      "ci_high": -0.19406403613228748,
+      "p": 6.6348569363934905e-140,
+      "pct": -18.977610372816724,
+      "treated_zones": 38,
+      "control_zones": 170,
+      "obs": 291198,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "weekends_only": {
+      "coef": -0.21033321911085034,
+      "se": 0.008553824490091917,
+      "ci_low": -0.2270984070415072,
+      "ci_high": -0.1935680311801935,
+      "p": 1.6410273003934652e-133,
+      "pct": -18.968581119492136,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 90000,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "weekdays_only": {
+      "coef": -0.2065309999406184,
+      "se": 0.008771159268826793,
+      "ci_low": -0.2237221562101836,
+      "ci_high": -0.18933984367105322,
+      "p": 1.3601166583367636e-122,
+      "pct": -18.659895431799576,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 224998,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "overnight_0_5h": {
+      "coef": -0.1813027497779271,
+      "se": 0.014788051911609916,
+      "ci_low": -0.21028679892619123,
+      "ci_high": -0.15231870062966296,
+      "p": 1.4834713164159374e-34,
+      "pct": -16.581722818650956,
+      "treated_zones": 37,
+      "control_zones": 181,
+      "obs": 304652,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "levels": {
+      "coef": -474.07577292151814,
+      "se": 35.2518256370142,
+      "ci_low": -543.1680815593518,
+      "ci_high": -404.98346428368455,
+      "p": 3.151954650530706e-41,
+      "pct": NaN,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 314998,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001,
+      "pct_of_treated_pre_mean": -10.328600564229333
+    },
+    "january_dropped": {
+      "coef": -0.20136845289326824,
+      "se": 0.008304714033101271,
+      "ci_low": -0.21764539330005112,
+      "ci_high": -0.18509151248648537,
+      "p": 7.028193537362838e-130,
+      "pct": -18.238887513591713,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 287098,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "weekly_aggregation": {
+      "coef": -0.2080230968887843,
+      "se": 0.008396420783861143,
+      "ci_low": -0.2244797792241957,
+      "ci_high": -0.19156641455337287,
+      "p": 1.658956876712892e-135,
+      "pct": -18.78117225270169,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 44998,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "volume_weighted": {
+      "coef": -0.18753754758085597,
+      "se": 0.007891381675251954,
+      "ci_low": -0.20300437145260916,
+      "ci_high": -0.17207072370910279,
+      "p": 7.715173293886848e-125,
+      "pct": -17.100200927306254,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 314998,
+      "clusters": [
+        "zone"
+      ]
+    },
+    "controls_without_bronx": {
+      "coef": -0.20714477705128195,
+      "se": 0.008737606022687123,
+      "ci_low": -0.22427017016684897,
+      "ci_high": -0.19001938393571494,
+      "p": 3.0340657866867977e-124,
+      "pct": -18.70980480797933,
+      "treated_zones": 38,
+      "control_zones": 145,
+      "obs": 256198,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "controls_without_brooklyn": {
+      "coef": -0.22269200265838704,
+      "se": 0.008200734608361505,
+      "ci_low": -0.23876514713754676,
+      "ci_high": -0.20661885817922732,
+      "p": 2.2024544838528427e-162,
+      "pct": -19.963867950458912,
+      "treated_zones": 38,
+      "control_zones": 126,
+      "obs": 229598,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "controls_without_queens": {
+      "coef": -0.195146993422226,
+      "se": 0.00874034204614034,
+      "ci_low": -0.21227774904522217,
+      "ci_high": -0.17801623779922982,
+      "p": 2.0133261760472606e-110,
+      "pct": -17.728628433720953,
+      "treated_zones": 38,
+      "control_zones": 121,
+      "obs": 222600,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    },
+    "controls_without_staten_island": {
+      "coef": -0.205031749481761,
+      "se": 0.008433332672318737,
+      "ci_low": -0.22156077778915065,
+      "ci_high": -0.18850272117437136,
+      "p": 1.4612771134353707e-130,
+      "pct": -18.537854780810953,
+      "treated_zones": 38,
+      "control_zones": 169,
+      "obs": 289798,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.001
+    }
+  },
+  "secondary": {
+    "wait_minutes_median": {
+      "coef": -0.06933525348809008,
+      "se": 0.0031038788840900247,
+      "ci_low": -0.0754187443132809,
+      "ci_high": -0.06325176266289927,
+      "p": 1.5704217671802804e-110,
+      "pct": -6.698616850210269,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 314998,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.0001
+    },
+    "duration_median": {
+      "coef": 0.039746122204035915,
+      "se": 0.0030624387977734686,
+      "ci_low": 0.033743852455541776,
+      "ci_high": 0.045748391952530054,
+      "p": 1.6184295920555278e-38,
+      "pct": 4.054656898635738,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 314998,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.0001
+    },
+    "speed_within_group": {
+      "coef": 0.004130566579357658,
+      "se": 0.0018816179045665997,
+      "ci_low": 0.00044266325374139794,
+      "ci_high": 0.007818469904973917,
+      "p": 0.028147769874535985,
+      "pct": 0.41391091272955416,
+      "treated_zones": 38,
+      "control_zones": 187,
+      "obs": 314925,
+      "clusters": [
+        "zone"
+      ],
+      "wild_p": 0.0347
+    }
+  },
+  "descriptive": {
+    "toll_zone_share_pct": {
+      "2023": 36.51103227903801,
+      "2024": 34.81232934887093,
+      "2025": 32.99838982820623,
+      "2026": 30.84994571307972
+    },
+    "mta_speed_change_2026_vs_2024_pct": {},
+    "mta_speed_months_compared": []
+  },
+  "language": {
+    "conditions": {
+      "parallel_trends_not_rejected": false,
+      "anticipation_clean": true,
+      "placebo_date_clean": false,
+      "placebo_geography_clean": false,
+      "weekend_sign_agrees": true
+    },
+    "label": "difference-in-differences association",
+    "failed": [
+      "parallel_trends_not_rejected",
+      "placebo_date_clean",
+      "placebo_geography_clean"
+    ]
+  }
+}

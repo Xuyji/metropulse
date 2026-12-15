@@ -42,6 +42,8 @@ adopted.
 | No spillover into controls | Controls are outer-borough trips that never enter the zone | Partly: Manhattan north shows a spillover; controls exclude trips into the zone |
 | Enough clusters for inference | 38 treated and 187 control zones, wild cluster bootstrap | Holds for the headline; placebos with 2–4 treated zones have unreliable bootstrap p-values |
 
+The same three conditions fail in the 2026 extension (Downtown Brooklyn: −6.0%).
+
 Because three of five conditions fail, the result is reported as a difference-in-differences
 association, not a causal effect. The synthetic control, which models the earlier path, cannot
 be told apart from placebo zones. Details: [policy_report.md](policy_report.md).

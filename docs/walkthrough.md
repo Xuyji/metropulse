@@ -32,7 +32,8 @@ unseen test:
 **The policy question.** After Manhattan's congestion charge started in January 2025, ride-hail
 pickups in the zone fell 14.3% relative to the outer boroughs. But a fake start date a year
 earlier shows a 9.3% drop, and the pre-trends test fails. So the honest label is an association:
-these data can't separate the charge from a decline that was already happening.
+these data can't separate the charge from a decline that was already happening. Ten more months,
+to October 2026, show the gap still widening at about the same pace.
 
 **The decision layer.** There is no data on vehicle supply, so positioning can only be
 simulated, and it is labelled that way everywhere. Forecast-driven plans served 1.2 to 1.7

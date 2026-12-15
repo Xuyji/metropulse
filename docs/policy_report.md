@@ -2,7 +2,7 @@
 
 *A policy research report. Pre-registered plan: [ADR-0015](adr/0015-phase3-congestion-pricing-causal-protocol.md).
 Every number is from `reports/generated/actual/extended/phase3/phase3_results.json` (run at
-`ffe542e`, code committed); the generated technical report with figures is
+`8b597a2`, code committed), except the 2026 extension's, which are from `phase3_2026/`; the generated technical report with figures is
 `reports/generated/actual/extended/phase3/phase3_report.md`. Formulas: [math.md](math.md) §3.*
 
 ## Summary
@@ -13,6 +13,9 @@ relative to 187 outer-borough zones. The pre-registered rule for causal language
 of five conditions, so this is reported as a **difference-in-differences association, not an
 effect of the charge**: the toll zone was already losing share at a similar rate before the
 charge, and estimators that model that earlier path find between about −10% and no change.
+
+A pre-registered extension to October 2026 finds the gap still widening, at a pace similar to the
+one before the charge ([below](#the-2026-extension)).
 
 ## Question and design
 
@@ -87,11 +90,30 @@ separate the effect of the charge from that trend.** An upper reading is about �
 that model the earlier path range from about −10% to no change. The full interpretation, written
 after the results, is [policy/interpretation.md](policy/interpretation.md).
 
+## The 2026 extension
+
+A separate, pre-registered study (ADR-0015 amendment 13) with the same design and ten more months,
+to 31 October 2026. It does not replace the results above.
+
+| Quantity | 2025 study | Extension |
+|---|---|---|
+| Primary DiD | −14.3% (−15.6% to −13.0%) | −18.7% (−20.1% to −17.4%) |
+| Placebo date (fake start 2024-01-07) | −9.3% | −9.3% (same data, reproduced exactly) |
+| Placebo area (Downtown Brooklyn) | −3.7%, p = 0.046 | −6.0%, p = 0.044 |
+| Synthetic control | −9.6%, placebo p = 0.25 | −12.4%, placebo p = 0.14 |
+| Interrupted time series, level | +0.6% | −0.6% (−5.8% to +4.9%) |
+| Causal-language conditions failed | 3 of 5 | The same 3 of 5 |
+
+**The decline continued.** Against the same January-to-October months of 2024, the gap was +10.2% in
+2023, −9.7% in 2025 and −20.1% in 2026; the change from 2025 to 2026 is −11.5% (−12.5% to −10.6%).
+The zone lost about as much ground from 2023 to 2024, before the charge, as in either later year.
+The larger headline is therefore not stronger evidence for the charge. An effect that builds over
+time cannot be ruled out. Full interpretation:
+[policy/interpretation_2026.md](policy/interpretation_2026.md); generated report:
+`reports/generated/actual/extended/phase3_2026/phase3_report.md`.
+
 ## What would change the conclusion
 
-- **The 2026 extension** (pre-registered, runs after the forecasting holdout) shows whether the
-  2025 level persists or the decline continues. It cannot resolve the identification problem by
-  itself.
 - **A design with a credible counterfactual trend,** for example a comparison group whose
   pre-2025 path matches the zone's, or data on the decisions of riders and drivers (not public).
 
@@ -102,7 +124,7 @@ after the results, is [policy/interpretation.md](policy/interpretation.md).
 - **Two companies;** taxis, transit and walking are not in the data.
 - **Concurrent changes in 2025** (return to office, fares, the companies' own pricing) are not
   observed and may differ between the zone and the outer boroughs.
-- **Twelve post-policy months.**
+- **Twelve post-policy months** in the main study, twenty-two in the extension.
 - **Two post-result corrections,** both disclosed in ADR-0015: the synthetic control's treated
   series (amendment 8) and the reproducibility of medians and bootstrap draws (amendments 9–10).
   Neither changes the verdict.
