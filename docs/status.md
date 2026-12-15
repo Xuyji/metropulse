@@ -46,7 +46,7 @@ run or part of the scope is missing), **failed** (tried; did not work, kept and 
 | Capability | Status | Evidence |
 |---|---|---|
 | Single-period LPs, scenario LP, oracle, sensitivity (original study) | Completed | 7 windows, 91 days |
-| Rolling-horizon, two-stage stochastic, CVaR, minimax (Phase 5) | Completed | 82/82 tasks, 86 days; multi-period LP adopted (−37,034/day vs single-period, p 0.0008); stochastic, CVaR and robust planners did not help |
+| Rolling-horizon, two-stage stochastic, CVaR, minimax (Phase 5) | Completed | 82/82 tasks, 86 days; multi-period LP adopted (−37,034/day vs single-period, p 0.0002); stochastic, CVaR and robust planners did not help |
 | 2026 policy replay | Completed | 5 windows, 70 days; adopted planner 9.7% cheaper than static, Holm p 0.0078 after correction |
 
 ### ML reliability

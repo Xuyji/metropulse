@@ -326,24 +326,29 @@ static residual band (`phase4/overall.csv`):
 > SIMULATED: assumed fleet, costs and capacities replayed on historical completed-trip demand.
 > Differences are model what-ifs, not observed business impact.
 
-Eleven planners on 86 days in seven 2025 windows (82 simulation tasks, commit `9b71618`, clean
-tree). The decision rule was fixed in advance: adopt the cheapest planner whose paired daily
+Eleven planners on 86 days in seven 2025 windows (82 simulation tasks). The decision rule was fixed in advance: adopt the cheapest planner whose paired daily
 cost against `lgb_point` has a 95% interval below zero and p ≤ 0.05/9 (Bonferroni over nine
 candidates). Intervals: cluster bootstrap over 13 window-weeks. p-values: cluster sign-flip test,
 exact over all 2^13 = 8,192 sign patterns, so the smallest attainable p is 2/8,192 ≈ 0.00024.
 
+The p-values were first published from a random draw of sign patterns (0.0001 to 0.0008). They were
+replaced by exact ones after a code review. All 82 simulations were rerun on the corrected code and
+reproduced the first run exactly, apart from solver timings; costs, intervals and the adopted
+planner did not change. Phase 9 ran on the planner choice frozen from the first version, so the
+hash in its freeze record matches `phase5_summary.json` at commit `4be042c` (with Windows line endings), not the current file.
+
 | Planner | Mean daily cost | Unmet rate | Paired cost vs `lgb_point` [95% CI] | p |
 |---|---|---|---|---|
 | Hindsight, multi-period (benchmark, knows demand) | 1,645,356 | 0.225 | not a policy | |
-| **`lgb_point_mp` (adopted)** | **1,744,079** | **0.241** | **−37,034 [−43,051, −32,670]** | **0.0008** |
+| **`lgb_point_mp` (adopted)** | **1,744,079** | **0.241** | **−37,034 [−43,051, −32,670]** | **0.0002** |
 | `lgb_stochastic` | 1,780,918 | 0.249 | −194 [−5,068, 5,573] | 0.948 |
 | `lgb_point` (reference) | 1,781,112 | 0.248 | 0 | |
-| `lgb_cvar` | 1,804,029 | 0.251 | +22,917 [13,967, 33,057] | 0.0008 |
-| `median_4wk` | 1,835,242 | 0.257 | +54,130 [25,005, 93,915] | 0.0008 |
-| `lgb_robust_box` | 1,849,062 | 0.260 | +67,949 [60,966, 75,417] | 0.0001 |
-| `seasonal_naive` | 1,864,979 | 0.261 | +83,867 [52,270, 121,259] | 0.0008 |
-| `lgb_robust_minimax` | 1,869,698 | 0.258 | +88,586 [69,681, 110,050] | 0.0008 |
-| `static_historical` | 1,943,024 | 0.268 | +161,911 [152,713, 172,759] | 0.0008 |
+| `lgb_cvar` | 1,804,029 | 0.251 | +22,917 [13,967, 33,057] | 0.0002 |
+| `median_4wk` | 1,835,242 | 0.257 | +54,130 [25,005, 93,915] | 0.0002 |
+| `lgb_robust_box` | 1,849,062 | 0.260 | +67,949 [60,966, 75,417] | 0.0002 |
+| `seasonal_naive` | 1,864,979 | 0.261 | +83,867 [52,270, 121,259] | 0.0002 |
+| `lgb_robust_minimax` | 1,869,698 | 0.258 | +88,586 [69,681, 110,050] | 0.0002 |
+| `static_historical` | 1,943,024 | 0.268 | +161,911 [152,713, 172,759] | 0.0002 |
 
 - **Adopted:** the rolling multi-period LP on LightGBM point forecasts, 2.1% cheaper per day
   than the single-period LP on the same forecasts and 10.2% cheaper than static allocation. It
@@ -351,7 +356,8 @@ exact over all 2^13 = 8,192 sign patterns, so the smallest attainable p is 2/8,1
 - **Negative results.** The two-stage stochastic LP was no better than the point LP (H3,
   p 0.95). CVaR, box-robust and minimax planners all cost more: under these assumed costs,
   insuring against forecast error paid less than it cost. The stochastic multi-period LP ran
-  only on 21 stress days because of its runtime (23 s mean per planned hour). H7, its comparison
+  only on 21 stress days because of its runtime (14 and 23 s mean per planned hour in two
+  runs on a PC that was also doing other work). H7, its comparison
   with the stochastic LP, **could not be tested as designed**: 21 days form 3 clusters, so the
   smallest attainable p is 2/8 = 0.25. Its estimate (−25,407 per day) favours the multi-period
   version, but the evidence is uninformative, not negative.
