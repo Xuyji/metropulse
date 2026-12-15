@@ -10,63 +10,63 @@
         "diff": 22916.9458,
         "ci_low": 13967.4831,
         "ci_high": 33056.7668,
-        "p": 0.0008,
+        "p": 0.0002,
         "days": 86
       },
       "lgb_point_mp": {
         "diff": -37033.5707,
         "ci_low": -43051.2062,
         "ci_high": -32670.3258,
-        "p": 0.0008,
+        "p": 0.0002,
         "days": 86
       },
       "lgb_robust_box": {
         "diff": 67949.4511,
         "ci_low": 60965.8376,
         "ci_high": 75416.6317,
-        "p": 0.0001,
+        "p": 0.0002,
         "days": 86
       },
       "lgb_robust_minimax": {
         "diff": 88586.1271,
         "ci_low": 69681.4381,
         "ci_high": 110049.8718,
-        "p": 0.0008,
+        "p": 0.0002,
         "days": 86
       },
       "lgb_stochastic": {
         "diff": -194.4716,
         "ci_low": -5068.2333,
         "ci_high": 5572.9774,
-        "p": 0.9478,
+        "p": 0.9468,
         "days": 86
       },
       "lgb_stochastic_mp": {
         "diff": -16906.6762,
         "ci_low": -29619.5291,
         "ci_high": -2641.2001,
-        "p": 0.2481,
+        "p": 0.25,
         "days": 21
       },
       "median_4wk": {
         "diff": 54129.571,
         "ci_low": 25005.0342,
         "ci_high": 93915.4199,
-        "p": 0.0008,
+        "p": 0.0002,
         "days": 86
       },
       "seasonal_naive": {
         "diff": 83867.0131,
         "ci_low": 52269.5873,
         "ci_high": 121259.0955,
-        "p": 0.0008,
+        "p": 0.0002,
         "days": 86
       },
       "static_historical": {
         "diff": 161911.4814,
         "ci_low": 152713.0373,
         "ci_high": 172759.0554,
-        "p": 0.0008,
+        "p": 0.0002,
         "days": 86
       }
     },
@@ -82,7 +82,7 @@
   },
   "run": {
     "metropulse": "0.0.1",
-    "commit": "9b71618e8fe70490af17db5c65f9b9b91ceba595",
+    "commit": "52675c74500a8290d770e609cb0767863414d9dd",
     "dirty": false,
     "code_dirty": false,
     "config_sha256": "ab707471cc97",
@@ -102,6 +102,6 @@
     "bronze_manifest_sha256": "0ab092896a3e328ba69df52ac0bd3e44a72641cd9b03739730a60d95df3bfc2a",
     "python": "3.12.1",
     "platform": "Windows-11-10.0.26300-SP0",
-    "generated_at": "2026-12-13T01:13:55+00:00"
+    "generated_at": "2026-12-15T05:43:06+00:00"
   }
 }

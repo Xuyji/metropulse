@@ -7,46 +7,49 @@
 Means over every base day. Daily solve seconds are per planned hour, LP build included.
 | policy | days | total_cost | unmet_rate | repositioning_cost | utilization | borough_disparity | low_volume_service_rate | min_service_violations | capacity_violations | non_optimal_solves | forecast_mae | solve_seconds_mean | solve_seconds_max |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| oracle_hindsight_mp | 86 | 1,645,356 | 0.225 | 112,375 | 0.753 | 0.162 | 0.82 | 0.256 | 0 | 0 | 0 | 1.42 | 2.7 |
-| oracle_hindsight | 86 | 1,679,811 | 0.232 | 104,489 | 0.747 | 0.201 | 0.81 | 0.244 | 0 | 0 | 0 | 0.0789 | 0.109 |
-| lgb_point_mp | 86 | 1,744,079 | 0.241 | 112,047 | 0.738 | 0.155 | 0.738 | 0.256 | 0 | 0 | 10.8 | 1.43 | 2.66 |
-| lgb_stochastic | 86 | 1,780,918 | 0.249 | 97,553 | 0.731 | 0.2 | 0.678 | 0.267 | 0 | 0 | 14.5 | 0.259 | 0.38 |
-| lgb_point | 86 | 1,781,112 | 0.248 | 101,101 | 0.731 | 0.195 | 0.722 | 0.267 | 0 | 0 | 10.8 | 0.0795 | 0.111 |
-| lgb_cvar | 86 | 1,804,029 | 0.251 | 109,422 | 0.729 | 0.2 | 0.678 | 0.267 | 0 | 0 | 14.5 | 0.609 | 0.961 |
-| median_4wk | 86 | 1,835,242 | 0.257 | 100,336 | 0.724 | 0.198 | 0.697 | 0.267 | 0 | 0 | 17.8 | 0.0782 | 0.105 |
-| lgb_robust_box | 86 | 1,849,062 | 0.26 | 91,528 | 0.72 | 0.199 | 0.79 | 0.244 | 0 | 0 | 20.4 | 0.0816 | 0.112 |
-| seasonal_naive | 86 | 1,864,979 | 0.261 | 106,264 | 0.72 | 0.191 | 0.693 | 0.256 | 0 | 0 | 21.3 | 0.0784 | 0.108 |
-| lgb_robust_minimax | 86 | 1,869,698 | 0.258 | 130,894 | 0.723 | 0.193 | 0.686 | 0.267 | 0 | 0 | 14.5 | 0.537 | 0.815 |
-| static_historical | 86 | 1,943,024 | 0.268 | 134,419 | 0.712 | 0.159 | 0.649 | 60.5 | 0 | 0 | nan | 0.079 | 0.147 |
+| oracle_hindsight_mp | 86 | 1,645,356 | 0.225 | 112,375 | 0.753 | 0.162 | 0.82 | 0.256 | 0 | 0 | 0 | 1.61 | 3.12 |
+| oracle_hindsight | 86 | 1,679,811 | 0.232 | 104,489 | 0.747 | 0.201 | 0.81 | 0.244 | 0 | 0 | 0 | 0.0955 | 0.144 |
+| lgb_point_mp | 86 | 1,744,079 | 0.241 | 112,047 | 0.738 | 0.155 | 0.738 | 0.256 | 0 | 0 | 10.8 | 1.59 | 3.03 |
+| lgb_stochastic | 86 | 1,780,918 | 0.249 | 97,553 | 0.731 | 0.2 | 0.678 | 0.267 | 0 | 0 | 14.5 | 0.302 | 0.461 |
+| lgb_point | 86 | 1,781,112 | 0.248 | 101,101 | 0.731 | 0.195 | 0.722 | 0.267 | 0 | 0 | 10.8 | 0.0917 | 0.133 |
+| lgb_cvar | 86 | 1,804,029 | 0.251 | 109,422 | 0.729 | 0.2 | 0.678 | 0.267 | 0 | 0 | 14.5 | 0.706 | 1.18 |
+| median_4wk | 86 | 1,835,242 | 0.257 | 100,336 | 0.724 | 0.198 | 0.697 | 0.267 | 0 | 0 | 17.8 | 0.0917 | 0.133 |
+| lgb_robust_box | 86 | 1,849,062 | 0.26 | 91,528 | 0.72 | 0.199 | 0.79 | 0.244 | 0 | 0 | 20.4 | 0.0926 | 0.136 |
+| seasonal_naive | 86 | 1,864,979 | 0.261 | 106,264 | 0.72 | 0.191 | 0.693 | 0.256 | 0 | 0 | 21.3 | 0.0917 | 0.13 |
+| lgb_robust_minimax | 86 | 1,869,698 | 0.258 | 130,894 | 0.723 | 0.193 | 0.686 | 0.267 | 0 | 0 | 14.5 | 0.613 | 0.984 |
+| static_historical | 86 | 1,943,024 | 0.268 | 134,419 | 0.712 | 0.159 | 0.649 | 60.5 | 0 | 0 | nan | 0.0901 | 0.176 |
 
 ## Stress days: every policy on the same 21 days
 Simulated only on these days: lgb_stochastic_mp (ADR-0017 amendment 1). Compare
 it with this table, never with the base table above.
 | policy | days | total_cost | unmet_rate | repositioning_cost | utilization | borough_disparity | low_volume_service_rate | min_service_violations | capacity_violations | non_optimal_solves | forecast_mae | solve_seconds_mean | solve_seconds_max |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| oracle_hindsight_mp | 21 | 1,321,531 | 0.185 | 119,835 | 0.743 | 0.152 | 0.843 | 0.19 | 0 | 0 | 0 | 1.24 | 2.49 |
-| oracle_hindsight | 21 | 1,366,094 | 0.193 | 110,945 | 0.735 | 0.204 | 0.833 | 0.19 | 0 | 0 | 0 | 0.0753 | 0.0988 |
-| lgb_point_mp | 21 | 1,438,569 | 0.204 | 116,867 | 0.725 | 0.145 | 0.755 | 0.19 | 0 | 0 | 11.2 | 1.25 | 2.4 |
-| lgb_stochastic_mp | 21 | 1,467,244 | 0.203 | 156,663 | 0.727 | 0.141 | 0.715 | 0.19 | 0 | 0 | 16.5 | 22.9 | 46 |
-| lgb_point | 21 | 1,484,151 | 0.214 | 105,901 | 0.717 | 0.198 | 0.734 | 0.238 | 0 | 0 | 11.2 | 0.0749 | 0.109 |
-| lgb_stochastic | 21 | 1,492,651 | 0.216 | 101,759 | 0.715 | 0.208 | 0.69 | 0.238 | 0 | 0 | 16 | 0.244 | 0.364 |
-| lgb_cvar | 21 | 1,525,166 | 0.218 | 120,282 | 0.713 | 0.204 | 0.688 | 0.238 | 0 | 0 | 16 | 0.571 | 0.908 |
-| lgb_robust_box | 21 | 1,567,609 | 0.229 | 94,426 | 0.703 | 0.201 | 0.807 | 0.19 | 0 | 0 | 22.2 | 0.0782 | 0.106 |
-| median_4wk | 21 | 1,582,422 | 0.232 | 98,961 | 0.702 | 0.207 | 0.705 | 0.238 | 0 | 0 | 22.9 | 0.0753 | 0.0983 |
-| lgb_robust_minimax | 21 | 1,607,620 | 0.226 | 151,398 | 0.705 | 0.193 | 0.696 | 0.238 | 0 | 0 | 16 | 0.506 | 0.727 |
-| seasonal_naive | 21 | 1,645,523 | 0.24 | 107,017 | 0.694 | 0.195 | 0.7 | 0.19 | 0 | 0 | 31.3 | 0.0739 | 0.0975 |
-| static_historical | 21 | 1,645,797 | 0.236 | 130,550 | 0.697 | 0.178 | 0.664 | 56.1 | 0 | 0 | nan | 0.076 | 0.143 |
+| oracle_hindsight_mp | 21 | 1,321,531 | 0.185 | 119,835 | 0.743 | 0.152 | 0.843 | 0.19 | 0 | 0 | 0 | 1.33 | 2.67 |
+| oracle_hindsight | 21 | 1,366,094 | 0.193 | 110,945 | 0.735 | 0.204 | 0.833 | 0.19 | 0 | 0 | 0 | 0.0892 | 0.127 |
+| lgb_point_mp | 21 | 1,438,569 | 0.204 | 116,867 | 0.725 | 0.145 | 0.755 | 0.19 | 0 | 0 | 11.2 | 1.34 | 2.65 |
+| lgb_stochastic_mp | 21 | 1,467,244 | 0.203 | 156,663 | 0.727 | 0.141 | 0.715 | 0.19 | 0 | 0 | 16.5 | 14.3 | 27.4 |
+| lgb_point | 21 | 1,484,151 | 0.214 | 105,901 | 0.717 | 0.198 | 0.734 | 0.238 | 0 | 0 | 11.2 | 0.0913 | 0.127 |
+| lgb_stochastic | 21 | 1,492,651 | 0.216 | 101,759 | 0.715 | 0.208 | 0.69 | 0.238 | 0 | 0 | 16 | 0.301 | 0.484 |
+| lgb_cvar | 21 | 1,525,166 | 0.218 | 120,282 | 0.713 | 0.204 | 0.688 | 0.238 | 0 | 0 | 16 | 0.663 | 1.16 |
+| lgb_robust_box | 21 | 1,567,609 | 0.229 | 94,426 | 0.703 | 0.201 | 0.807 | 0.19 | 0 | 0 | 22.2 | 0.0977 | 0.143 |
+| median_4wk | 21 | 1,582,422 | 0.232 | 98,961 | 0.702 | 0.207 | 0.705 | 0.238 | 0 | 0 | 22.9 | 0.0949 | 0.13 |
+| lgb_robust_minimax | 21 | 1,607,620 | 0.226 | 151,398 | 0.705 | 0.193 | 0.696 | 0.238 | 0 | 0 | 16 | 0.603 | 1.01 |
+| seasonal_naive | 21 | 1,645,523 | 0.24 | 107,017 | 0.694 | 0.195 | 0.7 | 0.19 | 0 | 0 | 31.3 | 0.0933 | 0.128 |
+| static_historical | 21 | 1,645,797 | 0.236 | 130,550 | 0.697 | 0.178 | 0.664 | 56.1 | 0 | 0 | nan | 0.0937 | 0.18 |
 
 ## Pre-registered hypotheses (daily total cost, a - b; Holm over H1-H7)
-| id | a | b | diff | ci_low | ci_high | p | p_holm | days | clusters |
-|---|---|---|---|---|---|---|---|---|---|
-| H1 | lgb_point | median_4wk | -54,130 | -93,915 | -25,005 | 0.0008 | 0.0048 | 86 | 13 |
-| H2 | seasonal_naive | median_4wk | 29,737 | 14,966 | 47,524 | 0.0027 | 0.0081 | 86 | 13 |
-| H3 | lgb_stochastic | lgb_point | -194 | -5.07e+03 | 5.57e+03 | 0.948 | 0.948 | 86 | 13 |
-| H4 | lgb_robust_box | lgb_point | 67,949 | 60,966 | 75,417 | 0.0001 | 0.0007 | 86 | 13 |
-| H5 | lgb_cvar | lgb_stochastic | 23,111 | 18,740 | 27,836 | 0.0008 | 0.0048 | 86 | 13 |
-| H6 | lgb_point_mp | lgb_point | -37,034 | -43,051 | -32,670 | 0.0008 | 0.0048 | 86 | 13 |
-| H7 | lgb_stochastic_mp | lgb_stochastic | -25,407 | -48,314 | -11,973 | 0.248 | 0.496 | 21 | 3 |
+Cluster sign-flip p-values, exact when every sign pattern can be enumerated. `p_floor` = 2/2^clusters
+is the smallest p the test can give: a hypothesis whose floor exceeds its level cannot be rejected
+whatever the data show.
+| id | a | b | diff | ci_low | ci_high | p | p_floor | p_holm | days | clusters |
+|---|---|---|---|---|---|---|---|---|---|---|
+| H1 | lgb_point | median_4wk | -54,130 | -93,915 | -25,005 | 0.000244 | 0.000244 | 0.00171 | 86 | 13 |
+| H2 | seasonal_naive | median_4wk | 29,737 | 14,966 | 47,524 | 0.00171 | 0.000244 | 0.00513 | 86 | 13 |
+| H3 | lgb_stochastic | lgb_point | -194 | -5.07e+03 | 5.57e+03 | 0.947 | 0.000244 | 0.947 | 86 | 13 |
+| H4 | lgb_robust_box | lgb_point | 67,949 | 60,966 | 75,417 | 0.000244 | 0.000244 | 0.00171 | 86 | 13 |
+| H5 | lgb_cvar | lgb_stochastic | 23,111 | 18,740 | 27,836 | 0.000244 | 0.000244 | 0.00171 | 86 | 13 |
+| H6 | lgb_point_mp | lgb_point | -37,034 | -43,051 | -32,670 | 0.000244 | 0.000244 | 0.00171 | 86 | 13 |
+| H7 | lgb_stochastic_mp | lgb_stochastic | -25,407 | -48,314 | -11,973 | 0.25 | 0.25 | 0.5 | 21 | 3 |
 
 ## Does forecast accuracy carry over to operations?
 | label | forecast_mae | total_cost | unmet_rate | cost_diff_vs_lgb_point | ci_low | ci_high |
@@ -68,137 +71,137 @@ the lower simulated cost on 90%.
 
 | policy | metric | diff | ci_low | ci_high | p | days |
 |---|---|---|---|---|---|---|
-| lgb_cvar | total_cost | 22,917 | 13,967 | 33,057 | 0.0008 | 86 |
-| lgb_cvar | unmet_rate | 0.00235 | 0.00139 | 0.00346 | 0.0011 | 86 |
-| lgb_cvar | repositioning_cost | 8.32e+03 | 5.04e+03 | 12,107 | 0.0008 | 86 |
-| lgb_cvar | utilization | -0.00214 | -0.00309 | -0.00129 | 0.0011 | 86 |
-| lgb_cvar | borough_disparity | 0.00438 | 0.000998 | 0.00847 | 0.0381 | 86 |
-| lgb_cvar | low_volume_service_rate | -0.0438 | -0.0481 | -0.0397 | 0.0008 | 86 |
+| lgb_cvar | total_cost | 22,917 | 13,967 | 33,057 | 0.000244 | 86 |
+| lgb_cvar | unmet_rate | 0.00235 | 0.00139 | 0.00346 | 0.000488 | 86 |
+| lgb_cvar | repositioning_cost | 8.32e+03 | 5.04e+03 | 12,107 | 0.000244 | 86 |
+| lgb_cvar | utilization | -0.00214 | -0.00309 | -0.00129 | 0.000488 | 86 |
+| lgb_cvar | borough_disparity | 0.00438 | 0.000998 | 0.00847 | 0.0366 | 86 |
+| lgb_cvar | low_volume_service_rate | -0.0438 | -0.0481 | -0.0397 | 0.000244 | 86 |
 | lgb_cvar | min_service_violations | 0 | 0 | 0 | 1 | 86 |
 | lgb_cvar | capacity_violations | 0 | 0 | 0 | 1 | 86 |
 | lgb_cvar | non_optimal_solves | 0 | 0 | 0 | 1 | 86 |
-| lgb_cvar | forecast_mae | 3.71 | 2.41 | 5.17 | 0.0008 | 86 |
-| lgb_cvar | solve_seconds_mean | 0.529 | 0.485 | 0.592 | 0.0008 | 86 |
-| lgb_cvar | solve_seconds_max | 0.851 | 0.759 | 0.98 | 0.0008 | 86 |
-| lgb_point_mp | total_cost | -37,034 | -43,051 | -32,670 | 0.0008 | 86 |
-| lgb_point_mp | unmet_rate | -0.00743 | -0.00879 | -0.00653 | 0.0008 | 86 |
-| lgb_point_mp | repositioning_cost | 10,946 | 10,045 | 12,040 | 0.0008 | 86 |
-| lgb_point_mp | utilization | 0.0071 | 0.0065 | 0.00791 | 0.0008 | 86 |
-| lgb_point_mp | borough_disparity | -0.0399 | -0.0502 | -0.0324 | 0.0008 | 86 |
-| lgb_point_mp | low_volume_service_rate | 0.0162 | 0.013 | 0.0204 | 0.0008 | 86 |
+| lgb_cvar | forecast_mae | 3.71 | 2.41 | 5.17 | 0.000244 | 86 |
+| lgb_cvar | solve_seconds_mean | 0.614 | 0.51 | 0.74 | 0.000244 | 86 |
+| lgb_cvar | solve_seconds_max | 1.05 | 0.893 | 1.23 | 0.000244 | 86 |
+| lgb_point_mp | total_cost | -37,034 | -43,051 | -32,670 | 0.000244 | 86 |
+| lgb_point_mp | unmet_rate | -0.00743 | -0.00879 | -0.00653 | 0.000244 | 86 |
+| lgb_point_mp | repositioning_cost | 10,946 | 10,045 | 12,040 | 0.000244 | 86 |
+| lgb_point_mp | utilization | 0.0071 | 0.0065 | 0.00791 | 0.000244 | 86 |
+| lgb_point_mp | borough_disparity | -0.0399 | -0.0502 | -0.0324 | 0.000244 | 86 |
+| lgb_point_mp | low_volume_service_rate | 0.0162 | 0.013 | 0.0204 | 0.000244 | 86 |
 | lgb_point_mp | min_service_violations | -0.0116 | -0.037 | 0 | 1 | 86 |
 | lgb_point_mp | capacity_violations | 0 | 0 | 0 | 1 | 86 |
 | lgb_point_mp | non_optimal_solves | 0 | 0 | 0 | 1 | 86 |
 | lgb_point_mp | forecast_mae | 0 | 0 | 0 | 1 | 86 |
-| lgb_point_mp | solve_seconds_mean | 1.35 | 1.22 | 1.52 | 0.0008 | 86 |
-| lgb_point_mp | solve_seconds_max | 2.55 | 2.34 | 2.85 | 0.0008 | 86 |
-| lgb_robust_box | total_cost | 67,949 | 60,966 | 75,417 | 0.0001 | 86 |
-| lgb_robust_box | unmet_rate | 0.0121 | 0.0107 | 0.0137 | 0.0008 | 86 |
-| lgb_robust_box | repositioning_cost | -9.57e+03 | -11,010 | -8.3e+03 | 0.0008 | 86 |
-| lgb_robust_box | utilization | -0.0115 | -0.0126 | -0.0104 | 0.0008 | 86 |
-| lgb_robust_box | borough_disparity | 0.00345 | -0.00192 | 0.00849 | 0.245 | 86 |
-| lgb_robust_box | low_volume_service_rate | 0.0686 | 0.0625 | 0.0751 | 0.0008 | 86 |
-| lgb_robust_box | min_service_violations | -0.0233 | -0.0549 | 0 | 0.504 | 86 |
+| lgb_point_mp | solve_seconds_mean | 1.49 | 1.27 | 1.78 | 0.000244 | 86 |
+| lgb_point_mp | solve_seconds_max | 2.89 | 2.42 | 3.5 | 0.000244 | 86 |
+| lgb_robust_box | total_cost | 67,949 | 60,966 | 75,417 | 0.000244 | 86 |
+| lgb_robust_box | unmet_rate | 0.0121 | 0.0107 | 0.0137 | 0.000244 | 86 |
+| lgb_robust_box | repositioning_cost | -9.57e+03 | -11,010 | -8.3e+03 | 0.000244 | 86 |
+| lgb_robust_box | utilization | -0.0115 | -0.0126 | -0.0104 | 0.000244 | 86 |
+| lgb_robust_box | borough_disparity | 0.00345 | -0.00192 | 0.00849 | 0.238 | 86 |
+| lgb_robust_box | low_volume_service_rate | 0.0686 | 0.0625 | 0.0751 | 0.000244 | 86 |
+| lgb_robust_box | min_service_violations | -0.0233 | -0.0549 | 0 | 0.5 | 86 |
 | lgb_robust_box | capacity_violations | 0 | 0 | 0 | 1 | 86 |
 | lgb_robust_box | non_optimal_solves | 0 | 0 | 0 | 1 | 86 |
-| lgb_robust_box | forecast_mae | 9.61 | 8.86 | 10.4 | 0.0008 | 86 |
-| lgb_robust_box | solve_seconds_mean | 0.00204 | 0.000499 | 0.00374 | 0.0284 | 86 |
-| lgb_robust_box | solve_seconds_max | 0.00182 | -0.00491 | 0.0113 | 0.923 | 86 |
-| lgb_robust_minimax | total_cost | 88,586 | 69,681 | 110,050 | 0.0008 | 86 |
-| lgb_robust_minimax | unmet_rate | 0.00928 | 0.00747 | 0.0113 | 0.0008 | 86 |
-| lgb_robust_minimax | repositioning_cost | 29,793 | 20,828 | 40,074 | 0.0001 | 86 |
-| lgb_robust_minimax | utilization | -0.00872 | -0.0104 | -0.00719 | 0.0008 | 86 |
-| lgb_robust_minimax | borough_disparity | -0.00237 | -0.00632 | 0.00159 | 0.308 | 86 |
-| lgb_robust_minimax | low_volume_service_rate | -0.0353 | -0.0397 | -0.0313 | 0.0008 | 86 |
+| lgb_robust_box | forecast_mae | 9.61 | 8.86 | 10.4 | 0.000244 | 86 |
+| lgb_robust_box | solve_seconds_mean | 0.000917 | -0.00358 | 0.00487 | 0.704 | 86 |
+| lgb_robust_box | solve_seconds_max | 0.00228 | -0.00693 | 0.0105 | 0.639 | 86 |
+| lgb_robust_minimax | total_cost | 88,586 | 69,681 | 110,050 | 0.000244 | 86 |
+| lgb_robust_minimax | unmet_rate | 0.00928 | 0.00747 | 0.0113 | 0.000244 | 86 |
+| lgb_robust_minimax | repositioning_cost | 29,793 | 20,828 | 40,074 | 0.000244 | 86 |
+| lgb_robust_minimax | utilization | -0.00872 | -0.0104 | -0.00719 | 0.000244 | 86 |
+| lgb_robust_minimax | borough_disparity | -0.00237 | -0.00632 | 0.00159 | 0.306 | 86 |
+| lgb_robust_minimax | low_volume_service_rate | -0.0353 | -0.0397 | -0.0313 | 0.000244 | 86 |
 | lgb_robust_minimax | min_service_violations | 0 | 0 | 0 | 1 | 86 |
 | lgb_robust_minimax | capacity_violations | 0 | 0 | 0 | 1 | 86 |
 | lgb_robust_minimax | non_optimal_solves | 0 | 0 | 0 | 1 | 86 |
-| lgb_robust_minimax | forecast_mae | 3.71 | 2.41 | 5.17 | 0.0008 | 86 |
-| lgb_robust_minimax | solve_seconds_mean | 0.457 | 0.421 | 0.51 | 0.0008 | 86 |
-| lgb_robust_minimax | solve_seconds_max | 0.704 | 0.626 | 0.819 | 0.0008 | 86 |
-| lgb_stochastic | total_cost | -194 | -5.07e+03 | 5.57e+03 | 0.948 | 86 |
-| lgb_stochastic | unmet_rate | 0.000586 | -0.00027 | 0.00162 | 0.273 | 86 |
-| lgb_stochastic | repositioning_cost | -3.55e+03 | -4.85e+03 | -2.25e+03 | 0.0009 | 86 |
-| lgb_stochastic | utilization | -0.000463 | -0.00136 | 0.000309 | 0.313 | 86 |
-| lgb_stochastic | borough_disparity | 0.00503 | 0.00181 | 0.00883 | 0.0111 | 86 |
-| lgb_stochastic | low_volume_service_rate | -0.0439 | -0.0478 | -0.0401 | 0.0008 | 86 |
+| lgb_robust_minimax | forecast_mae | 3.71 | 2.41 | 5.17 | 0.000244 | 86 |
+| lgb_robust_minimax | solve_seconds_mean | 0.521 | 0.432 | 0.628 | 0.000244 | 86 |
+| lgb_robust_minimax | solve_seconds_max | 0.85 | 0.703 | 1.03 | 0.000244 | 86 |
+| lgb_stochastic | total_cost | -194 | -5.07e+03 | 5.57e+03 | 0.947 | 86 |
+| lgb_stochastic | unmet_rate | 0.000586 | -0.00027 | 0.00162 | 0.276 | 86 |
+| lgb_stochastic | repositioning_cost | -3.55e+03 | -4.85e+03 | -2.25e+03 | 0.000732 | 86 |
+| lgb_stochastic | utilization | -0.000463 | -0.00136 | 0.000309 | 0.317 | 86 |
+| lgb_stochastic | borough_disparity | 0.00503 | 0.00181 | 0.00883 | 0.0115 | 86 |
+| lgb_stochastic | low_volume_service_rate | -0.0439 | -0.0478 | -0.0401 | 0.000244 | 86 |
 | lgb_stochastic | min_service_violations | 0 | 0 | 0 | 1 | 86 |
 | lgb_stochastic | capacity_violations | 0 | 0 | 0 | 1 | 86 |
 | lgb_stochastic | non_optimal_solves | 0 | 0 | 0 | 1 | 86 |
-| lgb_stochastic | forecast_mae | 3.71 | 2.41 | 5.17 | 0.0008 | 86 |
-| lgb_stochastic | solve_seconds_mean | 0.18 | 0.166 | 0.199 | 0.0008 | 86 |
-| lgb_stochastic | solve_seconds_max | 0.269 | 0.245 | 0.305 | 0.0008 | 86 |
-| lgb_stochastic_mp | total_cost | -16,907 | -29,620 | -2.64e+03 | 0.248 | 21 |
-| lgb_stochastic_mp | unmet_rate | -0.0111 | -0.0136 | -0.00866 | 0.248 | 21 |
-| lgb_stochastic_mp | repositioning_cost | 50,762 | 49,052 | 53,289 | 0.248 | 21 |
-| lgb_stochastic_mp | utilization | 0.00991 | 0.00848 | 0.0107 | 0.248 | 21 |
-| lgb_stochastic_mp | borough_disparity | -0.0576 | -0.0754 | -0.0479 | 0.248 | 21 |
-| lgb_stochastic_mp | low_volume_service_rate | -0.0189 | -0.0366 | 0.00399 | 0.497 | 21 |
+| lgb_stochastic | forecast_mae | 3.71 | 2.41 | 5.17 | 0.000244 | 86 |
+| lgb_stochastic | solve_seconds_mean | 0.21 | 0.173 | 0.253 | 0.000244 | 86 |
+| lgb_stochastic | solve_seconds_max | 0.328 | 0.267 | 0.395 | 0.000244 | 86 |
+| lgb_stochastic_mp | total_cost | -16,907 | -29,620 | -2.64e+03 | 0.25 | 21 |
+| lgb_stochastic_mp | unmet_rate | -0.0111 | -0.0136 | -0.00866 | 0.25 | 21 |
+| lgb_stochastic_mp | repositioning_cost | 50,762 | 49,052 | 53,289 | 0.25 | 21 |
+| lgb_stochastic_mp | utilization | 0.00991 | 0.00848 | 0.0107 | 0.25 | 21 |
+| lgb_stochastic_mp | borough_disparity | -0.0576 | -0.0754 | -0.0479 | 0.25 | 21 |
+| lgb_stochastic_mp | low_volume_service_rate | -0.0189 | -0.0366 | 0.00399 | 0.5 | 21 |
 | lgb_stochastic_mp | min_service_violations | -0.0476 | -0.143 | 0 | 1 | 21 |
 | lgb_stochastic_mp | capacity_violations | 0 | 0 | 0 | 1 | 21 |
 | lgb_stochastic_mp | non_optimal_solves | 0 | 0 | 0 | 1 | 21 |
-| lgb_stochastic_mp | forecast_mae | 5.31 | 1.99 | 8.61 | 0.248 | 21 |
-| lgb_stochastic_mp | solve_seconds_mean | 22.8 | 20.1 | 24.3 | 0.248 | 21 |
-| lgb_stochastic_mp | solve_seconds_max | 45.9 | 41.8 | 48.8 | 0.248 | 21 |
-| median_4wk | total_cost | 54,130 | 25,005 | 93,915 | 0.0008 | 86 |
-| median_4wk | unmet_rate | 0.00905 | 0.00385 | 0.0163 | 0.0008 | 86 |
-| median_4wk | repositioning_cost | -764 | -3.88e+03 | 1.63e+03 | 0.648 | 86 |
-| median_4wk | utilization | -0.00786 | -0.0135 | -0.00362 | 0.0008 | 86 |
-| median_4wk | borough_disparity | 0.00237 | -0.00287 | 0.00869 | 0.443 | 86 |
-| median_4wk | low_volume_service_rate | -0.0249 | -0.0302 | -0.0201 | 0.0008 | 86 |
+| lgb_stochastic_mp | forecast_mae | 5.31 | 1.99 | 8.61 | 0.25 | 21 |
+| lgb_stochastic_mp | solve_seconds_mean | 14.2 | 12 | 15.6 | 0.25 | 21 |
+| lgb_stochastic_mp | solve_seconds_max | 27.2 | 23.9 | 29.1 | 0.25 | 21 |
+| median_4wk | total_cost | 54,130 | 25,005 | 93,915 | 0.000244 | 86 |
+| median_4wk | unmet_rate | 0.00905 | 0.00385 | 0.0163 | 0.000244 | 86 |
+| median_4wk | repositioning_cost | -764 | -3.88e+03 | 1.63e+03 | 0.651 | 86 |
+| median_4wk | utilization | -0.00786 | -0.0135 | -0.00362 | 0.000244 | 86 |
+| median_4wk | borough_disparity | 0.00237 | -0.00287 | 0.00869 | 0.447 | 86 |
+| median_4wk | low_volume_service_rate | -0.0249 | -0.0302 | -0.0201 | 0.000244 | 86 |
 | median_4wk | min_service_violations | 0 | 0 | 0 | 1 | 86 |
 | median_4wk | capacity_violations | 0 | 0 | 0 | 1 | 86 |
 | median_4wk | non_optimal_solves | 0 | 0 | 0 | 1 | 86 |
-| median_4wk | forecast_mae | 7.03 | 3.69 | 11.4 | 0.0008 | 86 |
-| median_4wk | solve_seconds_mean | -0.00134 | -0.00311 | 9.22e-05 | 0.151 | 86 |
-| median_4wk | solve_seconds_max | -0.00557 | -0.0123 | 0.000631 | 0.132 | 86 |
-| oracle_hindsight | total_cost | -101,301 | -113,340 | -92,479 | 0.0008 | 86 |
-| oracle_hindsight | unmet_rate | -0.0164 | -0.0188 | -0.0146 | 0.0008 | 86 |
-| oracle_hindsight | repositioning_cost | 3.39e+03 | 2.48e+03 | 4.23e+03 | 0.0015 | 86 |
-| oracle_hindsight | utilization | 0.0155 | 0.0144 | 0.0169 | 0.0008 | 86 |
-| oracle_hindsight | borough_disparity | 0.00569 | 0.00273 | 0.00839 | 0.0083 | 86 |
-| oracle_hindsight | low_volume_service_rate | 0.088 | 0.0797 | 0.0967 | 0.0008 | 86 |
-| oracle_hindsight | min_service_violations | -0.0233 | -0.0549 | 0 | 0.504 | 86 |
+| median_4wk | forecast_mae | 7.03 | 3.69 | 11.4 | 0.000244 | 86 |
+| median_4wk | solve_seconds_mean | 2.94e-05 | -0.00216 | 0.00274 | 0.983 | 86 |
+| median_4wk | solve_seconds_max | -0.0004 | -0.00397 | 0.00295 | 0.83 | 86 |
+| oracle_hindsight | total_cost | -101,301 | -113,340 | -92,479 | 0.000244 | 86 |
+| oracle_hindsight | unmet_rate | -0.0164 | -0.0188 | -0.0146 | 0.000244 | 86 |
+| oracle_hindsight | repositioning_cost | 3.39e+03 | 2.48e+03 | 4.23e+03 | 0.000977 | 86 |
+| oracle_hindsight | utilization | 0.0155 | 0.0144 | 0.0169 | 0.000244 | 86 |
+| oracle_hindsight | borough_disparity | 0.00569 | 0.00273 | 0.00839 | 0.00684 | 86 |
+| oracle_hindsight | low_volume_service_rate | 0.088 | 0.0797 | 0.0967 | 0.000244 | 86 |
+| oracle_hindsight | min_service_violations | -0.0233 | -0.0549 | 0 | 0.5 | 86 |
 | oracle_hindsight | capacity_violations | 0 | 0 | 0 | 1 | 86 |
 | oracle_hindsight | non_optimal_solves | 0 | 0 | 0 | 1 | 86 |
-| oracle_hindsight | forecast_mae | -10.8 | -11.2 | -10.4 | 0.0008 | 86 |
-| oracle_hindsight | solve_seconds_mean | -0.000684 | -0.00304 | 0.000945 | 0.863 | 86 |
-| oracle_hindsight | solve_seconds_max | -0.00205 | -0.0074 | 0.00301 | 0.455 | 86 |
-| oracle_hindsight_mp | total_cost | -135,756 | -155,448 | -121,990 | 0.0008 | 86 |
-| oracle_hindsight_mp | unmet_rate | -0.023 | -0.027 | -0.0202 | 0.0008 | 86 |
-| oracle_hindsight_mp | repositioning_cost | 11,274 | 9.52e+03 | 12,947 | 0.0008 | 86 |
-| oracle_hindsight_mp | utilization | 0.0218 | 0.02 | 0.0241 | 0.0008 | 86 |
-| oracle_hindsight_mp | borough_disparity | -0.0334 | -0.0425 | -0.0261 | 0.0008 | 86 |
-| oracle_hindsight_mp | low_volume_service_rate | 0.0982 | 0.089 | 0.109 | 0.0008 | 86 |
+| oracle_hindsight | forecast_mae | -10.8 | -11.2 | -10.4 | 0.000244 | 86 |
+| oracle_hindsight | solve_seconds_mean | 0.00379 | -0.00247 | 0.00959 | 0.258 | 86 |
+| oracle_hindsight | solve_seconds_max | 0.0108 | -0.000896 | 0.0234 | 0.119 | 86 |
+| oracle_hindsight_mp | total_cost | -135,756 | -155,448 | -121,990 | 0.000244 | 86 |
+| oracle_hindsight_mp | unmet_rate | -0.023 | -0.027 | -0.0202 | 0.000244 | 86 |
+| oracle_hindsight_mp | repositioning_cost | 11,274 | 9.52e+03 | 12,947 | 0.000244 | 86 |
+| oracle_hindsight_mp | utilization | 0.0218 | 0.02 | 0.0241 | 0.000244 | 86 |
+| oracle_hindsight_mp | borough_disparity | -0.0334 | -0.0425 | -0.0261 | 0.000244 | 86 |
+| oracle_hindsight_mp | low_volume_service_rate | 0.0982 | 0.089 | 0.109 | 0.000244 | 86 |
 | oracle_hindsight_mp | min_service_violations | -0.0116 | -0.037 | 0 | 1 | 86 |
 | oracle_hindsight_mp | capacity_violations | 0 | 0 | 0 | 1 | 86 |
 | oracle_hindsight_mp | non_optimal_solves | 0 | 0 | 0 | 1 | 86 |
-| oracle_hindsight_mp | forecast_mae | -10.8 | -11.2 | -10.4 | 0.0008 | 86 |
-| oracle_hindsight_mp | solve_seconds_mean | 1.34 | 1.22 | 1.48 | 0.0008 | 86 |
-| oracle_hindsight_mp | solve_seconds_max | 2.59 | 2.39 | 2.86 | 0.0008 | 86 |
-| seasonal_naive | total_cost | 83,867 | 52,270 | 121,259 | 0.0008 | 86 |
-| seasonal_naive | unmet_rate | 0.0126 | 0.00699 | 0.0196 | 0.0008 | 86 |
-| seasonal_naive | repositioning_cost | 5.16e+03 | 1.65e+03 | 7.92e+03 | 0.0141 | 86 |
-| seasonal_naive | utilization | -0.0115 | -0.017 | -0.00675 | 0.0008 | 86 |
-| seasonal_naive | borough_disparity | -0.00412 | -0.0136 | 0.00614 | 0.456 | 86 |
-| seasonal_naive | low_volume_service_rate | -0.0289 | -0.0348 | -0.0228 | 0.0008 | 86 |
+| oracle_hindsight_mp | forecast_mae | -10.8 | -11.2 | -10.4 | 0.000244 | 86 |
+| oracle_hindsight_mp | solve_seconds_mean | 1.52 | 1.25 | 1.86 | 0.000244 | 86 |
+| oracle_hindsight_mp | solve_seconds_max | 2.99 | 2.47 | 3.67 | 0.000244 | 86 |
+| seasonal_naive | total_cost | 83,867 | 52,270 | 121,259 | 0.000244 | 86 |
+| seasonal_naive | unmet_rate | 0.0126 | 0.00699 | 0.0196 | 0.000244 | 86 |
+| seasonal_naive | repositioning_cost | 5.16e+03 | 1.65e+03 | 7.92e+03 | 0.0142 | 86 |
+| seasonal_naive | utilization | -0.0115 | -0.017 | -0.00675 | 0.000244 | 86 |
+| seasonal_naive | borough_disparity | -0.00412 | -0.0136 | 0.00614 | 0.458 | 86 |
+| seasonal_naive | low_volume_service_rate | -0.0289 | -0.0348 | -0.0228 | 0.000244 | 86 |
 | seasonal_naive | min_service_violations | -0.0116 | -0.037 | 0 | 1 | 86 |
 | seasonal_naive | capacity_violations | 0 | 0 | 0 | 1 | 86 |
 | seasonal_naive | non_optimal_solves | 0 | 0 | 0 | 1 | 86 |
-| seasonal_naive | forecast_mae | 10.5 | 6.76 | 15 | 0.0008 | 86 |
-| seasonal_naive | solve_seconds_mean | -0.00115 | -0.00301 | 0.000424 | 0.247 | 86 |
-| seasonal_naive | solve_seconds_max | -0.00226 | -0.0112 | 0.00745 | 0.759 | 86 |
-| static_historical | total_cost | 161,911 | 152,713 | 172,759 | 0.0008 | 86 |
-| static_historical | unmet_rate | 0.02 | 0.0179 | 0.0227 | 0.0008 | 86 |
-| static_historical | repositioning_cost | 33,318 | 28,362 | 37,299 | 0.0008 | 86 |
-| static_historical | utilization | -0.0191 | -0.0206 | -0.0177 | 0.0008 | 86 |
-| static_historical | borough_disparity | -0.0365 | -0.0502 | -0.0215 | 0.0023 | 86 |
-| static_historical | low_volume_service_rate | -0.0726 | -0.0819 | -0.0637 | 0.0008 | 86 |
-| static_historical | min_service_violations | 60.2 | 55.3 | 64.6 | 0.0008 | 86 |
+| seasonal_naive | forecast_mae | 10.5 | 6.76 | 15 | 0.000244 | 86 |
+| seasonal_naive | solve_seconds_mean | 1.8e-05 | -0.00193 | 0.0026 | 0.988 | 86 |
+| seasonal_naive | solve_seconds_max | -0.00344 | -0.00879 | 0.00171 | 0.248 | 86 |
+| static_historical | total_cost | 161,911 | 152,713 | 172,759 | 0.000244 | 86 |
+| static_historical | unmet_rate | 0.02 | 0.0179 | 0.0227 | 0.000244 | 86 |
+| static_historical | repositioning_cost | 33,318 | 28,362 | 37,299 | 0.000244 | 86 |
+| static_historical | utilization | -0.0191 | -0.0206 | -0.0177 | 0.000244 | 86 |
+| static_historical | borough_disparity | -0.0365 | -0.0502 | -0.0215 | 0.00171 | 86 |
+| static_historical | low_volume_service_rate | -0.0726 | -0.0819 | -0.0637 | 0.000244 | 86 |
+| static_historical | min_service_violations | 60.2 | 55.3 | 64.6 | 0.000244 | 86 |
 | static_historical | capacity_violations | 0 | 0 | 0 | 1 | 86 |
 | static_historical | non_optimal_solves | 0 | 0 | 0 | 1 | 86 |
-| static_historical | solve_seconds_mean | -0.000564 | -0.00377 | 0.00206 | 0.702 | 86 |
-| static_historical | solve_seconds_max | 0.0366 | 0.0309 | 0.041 | 0.0008 | 86 |
+| static_historical | solve_seconds_mean | -0.00152 | -0.00454 | 0.00219 | 0.421 | 86 |
+| static_historical | solve_seconds_max | 0.0431 | 0.0334 | 0.0541 | 0.000244 | 86 |
 
 ## By window, day type and demand tercile (total cost vs lgb_point)
 | slice | value | policy | mean_total_cost | diff | ci_low | ci_high | days |
@@ -378,120 +381,120 @@ the lower simulated cost on 90%.
 ## Sensitivity (means on the stress days)
 | experiment | policy | total_cost | unmet_rate | repositioning_cost | low_volume_service_rate | solve_seconds_mean |
 |---|---|---|---|---|---|---|
-| H=2 | lgb_point_mp | 1,446,134 | 0.205 | 120,016 | 0.747 | 0.623 |
-| H=2 | oracle_hindsight_mp | 1,327,783 | 0.185 | 122,392 | 0.843 | 0.637 |
-| H=6 | lgb_point_mp | 1,428,996 | 0.203 | 117,805 | 0.762 | 7.28 |
-| H=6 | oracle_hindsight_mp | 1,311,757 | 0.183 | 119,301 | 0.856 | 7.04 |
-| S=10 | lgb_cvar | 1,536,035 | 0.219 | 125,678 | 0.693 | 0.18 |
-| S=10 | lgb_stochastic | 1,495,583 | 0.216 | 104,078 | 0.689 | 0.0933 |
-| S=60 | lgb_cvar | 1,523,538 | 0.218 | 119,459 | 0.688 | 1.22 |
-| S=60 | lgb_stochastic | 1,490,661 | 0.216 | 100,958 | 0.691 | 0.511 |
-| cost=0.1 | lgb_cvar | 1,371,170 | 0.206 | 38,758 | 0.675 | 1.1 |
-| cost=0.1 | lgb_point | 1,371,248 | 0.208 | 25,056 | 0.732 | 0.123 |
-| cost=0.1 | lgb_point_mp | 1,339,094 | 0.203 | 25,056 | 0.753 | 2.24 |
-| cost=0.1 | lgb_robust_box | 1,476,847 | 0.226 | 21,865 | 0.818 | 0.128 |
-| cost=0.1 | lgb_stochastic | 1,346,547 | 0.203 | 34,203 | 0.675 | 0.498 |
-| cost=0.1 | median_4wk | 1,490,335 | 0.229 | 23,568 | 0.703 | 0.126 |
-| cost=0.1 | oracle_hindsight | 1,239,118 | 0.186 | 26,657 | 0.836 | 0.124 |
-| cost=0.1 | static_historical | 1,543,350 | 0.236 | 27,458 | 0.66 | 0.115 |
-| cost=2.0 | lgb_cvar | 2,228,650 | 0.339 | 72,203 | 0.686 | 0.596 |
-| cost=2.0 | lgb_point | 2,209,788 | 0.331 | 102,547 | 0.696 | 0.0904 |
-| cost=2.0 | lgb_point_mp | 1,733,622 | 0.218 | 330,137 | 0.759 | 0.981 |
-| cost=2.0 | lgb_robust_box | 2,209,361 | 0.332 | 98,834 | 0.749 | 0.0935 |
-| cost=2.0 | lgb_stochastic | 2,233,763 | 0.341 | 66,152 | 0.688 | 0.249 |
-| cost=2.0 | median_4wk | 2,225,927 | 0.335 | 97,935 | 0.678 | 0.0929 |
-| cost=2.0 | oracle_hindsight | 2,173,991 | 0.324 | 108,201 | 0.754 | 0.0921 |
-| cost=2.0 | static_historical | 2,176,809 | 0.321 | 134,048 | 0.635 | 0.105 |
-| fleet_mult=0.75 | lgb_cvar | 2,417,900 | 0.368 | 74,994 | 0.609 | 0.853 |
-| fleet_mult=0.75 | lgb_point | 2,398,252 | 0.367 | 63,859 | 0.656 | 0.113 |
-| fleet_mult=0.75 | lgb_point_mp | 2,383,402 | 0.363 | 72,369 | 0.668 | 1.99 |
-| fleet_mult=0.75 | lgb_robust_box | 2,451,295 | 0.376 | 60,610 | 0.711 | 0.119 |
-| fleet_mult=0.75 | lgb_stochastic | 2,398,676 | 0.367 | 64,491 | 0.603 | 0.369 |
-| fleet_mult=0.75 | median_4wk | 2,468,821 | 0.38 | 60,943 | 0.633 | 0.114 |
-| fleet_mult=0.75 | oracle_hindsight | 2,335,095 | 0.356 | 67,599 | 0.718 | 0.112 |
-| fleet_mult=0.75 | static_historical | 2,524,126 | 0.381 | 105,052 | 0.539 | 0.102 |
-| fleet_mult=1.25 | lgb_cvar | 938,056 | 0.119 | 161,924 | 0.78 | 0.769 |
-| fleet_mult=1.25 | lgb_point | 881,366 | 0.113 | 144,982 | 0.803 | 0.102 |
-| fleet_mult=1.25 | lgb_point_mp | 803,890 | 0.096 | 170,952 | 0.84 | 1.09 |
-| fleet_mult=1.25 | lgb_robust_box | 924,592 | 0.12 | 140,783 | 0.884 | 0.11 |
-| fleet_mult=1.25 | lgb_stochastic | 912,335 | 0.12 | 131,655 | 0.789 | 0.314 |
-| fleet_mult=1.25 | median_4wk | 967,096 | 0.127 | 144,121 | 0.777 | 0.105 |
-| fleet_mult=1.25 | oracle_hindsight | 723,030 | 0.0855 | 153,795 | 0.931 | 0.103 |
-| fleet_mult=1.25 | static_historical | 1,059,049 | 0.14 | 154,305 | 0.758 | 0.112 |
-| pareto_lam=0.0 | lgb_cvar | 1,492,651 | 0.216 | 101,759 | 0.69 | 0.346 |
-| pareto_lam=0.5 | lgb_cvar | 1,510,797 | 0.217 | 112,439 | 0.687 | 0.498 |
-| pareto_lam=2.0 | lgb_cvar | 1,540,519 | 0.219 | 128,102 | 0.688 | 0.527 |
-| pareto_lam=4.0 | lgb_cvar | 1,553,053 | 0.22 | 133,907 | 0.687 | 0.567 |
-| pareto_rho=0.25 | lgb_point | 1,484,041 | 0.214 | 105,855 | 0.717 | 0.0721 |
-| pareto_rho=0.25 | lgb_stochastic | 1,492,541 | 0.216 | 101,733 | 0.666 | 0.236 |
-| pareto_w=0.1 | lgb_point | 1,471,471 | 0.208 | 125,279 | 0.732 | 0.0789 |
-| pareto_w=0.1 | lgb_point_mp | 1,439,318 | 0.203 | 125,280 | 0.753 | 1.62 |
-| pareto_w=0.1 | lgb_stochastic | 1,483,359 | 0.203 | 171,015 | 0.675 | 0.325 |
-| pareto_w=0.1 | median_4wk | 1,584,605 | 0.229 | 117,838 | 0.703 | 0.0806 |
-| pareto_w=0.25 | lgb_point | 1,468,494 | 0.209 | 119,778 | 0.734 | 0.0826 |
-| pareto_w=0.25 | lgb_point_mp | 1,439,430 | 0.204 | 121,311 | 0.755 | 1.5 |
-| pareto_w=0.25 | lgb_stochastic | 1,465,126 | 0.206 | 133,288 | 0.68 | 0.289 |
-| pareto_w=0.25 | median_4wk | 1,580,302 | 0.23 | 111,630 | 0.704 | 0.0857 |
-| pareto_w=1.0 | lgb_point | 1,635,820 | 0.243 | 75,403 | 0.723 | 0.0573 |
-| pareto_w=1.0 | lgb_point_mp | 1,439,680 | 0.206 | 107,742 | 0.755 | 0.857 |
-| pareto_w=1.0 | lgb_stochastic | 1,690,039 | 0.254 | 62,767 | 0.697 | 0.177 |
-| pareto_w=1.0 | median_4wk | 1,699,680 | 0.254 | 72,385 | 0.697 | 0.0592 |
-| pareto_w=2.0 | lgb_point | 2,132,878 | 0.331 | 25,637 | 0.696 | 0.0464 |
-| pareto_w=2.0 | lgb_point_mp | 1,486,019 | 0.218 | 82,534 | 0.759 | 0.587 |
-| pareto_w=2.0 | lgb_stochastic | 2,184,149 | 0.341 | 16,538 | 0.688 | 0.134 |
-| pareto_w=2.0 | median_4wk | 2,152,476 | 0.335 | 24,484 | 0.678 | 0.0458 |
-| pareto_w=4.0 | lgb_point | 2,398,403 | 0.378 | 283 | 0.74 | 0.0412 |
-| pareto_w=4.0 | lgb_point_mp | 1,812,628 | 0.279 | 35,358 | 0.753 | 0.418 |
-| pareto_w=4.0 | lgb_stochastic | 2,399,794 | 0.379 | 211 | 0.729 | 0.117 |
-| pareto_w=4.0 | median_4wk | 2,398,589 | 0.378 | 291 | 0.736 | 0.0412 |
-| rho=0.0 | lgb_cvar | 1,525,058 | 0.218 | 120,266 | 0.653 | 0.871 |
-| rho=0.0 | lgb_point | 1,484,056 | 0.214 | 105,847 | 0.715 | 0.115 |
-| rho=0.0 | lgb_point_mp | 1,438,429 | 0.204 | 116,914 | 0.735 | 1.68 |
-| rho=0.0 | lgb_robust_box | 1,567,469 | 0.229 | 94,358 | 0.786 | 0.12 |
-| rho=0.0 | lgb_stochastic | 1,492,520 | 0.216 | 101,732 | 0.661 | 0.37 |
-| rho=0.0 | median_4wk | 1,582,317 | 0.232 | 98,907 | 0.684 | 0.117 |
-| rho=0.0 | oracle_hindsight | 1,365,608 | 0.193 | 110,930 | 0.811 | 0.114 |
-| rho=0.0 | static_historical | 1,645,797 | 0.236 | 130,550 | 0.664 | 0.115 |
-| rho=0.8 | lgb_cvar | 1,525,741 | 0.218 | 120,367 | 0.768 | 0.89 |
-| rho=0.8 | lgb_point | 1,484,794 | 0.214 | 106,027 | 0.791 | 0.118 |
-| rho=0.8 | lgb_point_mp | 1,439,123 | 0.204 | 116,975 | 0.805 | 1.76 |
-| rho=0.8 | lgb_robust_box | 1,568,205 | 0.229 | 94,578 | 0.864 | 0.123 |
-| rho=0.8 | lgb_stochastic | 1,493,295 | 0.216 | 101,850 | 0.769 | 0.384 |
-| rho=0.8 | median_4wk | 1,583,008 | 0.232 | 99,117 | 0.761 | 0.122 |
-| rho=0.8 | oracle_hindsight | 1,367,365 | 0.194 | 111,027 | 0.889 | 0.117 |
-| rho=0.8 | static_historical | 1,645,797 | 0.236 | 130,550 | 0.664 | 0.115 |
-| shock=airports_up | lgb_cvar | 1,610,553 | 0.229 | 116,590 | 0.686 | 0.617 |
-| shock=airports_up | lgb_point | 1,574,447 | 0.225 | 102,076 | 0.733 | 0.0784 |
-| shock=airports_up | lgb_point_mp | 1,531,959 | 0.216 | 114,245 | 0.754 | 1.28 |
-| shock=airports_up | lgb_robust_box | 1,641,885 | 0.238 | 90,117 | 0.805 | 0.0835 |
-| shock=airports_up | lgb_stochastic | 1,577,086 | 0.226 | 97,679 | 0.687 | 0.263 |
-| shock=airports_up | median_4wk | 1,669,727 | 0.243 | 95,028 | 0.704 | 0.079 |
-| shock=airports_up | oracle_hindsight | 1,459,293 | 0.206 | 106,082 | 0.823 | 0.0817 |
-| shock=airports_up | static_historical | 1,733,514 | 0.247 | 126,885 | 0.664 | 0.0793 |
-| shock=city_down | lgb_cvar | 797,258 | 0.13 | 120,420 | 0.784 | 0.53 |
-| shock=city_down | lgb_point | 764,989 | 0.126 | 104,979 | 0.835 | 0.0685 |
-| shock=city_down | lgb_point_mp | 725,665 | 0.116 | 114,917 | 0.851 | 1.18 |
-| shock=city_down | lgb_robust_box | 885,670 | 0.153 | 91,977 | 0.884 | 0.0727 |
-| shock=city_down | lgb_stochastic | 757,174 | 0.126 | 101,029 | 0.788 | 0.222 |
-| shock=city_down | median_4wk | 846,559 | 0.146 | 97,177 | 0.8 | 0.0713 |
-| shock=city_down | oracle_hindsight | 578,505 | 0.0856 | 123,055 | 0.937 | 0.062 |
-| shock=city_down | static_historical | 847,239 | 0.14 | 123,444 | 0.758 | 0.0732 |
-| shock=city_up | lgb_cvar | 2,540,113 | 0.316 | 118,240 | 0.606 | 0.843 |
-| shock=city_up | lgb_point | 2,522,318 | 0.316 | 104,566 | 0.646 | 0.109 |
-| shock=city_up | lgb_point_mp | 2,463,914 | 0.305 | 119,732 | 0.668 | 1.68 |
-| shock=city_up | lgb_robust_box | 2,499,912 | 0.314 | 94,650 | 0.727 | 0.115 |
-| shock=city_up | lgb_stochastic | 2,519,867 | 0.316 | 100,565 | 0.608 | 0.357 |
-| shock=city_up | median_4wk | 2,570,245 | 0.323 | 99,818 | 0.621 | 0.112 |
-| shock=city_up | oracle_hindsight | 2,386,148 | 0.298 | 95,867 | 0.738 | 0.113 |
-| shock=city_up | static_historical | 2,640,796 | 0.327 | 136,482 | 0.584 | 0.108 |
-| shock=manhattan_up | lgb_cvar | 2,092,756 | 0.278 | 119,968 | 0.66 | 0.519 |
-| shock=manhattan_up | lgb_point | 2,058,214 | 0.275 | 106,249 | 0.703 | 0.0675 |
-| shock=manhattan_up | lgb_point_mp | 2,016,920 | 0.267 | 118,492 | 0.722 | 1.17 |
-| shock=manhattan_up | lgb_robust_box | 2,112,092 | 0.284 | 96,870 | 0.78 | 0.0716 |
-| shock=manhattan_up | lgb_stochastic | 2,063,118 | 0.276 | 102,327 | 0.663 | 0.22 |
-| shock=manhattan_up | median_4wk | 2,123,256 | 0.286 | 101,881 | 0.675 | 0.0695 |
-| shock=manhattan_up | oracle_hindsight | 1,938,503 | 0.256 | 109,749 | 0.803 | 0.0697 |
-| shock=manhattan_up | static_historical | 2,190,218 | 0.29 | 135,690 | 0.636 | 0.0696 |
+| H=2 | lgb_point_mp | 1,446,134 | 0.205 | 120,016 | 0.747 | 0.288 |
+| H=2 | oracle_hindsight_mp | 1,327,783 | 0.185 | 122,392 | 0.843 | 0.293 |
+| H=6 | lgb_point_mp | 1,428,996 | 0.203 | 117,805 | 0.762 | 6.51 |
+| H=6 | oracle_hindsight_mp | 1,311,757 | 0.183 | 119,301 | 0.856 | 6.36 |
+| S=10 | lgb_cvar | 1,536,035 | 0.219 | 125,678 | 0.693 | 0.152 |
+| S=10 | lgb_stochastic | 1,495,583 | 0.216 | 104,078 | 0.689 | 0.0796 |
+| S=60 | lgb_cvar | 1,523,538 | 0.218 | 119,459 | 0.688 | 1.06 |
+| S=60 | lgb_stochastic | 1,490,661 | 0.216 | 100,958 | 0.691 | 0.434 |
+| cost=0.1 | lgb_cvar | 1,371,170 | 0.206 | 38,758 | 0.675 | 0.516 |
+| cost=0.1 | lgb_point | 1,371,248 | 0.208 | 25,056 | 0.732 | 0.0561 |
+| cost=0.1 | lgb_point_mp | 1,339,094 | 0.203 | 25,056 | 0.753 | 1.19 |
+| cost=0.1 | lgb_robust_box | 1,476,847 | 0.226 | 21,865 | 0.818 | 0.0575 |
+| cost=0.1 | lgb_stochastic | 1,346,547 | 0.203 | 34,203 | 0.675 | 0.234 |
+| cost=0.1 | median_4wk | 1,490,335 | 0.229 | 23,568 | 0.703 | 0.0573 |
+| cost=0.1 | oracle_hindsight | 1,239,118 | 0.186 | 26,657 | 0.836 | 0.0569 |
+| cost=0.1 | static_historical | 1,543,350 | 0.236 | 27,458 | 0.66 | 0.0501 |
+| cost=2.0 | lgb_cvar | 2,228,650 | 0.339 | 72,203 | 0.686 | 0.271 |
+| cost=2.0 | lgb_point | 2,209,788 | 0.331 | 102,547 | 0.696 | 0.0375 |
+| cost=2.0 | lgb_point_mp | 1,733,622 | 0.218 | 330,137 | 0.759 | 0.484 |
+| cost=2.0 | lgb_robust_box | 2,209,361 | 0.332 | 98,834 | 0.749 | 0.0381 |
+| cost=2.0 | lgb_stochastic | 2,233,763 | 0.341 | 66,152 | 0.688 | 0.107 |
+| cost=2.0 | median_4wk | 2,225,927 | 0.335 | 97,935 | 0.678 | 0.0371 |
+| cost=2.0 | oracle_hindsight | 2,173,991 | 0.324 | 108,201 | 0.754 | 0.0372 |
+| cost=2.0 | static_historical | 2,176,809 | 0.321 | 134,048 | 0.635 | 0.0464 |
+| fleet_mult=0.75 | lgb_cvar | 2,417,900 | 0.368 | 74,994 | 0.609 | 0.424 |
+| fleet_mult=0.75 | lgb_point | 2,398,252 | 0.367 | 63,859 | 0.656 | 0.0549 |
+| fleet_mult=0.75 | lgb_point_mp | 2,383,402 | 0.363 | 72,369 | 0.668 | 1.15 |
+| fleet_mult=0.75 | lgb_robust_box | 2,451,295 | 0.376 | 60,610 | 0.711 | 0.0578 |
+| fleet_mult=0.75 | lgb_stochastic | 2,398,676 | 0.367 | 64,491 | 0.603 | 0.183 |
+| fleet_mult=0.75 | median_4wk | 2,468,821 | 0.38 | 60,943 | 0.633 | 0.0564 |
+| fleet_mult=0.75 | oracle_hindsight | 2,335,095 | 0.356 | 67,599 | 0.718 | 0.0555 |
+| fleet_mult=0.75 | static_historical | 2,524,126 | 0.381 | 105,052 | 0.539 | 0.0518 |
+| fleet_mult=1.25 | lgb_cvar | 938,056 | 0.119 | 161,924 | 0.78 | 0.359 |
+| fleet_mult=1.25 | lgb_point | 881,366 | 0.113 | 144,982 | 0.803 | 0.0446 |
+| fleet_mult=1.25 | lgb_point_mp | 803,890 | 0.096 | 170,952 | 0.84 | 0.554 |
+| fleet_mult=1.25 | lgb_robust_box | 924,592 | 0.12 | 140,783 | 0.884 | 0.0495 |
+| fleet_mult=1.25 | lgb_stochastic | 912,335 | 0.12 | 131,655 | 0.789 | 0.141 |
+| fleet_mult=1.25 | median_4wk | 967,096 | 0.127 | 144,121 | 0.777 | 0.0472 |
+| fleet_mult=1.25 | oracle_hindsight | 723,030 | 0.0855 | 153,795 | 0.931 | 0.0446 |
+| fleet_mult=1.25 | static_historical | 1,059,049 | 0.14 | 154,305 | 0.758 | 0.0496 |
+| pareto_lam=0.0 | lgb_cvar | 1,492,651 | 0.216 | 101,759 | 0.69 | 0.328 |
+| pareto_lam=0.5 | lgb_cvar | 1,510,797 | 0.217 | 112,439 | 0.687 | 0.464 |
+| pareto_lam=2.0 | lgb_cvar | 1,540,519 | 0.219 | 128,102 | 0.688 | 0.486 |
+| pareto_lam=4.0 | lgb_cvar | 1,553,053 | 0.22 | 133,907 | 0.687 | 0.479 |
+| pareto_rho=0.25 | lgb_point | 1,484,041 | 0.214 | 105,855 | 0.717 | 0.0575 |
+| pareto_rho=0.25 | lgb_stochastic | 1,492,541 | 0.216 | 101,733 | 0.666 | 0.188 |
+| pareto_w=0.1 | lgb_point | 1,471,471 | 0.208 | 125,279 | 0.732 | 0.0699 |
+| pareto_w=0.1 | lgb_point_mp | 1,439,318 | 0.203 | 125,280 | 0.753 | 1.46 |
+| pareto_w=0.1 | lgb_stochastic | 1,483,359 | 0.203 | 171,015 | 0.675 | 0.286 |
+| pareto_w=0.1 | median_4wk | 1,584,605 | 0.229 | 117,838 | 0.703 | 0.0712 |
+| pareto_w=0.25 | lgb_point | 1,468,494 | 0.209 | 119,778 | 0.734 | 0.0681 |
+| pareto_w=0.25 | lgb_point_mp | 1,439,430 | 0.204 | 121,311 | 0.755 | 1.27 |
+| pareto_w=0.25 | lgb_stochastic | 1,465,126 | 0.206 | 133,288 | 0.68 | 0.24 |
+| pareto_w=0.25 | median_4wk | 1,580,302 | 0.23 | 111,630 | 0.704 | 0.0696 |
+| pareto_w=1.0 | lgb_point | 1,635,820 | 0.243 | 75,403 | 0.723 | 0.0511 |
+| pareto_w=1.0 | lgb_point_mp | 1,439,680 | 0.206 | 107,742 | 0.755 | 0.772 |
+| pareto_w=1.0 | lgb_stochastic | 1,690,039 | 0.254 | 62,767 | 0.697 | 0.161 |
+| pareto_w=1.0 | median_4wk | 1,699,680 | 0.254 | 72,385 | 0.697 | 0.0515 |
+| pareto_w=2.0 | lgb_point | 2,132,878 | 0.331 | 25,637 | 0.696 | 0.0451 |
+| pareto_w=2.0 | lgb_point_mp | 1,486,019 | 0.218 | 82,534 | 0.759 | 0.569 |
+| pareto_w=2.0 | lgb_stochastic | 2,184,149 | 0.341 | 16,538 | 0.688 | 0.125 |
+| pareto_w=2.0 | median_4wk | 2,152,476 | 0.335 | 24,484 | 0.678 | 0.0455 |
+| pareto_w=4.0 | lgb_point | 2,398,403 | 0.378 | 283 | 0.74 | 0.0406 |
+| pareto_w=4.0 | lgb_point_mp | 1,812,628 | 0.279 | 35,358 | 0.753 | 0.409 |
+| pareto_w=4.0 | lgb_stochastic | 2,399,794 | 0.379 | 211 | 0.729 | 0.116 |
+| pareto_w=4.0 | median_4wk | 2,398,589 | 0.378 | 291 | 0.736 | 0.0404 |
+| rho=0.0 | lgb_cvar | 1,525,058 | 0.218 | 120,266 | 0.653 | 0.422 |
+| rho=0.0 | lgb_point | 1,484,056 | 0.214 | 105,847 | 0.715 | 0.053 |
+| rho=0.0 | lgb_point_mp | 1,438,429 | 0.204 | 116,914 | 0.735 | 0.92 |
+| rho=0.0 | lgb_robust_box | 1,567,469 | 0.229 | 94,358 | 0.786 | 0.0561 |
+| rho=0.0 | lgb_stochastic | 1,492,520 | 0.216 | 101,732 | 0.661 | 0.177 |
+| rho=0.0 | median_4wk | 1,582,317 | 0.232 | 98,907 | 0.684 | 0.0536 |
+| rho=0.0 | oracle_hindsight | 1,365,608 | 0.193 | 110,930 | 0.811 | 0.0527 |
+| rho=0.0 | static_historical | 1,645,797 | 0.236 | 130,550 | 0.664 | 0.0513 |
+| rho=0.8 | lgb_cvar | 1,525,741 | 0.218 | 120,367 | 0.768 | 0.404 |
+| rho=0.8 | lgb_point | 1,484,794 | 0.214 | 106,027 | 0.791 | 0.0525 |
+| rho=0.8 | lgb_point_mp | 1,439,123 | 0.204 | 116,975 | 0.805 | 0.939 |
+| rho=0.8 | lgb_robust_box | 1,568,205 | 0.229 | 94,578 | 0.864 | 0.0541 |
+| rho=0.8 | lgb_stochastic | 1,493,295 | 0.216 | 101,850 | 0.769 | 0.17 |
+| rho=0.8 | median_4wk | 1,583,008 | 0.232 | 99,117 | 0.761 | 0.0525 |
+| rho=0.8 | oracle_hindsight | 1,367,365 | 0.194 | 111,027 | 0.889 | 0.0542 |
+| rho=0.8 | static_historical | 1,645,797 | 0.236 | 130,550 | 0.664 | 0.0513 |
+| shock=airports_up | lgb_cvar | 1,610,553 | 0.229 | 116,590 | 0.686 | 0.411 |
+| shock=airports_up | lgb_point | 1,574,447 | 0.225 | 102,076 | 0.733 | 0.0511 |
+| shock=airports_up | lgb_point_mp | 1,531,959 | 0.216 | 114,245 | 0.754 | 0.915 |
+| shock=airports_up | lgb_robust_box | 1,641,885 | 0.238 | 90,117 | 0.805 | 0.0543 |
+| shock=airports_up | lgb_stochastic | 1,577,086 | 0.226 | 97,679 | 0.687 | 0.173 |
+| shock=airports_up | median_4wk | 1,669,727 | 0.243 | 95,028 | 0.704 | 0.054 |
+| shock=airports_up | oracle_hindsight | 1,459,293 | 0.206 | 106,082 | 0.823 | 0.0512 |
+| shock=airports_up | static_historical | 1,733,514 | 0.247 | 126,885 | 0.664 | 0.0521 |
+| shock=city_down | lgb_cvar | 797,258 | 0.13 | 120,420 | 0.784 | 0.48 |
+| shock=city_down | lgb_point | 764,989 | 0.126 | 104,979 | 0.835 | 0.0597 |
+| shock=city_down | lgb_point_mp | 725,665 | 0.116 | 114,917 | 0.851 | 1.07 |
+| shock=city_down | lgb_robust_box | 885,670 | 0.153 | 91,977 | 0.884 | 0.0645 |
+| shock=city_down | lgb_stochastic | 757,174 | 0.126 | 101,029 | 0.788 | 0.198 |
+| shock=city_down | median_4wk | 846,559 | 0.146 | 97,177 | 0.8 | 0.0625 |
+| shock=city_down | oracle_hindsight | 578,505 | 0.0856 | 123,055 | 0.937 | 0.0556 |
+| shock=city_down | static_historical | 847,239 | 0.14 | 123,444 | 0.758 | 0.0632 |
+| shock=city_up | lgb_cvar | 2,540,113 | 0.316 | 118,240 | 0.606 | 0.662 |
+| shock=city_up | lgb_point | 2,522,318 | 0.316 | 104,566 | 0.646 | 0.0844 |
+| shock=city_up | lgb_point_mp | 2,463,914 | 0.305 | 119,732 | 0.668 | 1.49 |
+| shock=city_up | lgb_robust_box | 2,499,912 | 0.314 | 94,650 | 0.727 | 0.0909 |
+| shock=city_up | lgb_stochastic | 2,519,867 | 0.316 | 100,565 | 0.608 | 0.281 |
+| shock=city_up | median_4wk | 2,570,245 | 0.323 | 99,818 | 0.621 | 0.0868 |
+| shock=city_up | oracle_hindsight | 2,386,148 | 0.298 | 95,867 | 0.738 | 0.0883 |
+| shock=city_up | static_historical | 2,640,796 | 0.327 | 136,482 | 0.584 | 0.0843 |
+| shock=manhattan_up | lgb_cvar | 2,092,756 | 0.278 | 119,968 | 0.66 | 0.495 |
+| shock=manhattan_up | lgb_point | 2,058,214 | 0.275 | 106,249 | 0.703 | 0.0638 |
+| shock=manhattan_up | lgb_point_mp | 2,016,920 | 0.267 | 118,492 | 0.722 | 1.14 |
+| shock=manhattan_up | lgb_robust_box | 2,112,092 | 0.284 | 96,870 | 0.78 | 0.0651 |
+| shock=manhattan_up | lgb_stochastic | 2,063,118 | 0.276 | 102,327 | 0.663 | 0.209 |
+| shock=manhattan_up | median_4wk | 2,123,256 | 0.286 | 101,881 | 0.675 | 0.0644 |
+| shock=manhattan_up | oracle_hindsight | 1,938,503 | 0.256 | 109,749 | 0.803 | 0.0653 |
+| shock=manhattan_up | static_historical | 2,190,218 | 0.29 | 135,690 | 0.636 | 0.0651 |
 
 ## Pareto frontiers
 ![pareto](pareto_repositioning.png)
