@@ -17,10 +17,9 @@ from matplotlib.dates import date2num
 
 from metropulse.charts import GRID, SERIES, TEXT, TEXT2, save_figure
 from metropulse.config import Settings
-from metropulse.policy import ANNOUNCED, POLICY_START
+from metropulse.policy import ANNOUNCED, MAIN, POLICY_START, Study
 from metropulse.policy_analysis import out_dir
 
-SOURCE = "Source: NYC TLC High Volume FHV trip records (completed trips), 2023-01 to 2025-12; MetroPulse Phase 3."
 ROOT = Path(__file__).resolve().parents[2]
 CHECK_LABELS = {
     "anticipation_window_dropped": "Announcement window (14 Nov 2024 - 4 Jan 2025) dropped",
@@ -62,8 +61,12 @@ def _policy_lines(ax: Axes) -> None:
     ax.axvline(s, color=TEXT, lw=1, ls="--")
 
 
-def figures(settings: Settings) -> dict[str, Path]:
-    d = out_dir(settings)
+def figures(settings: Settings, study: Study = MAIN) -> dict[str, Path]:
+    source = (
+        "Source: NYC TLC High Volume FHV trip records (completed trips), 2023-01 to "
+        f"{study.end_month}; MetroPulse Phase 3."
+    )
+    d = out_dir(settings, study)
     fig_dir = d / "figures"
     fig_dir.mkdir(exist_ok=True)
     paths: dict[str, Path] = {}
@@ -82,19 +85,22 @@ def figures(settings: Settings) -> dict[str, Path]:
     ax.set_ylabel("Index")
     ax.legend(loc="lower left", ncols=3, fontsize=8.5)
     paths["trends"] = save_figure(
-        fig, fig_dir / "weekly_trends.png", SOURCE + " Descriptive, unadjusted."
+        fig, fig_dir / "weekly_trends.png", source + " Descriptive, unadjusted."
     )
 
     ev = pd.read_csv(d / "event_study.csv", index_col=0)
     ev["month"] = pd.PeriodIndex(ev.index.str[2:], freq="M").to_timestamp()
     fig, ax = plt.subplots(figsize=(10, 3.8))
-    for year, color, label in (
+    series = [
         (2023, SERIES[2], "2023 vs 2024: placebo (no policy)"),
         (2025, SERIES[0], "2025 vs 2024: policy year"),
-    ):
+    ]
+    if study.year > 2025:
+        series.append((study.year, SERIES[3], f"{study.year} vs 2024: second policy year"))
+    for (year, color, label), shift in zip(series, (-0.12, 0.12, 0.36), strict=False):
         e = ev[ev["month"].dt.year == year]
         x = e["month"].dt.month
-        ax.errorbar(x + (0.12 if year == 2025 else -0.12), np.expm1(e["coef"]) * 100,
+        ax.errorbar(x + shift, np.expm1(e["coef"]) * 100,
                     yerr=[(np.expm1(e["coef"]) - np.expm1(e["ci_low"])) * 100, (np.expm1(e["ci_high"]) - np.expm1(e["coef"])) * 100],
                     fmt="o", color=color, ms=5, capsize=2, lw=1.4, label=label)  # fmt: skip
     ax.axhline(0, color=TEXT2, lw=1)
@@ -106,7 +112,7 @@ def figures(settings: Settings) -> dict[str, Path]:
     ax.set_ylabel("Difference (%)")
     ax.legend(loc="lower left", fontsize=8.5)
     paths["event"] = save_figure(
-        fig, fig_dir / "event_study.png", SOURCE + " 95% intervals clustered by zone."
+        fig, fig_dir / "event_study.png", source + " 95% intervals clustered by zone."
     )
 
     sc = pd.read_csv(d / "synth_paths.csv", index_col=0, parse_dates=True)
@@ -133,7 +139,7 @@ def figures(settings: Settings) -> dict[str, Path]:
     a2.set_title("Post/pre fit error ratio")
     a2.set_xlabel("RMSPE ratio")
     a2.legend(fontsize=8)
-    paths["synth"] = save_figure(fig, fig_dir / "synthetic_control.png", SOURCE)
+    paths["synth"] = save_figure(fig, fig_dir / "synthetic_control.png", source)
 
     rows = [("Primary DiD", res["primary"])] + [(CHECK_LABELS.get(k, k), v) for k, v in res["checks"].items()
                                                   if "error" not in v and k != "levels"]  # fmt: skip
@@ -152,7 +158,7 @@ def figures(settings: Settings) -> dict[str, Path]:
     ax.set_title("Primary estimate, placebos and robustness checks")
     ax.set_xlabel("Estimated change in daily trips (%), 95% CI")
     paths["forest"] = save_figure(
-        fig, fig_dir / "robustness.png", SOURCE + " Zone-clustered intervals."
+        fig, fig_dir / "robustness.png", source + " Zone-clustered intervals."
     )
 
     boro = pd.read_csv(d / "monthly_pickups_by_borough.csv", index_col="month")
@@ -166,7 +172,7 @@ def figures(settings: Settings) -> dict[str, Path]:
     ax.set_title("Share of pickups by borough (%)")
     ax.set_ylabel("%")
     ax.legend(ncols=5, fontsize=8.5, loc="upper left")
-    paths["boroughs"] = save_figure(fig, fig_dir / "borough_shares.png", SOURCE + " Descriptive.")
+    paths["boroughs"] = save_figure(fig, fig_dir / "borough_shares.png", source + " Descriptive.")
 
     sp = pd.read_csv(d / "mta_monthly_speeds.csv", index_col=0, parse_dates=True)
     sp = sp[sp.index >= pd.Timestamp("2023-01-01")]
@@ -184,10 +190,24 @@ def figures(settings: Settings) -> dict[str, Path]:
     return paths
 
 
-def write_report(settings: Settings) -> Path:
-    d = out_dir(settings)
+def _persistence_lines(res: dict[str, Any]) -> list[str]:
+    if "persistence" not in res:
+        return []
+    r = res["persistence"]
+    years = [k for k in r if k.isdigit()]
+    return [
+        "- **Did the gap persist?** Mean gap to the same months of 2024 (January to October): "
+        + "; ".join(f"{y} {_ci_pct(r[y])}" for y in years)
+        + f". Change from 2025 to {years[-1]}: {_ci_pct(r['change'])}."
+    ]
+
+
+def write_report(settings: Settings, study: Study = MAIN) -> Path:
+    d = out_dir(settings, study)
+    extension, year = study != MAIN, study.year
+    end = str(study.end.date())
     res = json.loads((d / "phase3_results.json").read_text("utf-8"))
-    paths = figures(settings)
+    paths = figures(settings, study)
     rel = {k: p.relative_to(d).as_posix() for k, p in paths.items()}
     prim, pt, sc, its, dr = (
         res["primary"],
@@ -197,17 +217,30 @@ def write_report(settings: Settings) -> Path:
         res["dr_did"],
     )
     verdict = res["language"]
-    fee = pd.read_csv(d / "charge_by_od_class_2025.csv")
+    fee = pd.read_csv(d / f"charge_by_od_class_{year}.csv")
     yoy = pd.read_csv(d / "yoy_by_flow_class.csv")
-    interp = ROOT / "docs" / "policy" / "interpretation.md"
+    interp = (
+        ROOT / "docs" / "policy" / ("interpretation_2026.md" if extension else "interpretation.md")
+    )
     label = verdict["label"]
     lines = [
-        "# Congestion pricing and ride-hail activity in New York City",
+        "# Congestion pricing and ride-hail activity in New York City"
+        + (f": extension to {study.end_month}" if extension else ""),
         "",
         "*MetroPulse Phase 3 policy analysis. Pre-registered plan: "
         "[ADR-0015](../../../../../docs/adr/0015-phase3-congestion-pricing-causal-protocol.md). "
         f"Generated from `phase3_results.json` (commit `{res['run'].get('commit', '')[:7]}`).*",
         "",
+        *(
+            [
+                "**This is the pre-registered 2026 extension, reported separately from the 2025 study "
+                "([phase3_report.md](../phase3/phase3_report.md)).** Same plan, ten more months; the choices the longer "
+                "period needed were fixed before any 2026 estimate (ADR-0015 amendment 13). The 2025 results are unchanged.",
+                "",
+            ]
+            if extension
+            else []
+        ),
         "## Summary",
         "",
         f"- **Status of the headline estimate: {label}.** "
@@ -219,6 +252,7 @@ def write_report(settings: Settings) -> Path:
         f"- **Completed trips picked up in the toll zone**, relative to trips within the outer boroughs, after seasonal "
         f"adjustment: {_ci_pct(prim)}; wild cluster bootstrap p = {_p(prim['wild_p'])}; "
         f"{prim['treated_zones']} toll-zone and {prim['control_zones']} control zones.",
+        *_persistence_lines(res),
         f"- **Parallel trends (2023 vs 2024 placebo months):** wild bootstrap joint p = {_p(pt['wild_bootstrap_p'])}; "
         f"largest placebo month {np.expm1(pt['max_abs_pre']) * 100:.1f}%. Breakdown value M = {res['breakdown_m']:.2f} "
         "(post-period trend violation, as a multiple of the largest pre-period one, that would make the interval include 0).",
@@ -253,12 +287,17 @@ def write_report(settings: Settings) -> Path:
         "",
         "## 2. Data and treatment geography",
         "",
-        f"Completed Uber and Lyft trips from the TLC High Volume FHV records, 2023-01-01 to 2025-12-31 "
-        f"({res['sample']['zone_days']:,} zone-days in the main panel). The 2026 records are the forecasting holdout "
-        "and were not read. The toll zone is the MTA's list of 38 taxi zones "
+        f"Completed Uber and Lyft trips from the TLC High Volume FHV records, 2023-01-01 to {end} "
+        f"({res['sample']['zone_days']:,} zone-days in the main panel). "
+        + (
+            "The 2026 records were read only after the forecasting holdout had been scored. "
+            if extension
+            else "The 2026 records are the forecasting holdout and were not read. "
+        )
+        + "The toll zone is the MTA's list of 38 taxi zones "
         "([data.ny.gov yfdc-w5jh](https://data.ny.gov/d/yfdc-w5jh)).",
         "",
-        "**Does the geography match who was charged?** Share of 2025 trips carrying the charge, by pickup and drop-off class "
+        f"**Does the geography match who was charged?** Share of {year} trips carrying the charge, by pickup and drop-off class "
         "(charged trips that neither start nor end in the zone passed through it):",
         "",
         "| Pickup class | Drop-off class | Trips | Charged share |",
@@ -286,11 +325,13 @@ def write_report(settings: Settings) -> Path:
         "the controls; $e^{\\beta}-1$ is reported. Fixed effects are absorbed by alternating projections.",
         "",
         "**Event study (year over year).** Seasonality enters as group $\\times$ month-of-year effects, and "
-        "$D_z \\times \\text{month}$ indicators exist for 2023 and 2025 only, so 2024 is the baseline year:",
+        "$D_z \\times \\text{month}$ indicators exist for "
+        + ("2023, 2025 and 2026" if extension else "2023 and 2025 only")
+        + ", so 2024 is the baseline year:",
         "",
-        "$$y_{zt} = \\alpha_z + \\lambda_t + \\gamma_{g(z),\\,m(t)} + \\sum_{k \\in 2023,\\,2025} \\delta_k\\, D_z \\mathbb{1}[t \\in k] + \\varepsilon_{zt}$$",
+        "$$y_{zt} = \\alpha_z + \\lambda_t + \\gamma_{g(z),\\,m(t)} + \\sum_{k \\notin 2024} \\delta_k\\, D_z \\mathbb{1}[t \\in k] + \\varepsilon_{zt}$$",
         "",
-        "$\\delta_k$ for a 2025 month is the policy-year change relative to the same month of 2024; $\\delta_k$ for a 2023 "
+        "$\\delta_k$ for a month from 2025 on is the policy-period change relative to the same month of 2024; $\\delta_k$ for a 2023 "
         "month is a placebo, and $H_0: \\delta_{2023\\text{-}01} = \\dots = \\delta_{2023\\text{-}12} = 0$ is the parallel-trends "
         "test. A version with an indicator for every month was rejected before any real data were used: on synthetic data "
         "it absorbed the seasonality (ADR-0015, amendment 1).",
@@ -313,7 +354,7 @@ def write_report(settings: Settings) -> Path:
         "5 January 2025, and three annual Fourier pairs, with Newey-West errors. It has no control group, so it is "
         "descriptive unless nothing else changed that week.",
         "",
-        "**Doubly robust DiD** (Sant'Anna and Zhao 2020). With $\\Delta Y_z$ the change in mean log trips (2025 vs 2024, "
+        f"**Doubly robust DiD** (Sant'Anna and Zhao 2020). With $\\Delta Y_z$ the change in mean log trips ({year} vs 2024, "
         "same dates), propensity $p(X)$ and outcome model $m_0(X)$ fitted on controls,",
         "",
         "$$\\hat\\tau = \\frac{1}{n}\\sum_z \\Big[\\frac{D_z}{\\bar D} - \\frac{p(X_z)(1-D_z) / (1-p(X_z))}{\\overline{p(1-D)/(1-p)}}\\Big]\\,\\big(\\Delta Y_z - m_0(X_z)\\big).$$",
@@ -327,14 +368,14 @@ def write_report(settings: Settings) -> Path:
         "",
         f"![Weekly trends]({rel['trends']})",
         "",
-        "Year-over-year change in completed trips, 5 Jan - 31 Dec 2025 vs the same dates of 2024 (29 February excluded):",
+        f"Change in completed trips, 5 Jan - {study.end.day} {study.end:%b} {year} vs the same dates of 2024 (29 February excluded):",
         "",
-        "| Trip touches toll zone | Pickup class | 2024 | 2025 | Change |",
+        f"| Trip touches toll zone | Pickup class | 2024 | {year} | Change |",
         "|---|---|---|---|---|",
     ]
     for _, r in yoy.iterrows():
-        lines.append(f"| {'yes' if r['touches_cbd'] else 'no'} | {r['pu_class']} | {int(r['2024']):,} | {int(r['2025']):,} | "
-                     f"{r['change_2025_vs_2024_pct']:+.1f}% |")  # fmt: skip
+        lines.append(f"| {'yes' if r['touches_cbd'] else 'no'} | {r['pu_class']} | {int(r['2024']):,} | {int(r[str(year)]):,} | "
+                     f"{r[f'change_{year}_vs_2024_pct']:+.1f}% |")  # fmt: skip
     tz = res["descriptive"]["toll_zone_share_pct"]
     lines += [
         "",
@@ -379,12 +420,14 @@ def write_report(settings: Settings) -> Path:
         lines.append(
             f"| {label_} | {_pct(r['coef'])} | {_pct(r['ci_low'])} to {_pct(r['ci_high'])} | {_p(r['wild_p'])} |"
         )
-    mta = res["descriptive"]["mta_speed_change_2025_vs_2024_pct"]
+    mta = res["descriptive"][f"mta_speed_change_{year}_vs_2024_pct"]
     lines += [
         "",
         "Independent cross-check: MTA's published taxi and FHV speeds changed by "
         + ", ".join(f"{k} {v:+.1f}%" for k, v in mta.items())
-        + f" (2025 vs the same months of 2024, {len(res['descriptive']['mta_speed_months_compared'])} months).",
+        + f" ({year} vs the same months of 2024, {len(res['descriptive']['mta_speed_months_compared'])} months)."
+        if mta
+        else f"Independent cross-check: not available. The saved MTA speed file has no {year} months.",
         "",
         f"![MTA speeds]({rel['speeds']})",
         "",
@@ -432,15 +475,18 @@ def write_report(settings: Settings) -> Path:
         "charged), and drivers move between areas, so wait times and speeds are equilibrium outcomes for the whole city.",
         "- **One treated region, one start date.** Inference relies on zone-level variation and placebo comparisons, "
         "not on repeated policy changes.",
-        "- **Twelve post-policy months.** 2026 is excluded until the forecasting holdout is scored; the 2026 extension "
-        "will be reported separately with this same plan.",
+        "- **Twenty-two post-policy months,** with November and December seen once after the charge, not twice."
+        if extension
+        else "- **Twelve post-policy months.** The extension to October 2026 is reported separately with this same plan "
+        "(`phase3_2026/phase3_report.md`).",
         "",
         "## 8. Reproduce",
         "",
         "```",
-        "metropulse --profile extended policy --stage aggregate",
-        "metropulse --profile extended policy --stage analyse",
-        "metropulse --profile extended policy --stage report",
+        *(
+            f"metropulse --profile extended policy --stage {s}{' --extension' if extension else ''}"
+            for s in ("aggregate", "analyse", "report")
+        ),
         "```",
     ]
     path = d / "phase3_report.md"

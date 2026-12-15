@@ -123,3 +123,25 @@ def test_research_report_phase5_table_matches_summary() -> None:
             continue
         row = re.search(rf"^\| \**`{name}`.*$", REPORT, re.M)
         assert row and cell in row.group(0), (name, cell)
+
+
+def test_2026_results_in_the_docs_match_the_phase9_files() -> None:
+    p9 = EXTENDED / "phase9"
+    s = json.loads((p9 / "phase9_summary.json").read_text("utf-8"))["confirmatory"]
+    fix = json.loads((p9 / "q4_correction.json").read_text("utf-8"))
+    part3 = REPORT[REPORT.index("# Part III") :]
+    for key in ("q1_skill_vs_2025", "q2_adaptive_vs_frozen"):
+        assert _ci3(s[key], "ci_low", "ci_high") in part3
+    q3 = s["q3_coverage_80"]
+    assert f"{_pct(q3['coverage'])} [{_pct(q3['ci_low'])}, {_pct(q3['ci_high'])}]" in part3
+    assert f"covered {_pct(q3['coverage'])}" in README
+    q4, adj = fix["corrected"]["confirmatory"], fix["corrected"]["holm_adjusted_p"]
+    cost = [f"{abs(q4[k]):,.0f}" for k in ("diff", "ci_low", "ci_high")]
+    assert f"{MINUS}{cost[0]} [{MINUS}{cost[1]}, {MINUS}{cost[2]}]" in part3
+    assert f"| {q4['p']:.4f} | {adj['q4_policy_vs_static']:.4f} |" in part3
+    comp = pd.read_csv(EXTENDED / "phase1" / "holdout_comparisons.csv").set_index("model")
+    for model in ("winner_cadence", "winner_static"):
+        assert _ci3(comp.loc[model].to_dict()) in part3.replace("\n  ", " ")
+    acc = pd.read_csv(p9 / "accuracy_slices.csv")
+    w = acc[(acc["model"] == "winner_static") & (acc["dim"] == "all")].set_index("year")["wape"]
+    assert f"from {_pct(w[2025])} to {_pct(w[2026])}" in README

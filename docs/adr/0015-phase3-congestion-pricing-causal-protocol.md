@@ -226,3 +226,24 @@ condition named. Descriptive before/after changes are always labelled descriptiv
     now excluded. The difference-in-differences estimates do not use this table.
 12. **Registered but not reported:** separate June and July 2024 anticipation coefficients.
     Amendment 1 made 2024 the event-study baseline and covers only November and December.
+13. **The 2026 extension: choices the longer period needs** (2026-12-13, after the forecasting
+    holdout was scored and before any 2026 Phase 3 aggregate or estimate existed).
+    - **What was already known.** The Phase 9 results: citywide demand in each 2026 month was 2.6%
+      to 8.0% above the same month of 2025, and forecast error by zone group. No comparison of
+      toll-zone and control trips in 2026 had been made. The 2025 results were known.
+    - **Period:** 2023-01-01 to 2026-10-31. Units, groups, outcomes, eligibility (fixed on
+      pre-announcement data), methods, checks, draws, seed and language rule do not change.
+    - **Event study:** indicators for 2023, 2025 and 2026; 2024 stays the baseline. The
+      parallel-trends test is still the twelve 2023 months.
+    - **Same-dates comparisons** (doubly robust DiD, year-over-year table, toll-zone share): 2026
+      against 2024, 5 January to 31 October in every year.
+    - **Synthetic control and interrupted time series:** same fitting window; the post-period
+      runs to the last complete week of October 2026.
+    - **One added quantity, descriptive:** the mean event-study coefficient for January to October
+      2026 minus the same mean for 2025, clustered by zone. Below zero means the gap kept widening;
+      near zero means it held. It cannot say whether the charge caused the gap, and it does not
+      enter the language rule.
+    - **MTA speeds:** the saved file ends in August 2025, so there is no 2026 speed cross-check.
+    - **Reporting:** separate folder (`phase3_2026`), separate report. The 2025 results are not
+      replaced. The placebo-date check uses only data before the announcement, so it must
+      reproduce the 2025 study's value; this is checked.

@@ -13,7 +13,8 @@ Every number is copied from the result files named in each section; the dataset 
 - **Part II:** follow-up research on the `extended` profile (Phases 1–7), development data
   only. Results in `reports/generated/actual/extended/` (Phase 5, SIMULATED:
   `reports/generated/synthetic/extended/phase5/`).
-- **Part III:** pre-registered work not yet run (the single 2026 scoring).
+- **Part III:** the single 2026 scoring (Phase 9). Results in
+  `reports/generated/actual/extended/phase9/`.
 
 # Part I: the forecasting study
 
@@ -407,10 +408,62 @@ fingerprints; a point-in-time validation of the feature pipeline; a generated li
 memory per case and compares DuckDB with PySpark in local mode. Measured results:
 [benchmarks.md](benchmarks.md).
 
-# Part III: pre-registered, not yet run
+# Part III: the 2026 out-of-time test (Phase 9, ADR-0021)
 
-- **Phase 9, the single 2026 scoring (ADR-0021):** four confirmatory questions under Holm —
-  degradation against 2025, adaptive against frozen, interval calibration, and whether the
-  adopted allocation policy still beats planning without forecasts.
+January to October 2026, 5,755,755 forecasts over 304 days, scored once with a configuration frozen
+beforehand: model, retraining cadence, interval method, allocation policy, monitor thresholds and
+the source tree were hashed first. Full report: [phase9_report.md](../reports/generated/actual/extended/phase9/phase9_report.md).
 
-No number in this report comes from 2026.
+## Confirmatory questions (Holm, family-wise 5%)
+
+| Question | Estimate [95% CI] | p | Holm p | Reading |
+|---|---|---|---|---|
+| Q1 Skill against 2025 (ratio of MAE / seasonal-naive MAE) | 0.993 [0.919, 1.071] | 0.839 | 0.839 | No detectable change |
+| Q2 Monthly refits against the static model (MAE ratio) | 1.004 [1.000, 1.008] | 0.077 | 0.230 | No detectable difference |
+| Q3 Coverage of the 80% interval | 79.4% [77.9%, 80.7%] | 0.415 | 0.831 | Consistent with 80% |
+| Q4 Daily cost, `lgb_point_mp` minus `static_historical` (SIMULATED) | −200,285 [−211,117, −189,719] | 0.0020 | 0.0078 | Still cheaper than the no-forecast plan |
+
+"No detectable change" is not "no change": the Q1 interval still allows a loss of skill of 7%.
+
+**Q4's p-value was corrected after the run.** The frozen code reported 0.0001 (Holm 0.0004). A
+sign-flip test on ten window-weeks cannot give less than 2/2^10 = 0.00195; an error in the tie
+tolerance let it. The correction was written into ADR-0021 before any 2026 result was seen,
+applied to the saved daily costs, and logged as an incident. Estimate, interval and conclusion did
+not change. Both versions are in `phase9/q4_correction.json`.
+
+## What changed and what did not
+
+- **Raw error rose, relative skill did not.** The static model's WAPE went from 11.1% (2025
+  reference, same recipe a year earlier) to 11.8%; seasonal naive went from 16.2% to 17.4%.
+- **The rise is mostly two months.** January 2026 had WAPE 15.5% against 12.8% a year earlier,
+  February 14.0% against 10.5%. From March to October the ratio to 2025 lay between 0.95 and 1.04.
+  Interval coverage was 72.4% in January and 75.2% in February, 79% or more afterwards.
+  The cause was not investigated, so none is claimed.
+- **No systematic bias.** Total forecast demand was 0.2% below the total observed, while monthly demand
+  ran 2.6% to 8.0% above 2025.
+- **Retraining did not pay.** Monthly refits 1.004 [1.000, 1.008] and quarterly 1.003
+  [1.001, 1.006] against static; quarterly is slightly *worse*. Error-triggered refits never triggered. In 2025 monthly refits
+  gained 0.9%, but 0.2% without December, and 2026 has no December yet.
+- **Against the incumbent** (the pre-registered holdout comparison, Bonferroni over four): the
+  adopted model on its adopted monthly cadence **was no better** than the plain LightGBM, 1.000
+  [0.994, 1.006]. Left unrefitted, it was 0.4% better, 0.996 [0.994, 0.999], about half the gain
+  estimated on the folds that selected it.
+- **Calibration source.** Adding each observed 2026 month to the calibration data gave 79.4% coverage
+  against 78.7% with calibration frozen at 2025, and nearly the same interval score (7.621
+  against 7.628).
+- **Monitoring.** All thresholds were those of 2024. Every alert fell between 5 January and the week
+  of 9 March: concept drift in 11.9% of weeks, coverage 7.1%, feature drift and missingness 4.8%
+  each, against a budget of 3.8%. Monthly feature PSI did not track monthly error
+  (Spearman −0.20, ten months, descriptive).
+- **Allocation (SIMULATED).** On 70 days in five 2026 windows the adopted planner cost 9.7% less
+  than static allocation and 2.1% less than the single-period planner, close to 2025.
+
+## Incidents and limits
+
+- **The scoring was started twice.** The first run was stopped when the computer was shut down, after
+  the 2026 data had been loaded and before any score or prediction was written or shown. It was rerun
+  from the same freeze without changes. Both incidents are in `phase9/incidents.json`.
+- **First-day overlap.** About 1.5% of test rows come from a model refitted on data up to a day past the forecast
+  time (ADR-0021 amendment 4). It slightly favours the refitted model in Q2, which still did not win.
+- **One period.** Ten months of one year are one realization, compared with one earlier year on which the
+  recipe was selected.

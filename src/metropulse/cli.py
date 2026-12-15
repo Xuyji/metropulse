@@ -91,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
         "policy", help="Phase 3 congestion pricing study (ADR-0015); run stages in order"
     )
     p3.add_argument("--stage", required=True, choices=["aggregate", "analyse", "report"])
+    p3.add_argument("--extension", action="store_true", help="the 2026 extension (amendment 13)")
     p2 = sub.add_parser("phase2", help="Phase 2 external data (ADR-0014); run stages in order")
     p2.add_argument("--stage", required=True, choices=["fetch", "ablate", "report"])
     p1.add_argument(
@@ -280,21 +281,24 @@ def main(argv: list[str] | None = None) -> int:
 
             print(json.dumps(phase5_analysis.run_analysis(settings)["decision"], default=str))
     elif args.command == "policy":
+        from metropulse.policy import EXTENSION, MAIN
         from metropulse.research import load_frames
+
+        study = EXTENSION if args.extension else MAIN
 
         _, zones = load_frames(settings)
         if args.stage == "aggregate":
             from metropulse.policy import aggregate
 
-            print(json.dumps(aggregate(settings, zones)))
+            print(json.dumps(aggregate(settings, zones, study)))
         elif args.stage == "analyse":
             from metropulse.policy_analysis import run as run_policy
 
-            print(json.dumps(run_policy(settings, zones)["language"], default=str))
+            print(json.dumps(run_policy(settings, zones, study)["language"], default=str))
         else:
             from metropulse.policy_report import write_report as write_policy_report
 
-            print(write_policy_report(settings))
+            print(write_policy_report(settings, study))
     elif args.command == "phase2":
         from metropulse import phase2
         from metropulse.serving import zones_geojson

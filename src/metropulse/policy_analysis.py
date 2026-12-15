@@ -16,7 +16,7 @@ import pandas as pd
 from metropulse import causal
 from metropulse.config import Settings
 from metropulse.ops import log, run_metadata, write_json
-from metropulse.policy import AIRPORTS, ANNOUNCED, OUTER, POLICY_START, policy_dir
+from metropulse.policy import AIRPORTS, ANNOUNCED, MAIN, OUTER, POLICY_START, Study, policy_dir
 
 MIN_DAILY = 20  # ADR-0015 amendment 4: a unit must average >= 20 trips/day before the announcement
 HEADLINE_REPS, CHECK_REPS = 9999, 999
@@ -24,8 +24,8 @@ DOWNTOWN_BROOKLYN = (33, 65, 66, 97)
 RIVER_ADJACENT = (7, 33, 34, 65, 66, 80, 97, 112, 145, 146, 179, 193, 223, 226, 255, 256, 260)
 
 
-def out_dir(settings: Settings) -> Path:
-    d = settings.paths.reports_dir / "generated" / "actual" / settings.profile / "phase3"
+def out_dir(settings: Settings, study: Study = MAIN) -> Path:
+    d = settings.paths.reports_dir / "generated" / "actual" / settings.profile / study.folder
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -92,16 +92,16 @@ def weekly(panel: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------- the analysis
 
 
-def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
+def run(settings: Settings, zones: pd.DataFrame, study: Study = MAIN) -> dict[str, Any]:
     run_info = run_metadata(settings)
     seed = settings.seed
-    src = policy_dir(settings)
+    src = policy_dir(settings, study)
     units = pd.read_parquet(src / "units.parquet")
     flows = pd.read_parquet(src / "flows.parquet")
-    out = out_dir(settings)
+    out = out_dir(settings, study)
     res: dict[str, Any] = {
         "run": run_info,
-        "period": ["2023-01-01", "2025-12-31"],
+        "period": ["2023-01-01", str(study.end.date())],
         "policy_start": str(POLICY_START.date()),
     }
 
@@ -120,7 +120,14 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
 
     # 2. event study, parallel trends, breakdown
     fit, names, yy, xx, ev_absorb = causal.event_study(
-        base, "y", "treated", "date", "group", [2023, 2025], ["zone", "date"], ["zone"]
+        base,
+        "y",
+        "treated",
+        "date",
+        "group",
+        [2023, *range(2025, study.year + 1)],
+        ["zone", "date"],
+        ["zone"],
     )
     ev = fit.table()
     ev.to_csv(out / "event_study.csv")
@@ -134,6 +141,9 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
     res["breakdown_m"] = causal.breakdown_m(
         res["primary"]["coef"], res["primary"]["se"], ev.loc[pre_names, "coef"].to_numpy()
     )
+
+    if study.year > 2025:
+        res["persistence"] = persistence(fit, study)
 
     # 3. synthetic control (weekly, toll-zone aggregate vs control zones)
     wk = weekly(base)
@@ -185,7 +195,7 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
         "note": "outside the donors' convex hull: the pre-period fit failed, so this estimate is not interpretable"}  # fmt: skip
 
     # 4. interrupted time series (toll zone only: descriptive unless no coincident shock)
-    its = causal.its(np.log(tr[tr.index < pd.Timestamp("2026-01-01")]), POLICY_START)
+    its = causal.its(np.log(tr[tr.index <= study.end]), POLICY_START)
     its.to_csv(out / "its.csv")
     res["its"] = {
         k: float(v)
@@ -194,7 +204,7 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
     }
 
     # 5. doubly robust DiD (zone level), with the overlap check first
-    res["dr_did"] = _dr(base, flows, seed)
+    res["dr_did"] = _dr(base, flows, seed, study)
 
     # 6. assumption checks, placebos, robustness
     checks: dict[str, Callable[[], dict[str, Any]]] = {
@@ -238,11 +248,33 @@ def run(settings: Settings, zones: pd.DataFrame) -> dict[str, Any]:
     res["secondary"]["speed_within_group"] = r
 
     # 8. descriptive tables (labelled as such in the report)
-    res["descriptive"] = _descriptives(settings, flows, zones, out)
+    res["descriptive"] = _descriptives(settings, flows, zones, out, study)
     res["language"] = language_verdict(res)
     write_json(out / "phase3_results.json", res)
     log("policy.analyse", verdict=res["language"]["label"])
     return res
+
+
+def persistence(fit: causal.Fit, study: Study) -> dict[str, Any]:
+    """Amendment 13: did the gap to 2024 change after the first policy year? Mean event-study
+    coefficient of the last year minus that of 2025, over the calendar months both have."""
+    months = range(1, study.end.month + 1)
+
+    def mean_over(*years: int) -> pd.Series:
+        w = pd.Series(0.0, index=fit.coef.index)
+        for sign, y in zip((1, -1), years, strict=False):
+            w[[f"m_{y}-{m:02d}" for m in months]] = sign / len(months)
+        return w
+
+    def estimate(w: pd.Series) -> dict[str, float]:
+        v = w.to_numpy(float)
+        c = float(v @ fit.coef.to_numpy(float))
+        se = float(np.sqrt(v @ fit.vcov.to_numpy(float) @ v))
+        return {"coef": c, "se": se, "ci_low": c - causal.Z95 * se, "ci_high": c + causal.Z95 * se}
+
+    return {"months": [1, study.end.month],
+            **{str(y): estimate(mean_over(y)) for y in (2023, 2025, study.year)},
+            "change": estimate(mean_over(study.year, 2025))}  # fmt: skip
 
 
 def _without(base: pd.DataFrame, drop: set[int], seed: int) -> Callable[[], dict[str, Any]]:
@@ -271,11 +303,11 @@ def _levels(base: pd.DataFrame, seed: int) -> dict[str, Any]:
     return r
 
 
-def _dr(base: pd.DataFrame, flows: pd.DataFrame, seed: int) -> dict[str, Any]:
+def _dr(base: pd.DataFrame, flows: pd.DataFrame, seed: int, study: Study) -> dict[str, Any]:
     b = base.copy()
-    window = b["date"].dt.dayofyear >= 5  # 5 Jan - 31 Dec in each year
+    window = _same_dates(b["date"], study)
     y24 = b[window & (b["date"].dt.year == 2024)].groupby("zone")["y"].mean()
-    y25 = b[window & (b["date"].dt.year == 2025)].groupby("zone")["y"].mean()
+    y_last = b[window & (b["date"].dt.year == study.year)].groupby("zone")["y"].mean()
     y23 = b[window & (b["date"].dt.year == 2023)].groupby("zone")["y"].mean()
     f = (
         flows[pd.to_datetime(flows["date"]).dt.year == 2023]
@@ -284,7 +316,7 @@ def _dr(base: pd.DataFrame, flows: pd.DataFrame, seed: int) -> dict[str, Any]:
         .unstack(fill_value=0)
     )
     share = f.div(f.sum(axis=1), axis=0)
-    z = pd.DataFrame({"dy": y25 - y24, "lvl": y23, "growth": y24 - y23,
+    z = pd.DataFrame({"dy": y_last - y24, "lvl": y23, "growth": y24 - y23,
                       "air": share.get("airport", 0), "to_mn": share.get("cbd", 0) + share.get("manhattan_north", 0)}).dropna()  # fmt: skip
     d = b.groupby("zone")["treated"].first().reindex(z.index).to_numpy()
     x = z[["lvl", "growth", "air", "to_mn"]].to_numpy()
@@ -294,11 +326,19 @@ def _dr(base: pd.DataFrame, flows: pd.DataFrame, seed: int) -> dict[str, Any]:
     return r
 
 
+def _same_dates(date: pd.Series, study: Study) -> pd.Series:
+    """5 January to the study's last calendar month, in every year."""
+    keep: pd.Series = date.dt.dayofyear.ge(5) & date.dt.month.le(study.end.month)
+    return keep
+
+
 def _descriptives(
-    settings: Settings, flows: pd.DataFrame, zones: pd.DataFrame, out: Path
+    settings: Settings, flows: pd.DataFrame, zones: pd.DataFrame, out: Path, study: Study
 ) -> dict[str, Any]:
     """Before/after tables. Descriptive only: no control group, no adjustment."""
-    cbd = set(json.loads((policy_dir(settings) / "aggregate.json").read_text("utf-8"))["cbd_zones"])
+    cbd = set(
+        json.loads((policy_dir(settings, study) / "aggregate.json").read_text("utf-8"))["cbd_zones"]
+    )
     f = flows.copy()
     f["date"] = pd.to_datetime(f["date"])
     f["month"] = f["date"].dt.to_period("M").astype(str)
@@ -312,17 +352,18 @@ def _descriptives(
     f.groupby(["month", "do_class"])["trips"].sum().unstack().to_csv(
         out / "monthly_trips_by_destination_class.csv"
     )
-    # Geography check: which origin-destination classes actually carried the charge in 2025.
-    y25 = f[f["date"] >= POLICY_START]
-    fee = y25.groupby(["pu_class", "do_class"])[["trips", "fee_trips"]].sum()
+    # Geography check: which origin-destination classes actually carried the charge
+    # in the study's last year.
+    last = f[(f["date"] >= POLICY_START) & (f["date"].dt.year == study.year)]
+    fee = last.groupby(["pu_class", "do_class"])[["trips", "fee_trips"]].sum()
     fee["charged_share"] = fee["fee_trips"] / fee["trips"]
-    fee.to_csv(out / "charge_by_od_class_2025.csv")
-    # Year-over-year change by flow class, same calendar window (5 Jan - 31 Dec).
+    fee.to_csv(out / f"charge_by_od_class_{study.year}.csv")
+    # Year-over-year change by flow class, same calendar window.
     f["touches_cbd"] = f["pu"].isin(cbd) | (f["do_class"] == "cbd")
     leap_day = (f["date"].dt.month == 2) & (f["date"].dt.day == 29)  # 2024 only
-    w = f[(f["date"].dt.dayofyear >= 5) & ~leap_day]
+    w = f[_same_dates(f["date"], study) & ~leap_day]
     yoy = w.groupby([w["date"].dt.year, "touches_cbd", "pu_class"])["trips"].sum().unstack(0)
-    yoy["change_2025_vs_2024_pct"] = (yoy[2025] / yoy[2024] - 1) * 100
+    yoy[f"change_{study.year}_vs_2024_pct"] = (yoy[study.year] / yoy[2024] - 1) * 100
     yoy.to_csv(out / "yoy_by_flow_class.csv")
     share = w.groupby([w["date"].dt.year, "touches_cbd"])["trips"].sum().unstack()
     share = (share[True] / share.sum(axis=1) * 100).rename("share_of_trips_touching_toll_zone_pct")
@@ -345,13 +386,13 @@ def _descriptives(
     sp = speeds.pivot(index="month", columns="zone", values="speed")
     sp.to_csv(out / "mta_monthly_speeds.csv")
     years = pd.DatetimeIndex(sp.index).year
-    both = sp[years == 2025].copy()
+    both = sp[years == study.year].copy()
     prior = sp[years == 2024].copy()
-    prior.index = prior.index + pd.DateOffset(years=1)
+    prior.index = prior.index + pd.DateOffset(years=study.year - 2024)
     common = both.index.intersection(prior.index)
     mta = ((both.loc[common] / prior.loc[common] - 1) * 100).mean().to_dict()
     return {"toll_zone_share_pct": {int(k): float(v) for k, v in share.items()},
-            "mta_speed_change_2025_vs_2024_pct": {str(k): float(v) for k, v in mta.items()},
+            f"mta_speed_change_{study.year}_vs_2024_pct": {str(k): float(v) for k, v in mta.items() if len(common)},
             "mta_speed_months_compared": [str(m.date()) for m in common]}  # fmt: skip
 
 
