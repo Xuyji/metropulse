@@ -31,9 +31,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Known vulnerabilities in locked runtime dependencies (OSV/PyPI advisory data)
+        # Two exceptions, both without a fixed release on 2026-12-22 (reasons in ADR-0011). Remove once fixed.
         run: |
           uv export --locked --all-extras --no-dev --no-emit-project --no-hashes -q > requirements.txt
-          uvx pip-audit==2.9.0 -r requirements.txt --disable-pip --no-deps --progress-spinner off
+          uvx pip-audit==2.9.0 -r requirements.txt --disable-pip --no-deps --progress-spinner off \
+            --ignore-vuln GHSA-fhjh-xqqj-cjf5 --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: Secrets in tracked files
         # Hex-entropy detector off: every report carries SHA-256 provenance hashes by design.
         run: |
