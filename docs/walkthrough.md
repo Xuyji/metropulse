@@ -48,7 +48,9 @@ model was no better than the one it replaced.
 
 ## See it
 
-- **Dashboard, no install:** <https://xuyji.github.io/metropulse/site/index.html>
+- **Dashboard, no install:** <https://xuyji.github.io/metropulse/site/index.html>. It includes the
+  [2026 test](https://xuyji.github.io/metropulse/site/index.html#holdout) and an explorer for all 263
+  zones in two periods of 2025.
 - **The full app** (needs the result files from the pipeline):
 
   ```bash

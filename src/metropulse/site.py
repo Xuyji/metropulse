@@ -1,9 +1,10 @@
-"""Static public dashboard: one self-contained HTML file built from compact, precomputed results.
+"""Static public dashboard: an HTML file and its explorer data, built from precomputed results.
 
-`metropulse --profile study site` writes site/index.html. It needs no server, no JavaScript
-library and none of the 17.56 GB raw data: every chart is inline SVG, every number is read from a
-committed result file (named under each section), and the small interactive parts (zone picker,
-tooltips) are plain JavaScript over a few hundred kB of embedded JSON.
+`metropulse --profile study site` writes site/index.html and site/explorer.js. It needs no server,
+no JavaScript library and none of the 17.56 GB raw data: every chart is inline SVG, every number is
+read from a committed result file (named under each section), and the small interactive parts (zone
+picker, tooltips) are plain JavaScript. The explorer's hourly series sit in a script file, not JSON,
+so the page also works when opened straight from disk.
 
 Every section carries its provenance: historical observation, evaluation of a past period,
 development-period experiment, or SIMULATED scenario.
@@ -11,6 +12,7 @@ development-period experiment, or SIMULATED scenario.
 
 from __future__ import annotations
 
+import calendar
 import html
 import json
 import math
@@ -28,6 +30,7 @@ SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7
 TEXT, TEXT2, GRID, MUTED = "#191919", "#5c5c5c", "#e6e6e6", "#a3a3a3"
 BADGES = {"historical": ("Historical observation", "#5c5c5c"),
           "evaluation": ("Evaluation of a past period", "#00866c"),
+          "holdout": ("Unseen test, scored once", "#00866c"),
           "experiment": ("Development experiment (2024 data only)", "#1b64be"),
           "simulated": ("SIMULATED scenario", "#c2570c")}  # fmt: skip
 MODEL_NAMES = {"seasonal_naive": "Seasonal naive", "hist_median_4wk": "4-week median",
@@ -47,7 +50,6 @@ STRESS_NAMES = {"normal": "Normal days", "congestion_pricing_launch": "Congestio
 INTERVAL_NAMES = {"static": "Static (in use at the time)", "holiday_aware": "Holiday-aware widening",
                   "recent_month": "Recent month only", "poisson_scaled": "Poisson-scaled"}  # fmt: skip
 TARGET_BAND = (0.75, 0.85)  # acceptable coverage of an 80% interval in one zone (ADR-0016)
-EXPLORER_ZONES = 12
 EXPLORER_WINDOWS = [("A normal fortnight, March 2025", "2025-03-03", "2025-03-17"),
                     ("Thanksgiving week 2025", "2025-11-24", "2025-12-01")]  # fmt: skip
 
@@ -247,6 +249,11 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
             ("Error vs seasonal-naive baseline", f"{head['ratio']:.3f}× (95% CI {head['ci_low']:.3f}–{head['ci_high']:.3f})", "evaluation"),
             (f"80% band coverage, 2025, all zones pooled ({pct(off_target, 0)} of zones fall outside 75–85%)",
              pct(pooled_cover), "evaluation")]  # fmt: skip
+    phase9 = phase4.parent / "phase9"
+    if (phase9 / "phase9_summary.json").exists():
+        q3 = json.loads((phase9 / "phase9_summary.json").read_text("utf-8"))["confirmatory"]
+        kpis.append(("80% band coverage, Jan–Oct 2026, scored once",
+                     pct(q3["q3_coverage_80"]["coverage"]), "holdout"))  # fmt: skip
     kpi_html = "".join(f'<div class="kpi"><div class="kl">{esc(k)}</div><div class="kv">{esc(v)}</div>{badge(b)}</div>'
                        for k, v, b in kpis)  # fmt: skip
 
@@ -327,6 +334,7 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
             + interval_plot(crow)
             + source("reports/generated/actual/study/research/final_comparisons.csv"),
         ),
+        ("holdout", "The unseen test: January to October 2026", _holdout_html(phase9)),
         (
             "where",
             "Where forecasts struggle",
@@ -363,10 +371,10 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
             badge("evaluation")
             + "<p>Tuned LightGBM 1-hour-ahead forecasts against what happened, with the adopted 80% band. "
             "The band should contain the actual value in about 80% of hours. Pick a zone and period.</p>"
-            f"<p class='note'><b>What this sample covers:</b> {len(explorer['zones'])} of {len(cover)} zones, "
-            "spaced evenly from busiest to quietest, in two periods of 2025, one hour ahead. These are past "
-            "forecasts, not live ones. The band method was chosen using this same year, so this is development "
-            "evidence.</p>"
+            f"<p class='note'><b>What this covers:</b> all {len(explorer['zones'])} zones, in two periods of 2025, one "
+            "hour ahead. These are past forecasts, not live ones. The band method was chosen using this same year, so "
+            "this is development evidence. The 2026 test saved only summary results, so 2026 can't be shown here by "
+            "zone and hour.</p>"
             + "<div class='ctl'><label>Zone <select id='zsel'></select></label> <label>Period <select id='wsel'></select></label></div>"
             + "<p id='excov' class='cov' role='status'></p>"
             + "<svg id='ex' viewBox='0 0 900 260' class='chart' role='img' aria-label='Forecast versus actual'></svg>"
@@ -374,6 +382,7 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
             f"<span class='ln' style='background:{BLUE}'></span>forecast <span class='ln' style='background:{TEXT}'></span>actual</div>"
             + source(
                 "reports/generated/actual/extended/phase4/zone_coverage.csv",
+                "site/explorer.js",
                 "data/gold/extended/phase4/bands_1h.parquet (not committed)",
             ),
         ),
@@ -386,7 +395,6 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
     meta = run_metadata(settings)
     page = PAGE.format(
         body=body,
-        data=safe_json(explorer),
         commit=esc(
             (meta["commit"] or "uncommitted")[:7]
             + (" with uncommitted changes" if meta["dirty"] else "")
@@ -398,6 +406,9 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     path = out / "index.html"
     path.write_text(page, encoding="utf-8")
+    (out / "explorer.js").write_text(
+        f"window.EXPLORER={safe_json(explorer)};\n", encoding="utf-8", newline="\n"
+    )
     return path
 
 
@@ -426,6 +437,118 @@ def noise_floor_sentence(floor: float, model_mae: float) -> str:
 def safe_json(obj: object) -> str:
     """JSON for embedding inside <script>: '<' is escaped so text from data can never close the tag."""
     return json.dumps(obj, separators=(",", ":")).replace("<", r"\u003c")
+
+
+def paired_bars(
+    rows: list[tuple[str, float, float]], names: tuple[str, str], width: int = 640
+) -> str:
+    """Two values per category as columns; the first series is muted (the reference)."""
+    left, base, top, height = 44, 190, 14, 222
+    vmax = max(max(a, b) for _, a, b in rows) * 1.1
+    slot = (width - left - 10) / len(rows)
+    bar = min(slot * 0.36, 22)
+    out = [f'<svg viewBox="0 0 {width} {height}" role="img" class="chart" '
+           f'aria-label="{esc(names[0])} against {esc(names[1])}">']  # fmt: skip
+    for v in np.arange(0, vmax, 0.05):
+        y = base - (base - top) * v / vmax
+        out.append(f'<line x1="{left}" x2="{width - 10}" y1="{y:.1f}" y2="{y:.1f}" class="grid"/>'
+                   f'<text x="{left - 6}" y="{y + 4:.1f}" text-anchor="end" class="tick">{pct(v, 0)}</text>')  # fmt: skip
+    for i, (label, a, b) in enumerate(rows):
+        mid = left + slot * (i + 0.5)
+        out.append(
+            f'<g class="hov"><title>{esc(label)}: {esc(names[0])} {pct(a)}, {esc(names[1])} {pct(b)}</title>'
+        )
+        for x, v, fill in ((mid - bar - 1, a, MUTED), (mid + 1, b, BLUE)):
+            h = (base - top) * v / vmax
+            out.append(
+                f'<rect x="{x:.1f}" y="{base - h:.1f}" width="{bar:.1f}" height="{h:.1f}" rx="3" fill="{fill}"/>'
+            )
+        out.append(f'</g><text x="{mid:.1f}" y="{base + 18}" text-anchor="middle" class="tick">{esc(label)}</text>')  # fmt: skip
+    out.append("</svg>")
+    legend = "".join(f"<span class='sw' style='background:{c}'></span>{esc(n)} "
+                     for n, c in zip(names, (MUTED, BLUE), strict=True))  # fmt: skip
+    return "".join(out) + f"<div class='legend'>{legend}</div>"
+
+
+def _holdout_html(d: Path) -> str:
+    """The 2026 test, read from the files its one scoring run wrote (ADR-0021)."""
+    if not (d / "phase9_summary.json").exists():
+        return badge("holdout") + "<p>The 2026 test has not been run for this build.</p>"
+    summary = json.loads((d / "phase9_summary.json").read_text("utf-8"))
+    # Q4's p-value was corrected after the run; the original stays in phase9_summary.json.
+    fixed = json.loads((d / "q4_correction.json").read_text("utf-8"))["corrected"]
+    q, holm, notes = summary["confirmatory"], fixed["holm_adjusted_p"], fixed["conclusions"]
+    q1, q2, q3, q4 = (
+        q["q1_skill_vs_2025"],
+        q["q2_adaptive_vs_frozen"],
+        q["q3_coverage_80"],
+        fixed["confirmatory"],
+    )
+
+    def ratio(c: dict[str, float]) -> str:
+        return f"{c['ratio']:.3f}× ({c['ci_low']:.3f}–{c['ci_high']:.3f})"
+
+    rows = pd.DataFrame(
+        [
+            ("Did the model keep its lead over the seasonal-naive baseline? (2026 error ratio ÷ 2025's)",
+             ratio(q1), holm["q1_skill_vs_2025"], notes["q1"]),
+            ("Did monthly retraining help? (retrained ÷ frozen error)",
+             ratio(q2), holm["q2_adaptive_vs_frozen"], notes["q2"]),
+            ("Did the 80% intervals hold?",
+             f"{pct(q3['coverage'])} ({pct(q3['ci_low'])}–{pct(q3['ci_high'])})", holm["q3_coverage_80"], notes["q3"]),
+            ("SIMULATED: daily cost of forecast-driven positioning minus static positioning",
+             f"{q4['diff']:,.0f} ({q4['ci_low']:,.0f} to {q4['ci_high']:,.0f})", holm["q4_policy_vs_static"], notes["q4"]),
+        ],
+        columns=["Question, fixed in advance", "Result (95% interval)", "Adjusted p", "Reading"],
+    )  # fmt: skip
+    acc = pd.read_csv(d / "accuracy_slices.csv", dtype={"slice": str})
+    acc = acc[acc["model"] == "winner_static"]
+    total = acc[acc["dim"] == "all"].set_index("year")["wape"]
+    month = acc[acc["dim"] == "month"].pivot(index="slice", columns="year", values="wape")
+    month = month.loc[sorted(month.index, key=int)]
+    bars = [
+        (calendar.month_abbr[int(str(m))], float(v[2025]), float(v[2026]))
+        for m, v in month.iterrows()
+    ]
+    cov = pd.read_csv(d / "intervals_frozen_vs_adaptive.csv", dtype={"slice": str})
+    cov = cov[(cov["calibration"] == "adaptive") & (cov["dim"] == "month")].set_index("slice")
+    tab = pd.DataFrame(
+        {
+            "Month": [b[0] for b in bars],
+            "WAPE 2025": [b[1] for b in bars],
+            "WAPE 2026": [b[2] for b in bars],
+            "80% band coverage 2026": [float(cov.loc[m, "cov_80"]) for m in month.index],
+        }
+    )
+    frozen = summary["frozen"]
+    return (
+        badge("holdout")
+        + "<p>The model, interval method and questions were frozen and hashed before any 2026 data was scored. "
+        f"January to October 2026 was then scored once (model SHA-256 <code>{esc(frozen['model_sha256'][:12])}</code>).</p>"
+        + table(rows, {"Adjusted p": lambda v: f"{v:.3f}"})
+        + "<h3>Error by month, frozen model</h3>"
+        + paired_bars(bars, ("2025 reference", "2026"))
+        + f"<p class='cap'>WAPE over 1, 6 and 24 hours ahead (lower is better). Overall it rose from {pct(total[2025])} to "
+        f"{pct(total[2026])}, mostly in January and February. The baseline got worse too, which is why the lead "
+        "over it held.</p>"
+        + "<details><summary>Table: error and interval coverage by month</summary>"
+        + table(tab, {c: (lambda v: pct(v)) for c in tab.columns[1:]})
+        + "</details>"
+        + "<ul><li>“No detectable change” is not proof of no change: the interval for the first question runs from "
+        f"{100 * (1 - q1['ci_low']):.0f}% better to {100 * (q1['ci_high'] - 1):.0f}% worse.</li>"
+        "<li>Coverage is an average over all zones and hours. In 2025 single zones, above all the airports, were far "
+        "below 80%. Coverage by zone was not saved for 2026.</li>"
+        "<li>The run was interrupted once and restarted before any 2026 result was written or seen. One p-value (the "
+        "simulated comparison) was later corrected. Both are in the incident log.</li>"
+        "<li>2026 is now used up: any later choice needs newer data.</li></ul>"
+        + source(
+            "reports/generated/actual/extended/phase9/phase9_summary.json",
+            "q4_correction.json",
+            "accuracy_slices.csv",
+            "intervals_frozen_vs_adaptive.csv",
+            "incidents.json",
+        )
+    )
 
 
 def _experiments_html(exp: Path) -> str:
@@ -590,37 +713,47 @@ def _method_html() -> str:
 
 
 def _explorer_data(bands: Path, cover: pd.DataFrame, geo: dict[str, Any]) -> dict[str, Any]:
-    names = {int(f["properties"]["LocationID"]): f"{f['properties'].get('zone')} ({f['properties'].get('borough')})"
-             for f in geo["features"]}  # fmt: skip
-    ranked = cover.sort_values("mean_trips", ascending=False).index.tolist()
-    picks = [ranked[int(i)] for i in np.linspace(0, len(ranked) - 1, EXPLORER_ZONES).round()]
-    fc = pd.read_parquet(bands, filters=[("zone", "in", picks)])
+    props = {int(f["properties"]["LocationID"]): f["properties"] for f in geo["features"]}
+    fc = pd.read_parquet(bands)
+    ranked = cover.sort_values("mean_trips", ascending=False).index
+    coverage = cover["cov_80_1h"].to_dict()
+    zones = [int(z) for z in ranked if z in set(fc["zone"])]
+
+    def num(v: float) -> float | int | None:
+        if not np.isfinite(v):
+            return None
+        x = round(float(v), 1)
+        return int(x) if x == int(x) else x  # "5", not "5.0": a third off the file
+
     data: dict[str, Any] = {
         "zones": [
             {
-                "id": int(z),
-                "name": names.get(int(z), str(z)),
-                "cov": round(100 * float(cover.loc[z, "cov_80_1h"]), 1),
+                "id": z,
+                "name": str(props.get(z, {}).get("zone", z)),
+                "boro": str(props.get(z, {}).get("borough", "")),
+                "cov": round(100 * float(coverage[z]), 1),
             }
-            for z in picks
+            for z in zones
         ],
         "target": [round(100 * b) for b in TARGET_BAND],
         "windows": [],
         "series": {},
     }
     for label, start, end in EXPLORER_WINDOWS:
-        data["windows"].append({"label": label, "start": start})
         part = fc[(fc["target_time"] >= start) & (fc["target_time"] < end)]
+        hours = np.sort(part["target_time"].unique())
+        data["windows"].append({"label": label, "start": start,
+                                "t": pd.DatetimeIndex(hours).strftime("%m-%d %H:00").tolist()})  # fmt: skip
         for z in part["zone"].unique():
             g = part[part["zone"] == z].sort_values("target_time")
+            if not np.array_equal(g["target_time"].to_numpy(), hours):
+                raise ValueError(f"zone {z} is missing hours in the window starting {start}")
             seen = g[g["target"].notna()]
             data["series"][f"{int(z)}|{start}"] = {
                 # counted before rounding, which moves quiet zones by up to 3 points
                 "n": len(seen), "hit": int(seen["target"].between(seen["lo"], seen["hi"]).sum()),
-                "t": g["target_time"].dt.strftime("%m-%d %H:00").tolist(),
-                "y": [None if not np.isfinite(v) else round(float(v), 1) for v in g["target"]],
-                "f": [round(float(v), 1) for v in g["pred"]],
-                "lo": [round(float(v), 1) for v in g["lo"]], "hi": [round(float(v), 1) for v in g["hi"]]}  # fmt: skip
+                "y": [num(v) for v in g["target"]], "f": [num(v) for v in g["pred"]],
+                "lo": [num(v) for v in g["lo"]], "hi": [num(v) for v in g["hi"]]}  # fmt: skip
     return data
 
 
@@ -651,15 +784,21 @@ nav{{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--g);padd
 footer{{color:var(--t2);font-size:12px;margin-top:40px;border-top:1px solid var(--g);padding-top:10px}}
 </style></head><body><main>
 <h1>MetroPulse</h1><p class="sub">Forecasting NYC ride-hail demand, and a simulated look at where vehicles should wait</p>
-<nav><a href="#accuracy">Accuracy</a><a href="#comparisons">Significance</a><a href="#where">Weak spots</a><a href="#maps">Maps</a><a href="#explorer">Explorer</a><a href="#experiments">Experiments</a><a href="#fleet">Simulation</a><a href="#method">Method</a></nav>
+<nav><a href="#accuracy">Accuracy</a><a href="#comparisons">Significance</a><a href="#holdout">2026 test</a><a href="#where">Weak spots</a><a href="#maps">Maps</a><a href="#explorer">Explorer</a><a href="#experiments">Experiments</a><a href="#fleet">Simulation</a><a href="#method">Method</a></nav>
 {body}
 <footer>Built from committed result files at commit {commit}, {generated}. Public NYC TLC data; not affiliated with the TLC, Uber or Lyft.</footer>
 </main>
-<script id="exdata" type="application/json">{data}</script>
+<script src="explorer.js"></script>
 <script>
 (function(){{
-const D=JSON.parse(document.getElementById('exdata').textContent), zs=document.getElementById('zsel'), ws=document.getElementById('wsel'), svg=document.getElementById('ex');
-D.zones.forEach(z=>zs.add(new Option(z.name,z.id))); D.windows.forEach(w=>ws.add(new Option(w.label,w.start)));
+const D=window.EXPLORER;
+if(!D){{document.getElementById('excov').textContent='The explorer data (explorer.js) did not load.';return}}
+const zs=document.getElementById('zsel'), ws=document.getElementById('wsel'), svg=document.getElementById('ex');
+[...new Set(D.zones.map(z=>z.boro))].sort().forEach(b=>{{
+  const g=document.createElement('optgroup'); g.label=b;
+  D.zones.filter(z=>z.boro==b).sort((a,c)=>a.name.localeCompare(c.name)).forEach(z=>g.append(new Option(z.name,z.id))); zs.append(g)}});
+zs.value=D.zones[0].id;  // the busiest zone
+ D.windows.forEach(w=>ws.add(new Option(w.label,w.start)));
 const NS='http://www.w3.org/2000/svg';
 function el(n,a){{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e}}
 function cover(s){{
@@ -670,8 +809,8 @@ function cover(s){{
     +'. In the period shown: '+(s.n?Math.round(100*s.hit/s.n)+'% of '+s.n+' hours.':'no data.');
 }}
 function draw(){{
-  const s=D.series[zs.value+'|'+ws.value]; svg.innerHTML=''; if(!s){{return}} cover(s);
-  const W=900,H=260,L=46,R=10,T=10,B=28,n=s.t.length, vals=s.hi.concat(s.y.filter(v=>v!==null));
+  const s=D.series[zs.value+'|'+ws.value], hrs=D.windows.find(w=>w.start==ws.value).t; svg.innerHTML=''; if(!s){{return}} cover(s);
+  const W=900,H=260,L=46,R=10,T=10,B=28,n=hrs.length, vals=s.hi.concat(s.y.filter(v=>v!==null));
   const ymax=Math.max(1,...vals)*1.05, x=i=>L+(W-L-R)*i/Math.max(n-1,1), y=v=>H-B-(H-T-B)*v/ymax;
   for(let k=0;k<=4;k++){{const v=ymax*k/4;svg.append(el('line',{{x1:L,x2:W-R,y1:y(v),y2:y(v),class:'grid'}}));const t=el('text',{{x:L-6,y:y(v)+4,'text-anchor':'end',class:'tick'}});t.textContent=Math.round(v);svg.append(t)}}
   let band='M'+s.hi.map((v,i)=>x(i)+','+y(v)).join('L')+'L'+s.lo.map((v,i)=>x(n-1-i)+','+y(s.lo[n-1-i])).join('L')+'Z';
@@ -679,11 +818,11 @@ function draw(){{
   svg.append(el('polyline',{{points:s.f.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:'{blue}','stroke-width':2}}));
   let d='',pen=false; s.y.forEach((v,i)=>{{if(v===null){{pen=false;return}} d+=(pen?'L':'M')+x(i)+','+y(v); pen=true}});
   svg.append(el('path',{{d:d,fill:'none',stroke:'{text}','stroke-width':1.5}}));
-  for(let i=0;i<n;i+=24){{const t=el('text',{{x:x(i),y:H-8,'text-anchor':'middle',class:'tick'}});t.textContent=s.t[i].slice(0,5);svg.append(t)}}
+  for(let i=0;i<n;i+=24){{const t=el('text',{{x:x(i),y:H-8,'text-anchor':'middle',class:'tick'}});t.textContent=hrs[i].slice(0,5);svg.append(t)}}
   const hl=el('line',{{y1:T,y2:H-B,stroke:'#999','stroke-width':1,visibility:'hidden'}}), tip=el('text',{{x:W-R,y:T+12,'text-anchor':'end',class:'lab'}}); svg.append(hl,tip);
   svg.onmousemove=e=>{{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(n-1,Math.round((px-L)/(W-L-R)*(n-1))));
     hl.setAttribute('x1',x(i));hl.setAttribute('x2',x(i));hl.setAttribute('visibility','visible');
-    tip.textContent=s.t[i]+'  actual '+(s.y[i]===null?'n/a':s.y[i])+'  forecast '+s.f[i]+'  band '+s.lo[i]+'–'+s.hi[i]}};
+    tip.textContent=hrs[i]+'  actual '+(s.y[i]===null?'n/a':s.y[i])+'  forecast '+s.f[i]+'  band '+s.lo[i]+'–'+s.hi[i]}};
   svg.onmouseleave=()=>{{hl.setAttribute('visibility','hidden');tip.textContent=''}};
 }}
 zs.onchange=draw; ws.onchange=draw; draw();

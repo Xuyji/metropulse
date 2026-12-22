@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from metropulse.config import Settings
 from metropulse.site import build_site, choropleth, hbars, interval_plot
@@ -94,8 +95,11 @@ def test_build_site_from_minimal_results(app_settings: Settings, tmp_path: Path)
         assert label in page
     assert "have not been run for this build" in page and "has not been run for this build" in page
     assert "https://" not in page.split("<footer>")[0]  # no external resources are loaded
-    assert "alert(1)</script>" not in page  # a hostile zone name cannot close the data script
-    data = json.loads(page.split('type="application/json">')[1].split("</script>")[0])
+    script = (path.parent / "explorer.js").read_text("utf-8")
+    assert "alert(1)</script>" not in page + script  # a hostile zone name cannot close a script
+    assert '<script src="explorer.js">' in page
+    assert "The 2026 test has not been run for this build" in page
+    data = json.loads(script.removeprefix("window.EXPLORER=").rstrip(";\n"))
     assert data["zones"][0]["name"].startswith("</script>") or any(
         "</script>" in z["name"] for z in data["zones"]
     )
@@ -103,7 +107,24 @@ def test_build_site_from_minimal_results(app_settings: Settings, tmp_path: Path)
     assert {z["id"]: z["cov"] for z in data["zones"]} == {1: 25.0, 2: 100.0}
     one, two = data["series"]["1|2025-03-03"], data["series"]["2|2025-03-03"]
     assert (one["hit"], one["n"]) == (1, 4) and (two["hit"], two["n"]) == (3, 3)
+    assert one["y"] == [5, 9, 9, 9] and two["y"][3] is None
+    assert len(data["windows"][0]["t"]) == 4
     assert "all zones pooled (100% of zones fall outside 75" in page
+
+
+def test_explorer_refuses_a_zone_with_missing_hours(app_settings: Settings, tmp_path: Path) -> None:
+    from metropulse.site import _explorer_data
+
+    s = app_settings.model_copy(update={"paths": app_settings.paths.model_copy(
+        update={"reports_dir": tmp_path / "reports", "data_dir": tmp_path / "data"})})  # fmt: skip
+    _write_bands(s)
+    path = s.paths.data_dir / "gold" / "extended" / "phase4" / "bands_1h.parquet"
+    pd.read_parquet(path).iloc[:-1].to_parquet(path)
+    cover = pd.DataFrame(
+        {"zone": [1, 2], "mean_trips": [9.0, 1.0], "cov_80_1h": [0.25, 1.0]}
+    ).set_index("zone")
+    with pytest.raises(ValueError, match="zone 2 is missing hours"):
+        _explorer_data(path, cover, _geo())
 
 
 def test_noise_floor_sentence_reports_the_computed_share() -> None:

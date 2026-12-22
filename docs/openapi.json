@@ -3,7 +3,7 @@
   "info": {
     "title": "MetroPulse API",
     "description": "Historical replay of public NYC TLC HVFHV data, forecast evaluation, and SIMULATED fleet scenarios. Not a live feed; not production. Provenance classes: **historical**: Observed completed trips from public TLC records (historical replay, not live).; **forecast**: Model predictions for past periods, shown next to what actually happened.; **evaluation**: Error and calibration metrics computed on held-out data.; **simulated**: Hypothetical fleet scenarios under stated assumptions. Not observed outcomes.; **reference**: Static reference data (zone geometry and names).",
-    "version": "0.0.1"
+    "version": "1.0.0"
   },
   "paths": {
     "/health": {
