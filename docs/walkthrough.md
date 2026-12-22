@@ -1,7 +1,15 @@
 # MetroPulse in two minutes
 
-*A script you can read aloud in about two minutes, then the commands to see it yourself. Every
-number is in a committed result file.*
+*A recording, a script you can read aloud in about two minutes, and the commands to see it yourself.
+Every number is in a committed result file.*
+
+## The recording
+
+<video controls width="100%" src="media/walkthrough.webm"></video>
+
+[Watch the recording](https://xuyji.github.io/metropulse/docs/media/walkthrough.webm) (79 seconds, no
+sound). A real browser session on the published dashboard on 2026-12-22. A script does the scrolling and
+clicking and adds the captions: [record.mjs](media/record.mjs).
 
 ## The script
 

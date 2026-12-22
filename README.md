@@ -21,7 +21,8 @@ hours, how sure can we be, and does a better forecast change where idle vehicles
 > **SIMULATED** under assumed supply and costs. No business impact is claimed.
 
 **[Live dashboard](https://xuyji.github.io/metropulse/site/index.html)** ·
-**[2-minute walkthrough](docs/walkthrough.md)** ·
+**[79-second recording](https://xuyji.github.io/metropulse/docs/media/walkthrough.webm)** ·
+**[Walkthrough](docs/walkthrough.md)** ·
 **[Executive report](docs/executive_report.md)** ·
 **[Technical report](docs/research_report.md)** ·
 **[Policy study](docs/policy_report.md)**
@@ -84,6 +85,7 @@ The full pipeline needs the TLC files (about 18 GB) and 32 GB of RAM; every comm
 | Models | [demand forecaster](docs/model_cards/demand_forecaster.md), [intervals and anomalies](docs/model_cards/prediction_intervals.md) |
 | Data | [dataset.md](docs/dataset.md), [data_limitations.md](docs/data_limitations.md), [data_quality.md](docs/data_quality.md) |
 | Engineering | [architecture.md](docs/architecture.md), [benchmarks.md](docs/benchmarks.md), [lineage.md](docs/lineage.md), [app.md](docs/app.md) |
+| Releases | [CHANGELOG.md](CHANGELOG.md) |
 | Trust | [provenance.md](docs/provenance.md) (generated), [audit_phase10.md](docs/audit_phase10.md), [verification_report.md](docs/verification_report.md), [ADRs](docs/adr/) |
 
 ## Reproducibility
