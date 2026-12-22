@@ -13,6 +13,7 @@ import pandas as pd
 
 ROOT = Path(__file__).parents[1]
 MINUS = chr(0x2212)  # the reports use the typographic minus
+DASH = chr(0x2013)  # en dash
 TIMES = chr(0xD7)  # multiplication sign, as in the README
 README = (ROOT / "README.md").read_text("utf-8")
 RESEARCH = ROOT / "reports" / "generated" / "actual" / "study" / "research"
@@ -82,6 +83,34 @@ def test_phase_results_in_the_reports_match_their_files() -> None:
     reg["ratio"] = reg["wis_ratio"]
     assert f"**{_ci3(reg)}**" in REPORT and f"**{_pct(reg['cov_80'])}**" in REPORT
     assert f"80% intervals covered {_pct(reg['cov_80'])} in 2025" in README
+
+
+def test_documents_state_where_the_intervals_fail() -> None:
+    zone = pd.read_csv(EXTENDED / "phase4" / "zone_coverage.csv").set_index("zone")
+    pooled = (zone["cov_80"] * zone["rows"]).sum() / zone["rows"].sum()
+    overall = pd.read_csv(EXTENDED / "phase4" / "overall.csv").set_index("method").loc["regime"]
+    outside = (~zone["cov_80"].between(0.75, 0.85)).mean()
+    assert abs(pooled - overall["cov_80"]) < 1e-9
+    assert abs(outside - overall["zones_outside_75_85"]) < 1e-9
+    cov = {z: _pct(c) for z, c in zone["cov_80"].to_dict().items()}
+    lga, jfk = cov[138], cov[132]
+    note = f"{100 * outside:.0f}% of zones fall outside 75{DASH}85%, and the airports are far below: {lga} at LaGuardia, {jfk} at JFK"  # fmt: skip
+    assert note in README
+    assert note in (ROOT / "docs" / "executive_report.md").read_text("utf-8")
+    card = " ".join(
+        (ROOT / "docs" / "model_cards" / "prediction_intervals.md").read_text("utf-8").split()
+    )
+    assert f"{lga} of 2025 outcomes at LaGuardia, {cov[93]} in Flushing Meadows" in card
+    assert f"{cov[34]} in Brooklyn Navy Yard and {jfk} at JFK" in card
+
+
+def test_dashboard_shows_each_explorer_zones_own_coverage() -> None:
+    zone = pd.read_csv(EXTENDED / "phase4" / "zone_coverage.csv").set_index("zone")
+    page = (ROOT / "site" / "index.html").read_text("utf-8")
+    data = json.loads(page.split('type="application/json">')[1].split("</script>")[0])
+    assert len(data["zones"]) == 12
+    for z in data["zones"]:
+        assert z["cov"] == round(100 * zone.loc[z["id"], "cov_80_1h"], 1), z["name"]
 
 
 def test_policy_report_matches_phase3_results() -> None:

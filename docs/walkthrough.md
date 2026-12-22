@@ -93,7 +93,7 @@ uv run metropulse --profile extended warehouse --incremental
 uv run metropulse --profile extended phase1 --stage features   # then hpo --family X, select, drift, report
 uv run metropulse --profile extended phase2 --stage fetch      # then ablate, report
 uv run metropulse --profile extended policy --stage aggregate  # then analyse, report
-uv run metropulse --profile extended phase4 --stage predict    # then evaluate, anomaly, tradeoff, report
+uv run metropulse --profile extended phase4 --stage predict    # then evaluate, bands, anomaly, tradeoff, report
 uv run metropulse --profile extended phase5 --stage od         # then simulate --jobs 4, analyse
 uv run metropulse --profile extended phase6 --stage monitor    # then lifecycle, gates, report
 uv run metropulse --profile extended pit                # point-in-time feature check
