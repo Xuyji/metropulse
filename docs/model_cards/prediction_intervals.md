@@ -39,6 +39,9 @@ slightly better but failed calibration; adaptive conformal (`aci`) was worse tha
 - **Where it falls short:** 33% of zones have 80% coverage outside 75–85%; the method calibrates
   regimes and horizons, not individual zones. Zones under 1 trip per hour are over-covered,
   because their counts are mostly 0 or 1.
+- **Do not use the 80% interval as stated in these zones.** It covered 52.9% of 2025 outcomes at LaGuardia, 54.5% in
+  Flushing Meadows-Corona Park, 59.5% in Brooklyn Navy Yard and 59.5% at JFK. Every zone is in
+  [zone_coverage.csv](../../reports/generated/actual/extended/phase4/zone_coverage.csv).
 
 **Anomaly flags** (p < 0.01): 0.65% of ordinary zone-hours flagged against a nominal 1%, and
 1.9–4.3% in stress periods, near holidays, on unusual demand days and in severe weather. A rule flagging

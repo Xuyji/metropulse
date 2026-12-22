@@ -46,6 +46,21 @@ def test_interval_plot_clamps_to_axis() -> None:
     assert 'cx="620.0"' in svg  # right edge (330 label + 290 plot): off-scale values sit on it
 
 
+def _write_bands(s: Settings) -> None:
+    """Zone 1's band misses three hours in four; zone 2's always holds."""
+    out = s.paths.reports_dir / "generated" / "actual" / "extended" / "phase4"
+    out.mkdir(parents=True)
+    pd.DataFrame({"zone": [1, 2], "mean_trips": [9.0, 1.0], "rows": [4, 4], "cov_80": [0.25, 1.0],
+                  "cov_80_1h": [0.25, 1.0]}).to_csv(out / "zone_coverage.csv", index=False)  # fmt: skip
+    work = s.paths.data_dir / "gold" / "extended" / "phase4"
+    work.mkdir(parents=True, exist_ok=True)
+    hours = pd.date_range("2025-03-03", periods=4, freq="h")
+    pd.concat([
+        pd.DataFrame({"zone": z, "target_time": hours, "target": y, "pred": 5.0, "lo": 4.0, "hi": 6.0})
+        for z, y in ((1, [5.0, 9.0, 9.0, 9.0]), (2, [5.0, 5.0, 5.0, np.nan]))
+    ]).to_parquet(work / "bands_1h.parquet")  # fmt: skip
+
+
 def test_build_site_from_minimal_results(app_settings: Settings, tmp_path: Path) -> None:
     s = app_settings.model_copy(
         update={
@@ -71,6 +86,7 @@ def test_build_site_from_minimal_results(app_settings: Settings, tmp_path: Path)
         json.dumps({"input_rows": 1234, "accepted_rows": 1230, "rejected_rows": 4}),
         encoding="utf-8",
     )
+    _write_bands(s)
     path = build_site(s, _geo(), tmp_path / "site")
     page = path.read_text("utf-8")
     for label in ("Historical observation", "Evaluation of a past period", "Development experiment (2024 data only)",
@@ -83,7 +99,11 @@ def test_build_site_from_minimal_results(app_settings: Settings, tmp_path: Path)
     assert data["zones"][0]["name"].startswith("</script>") or any(
         "</script>" in z["name"] for z in data["zones"]
     )
-    assert data["zones"] and data["windows"]
+    assert data["windows"]
+    assert {z["id"]: z["cov"] for z in data["zones"]} == {1: 25.0, 2: 100.0}
+    one, two = data["series"]["1|2025-03-03"], data["series"]["2|2025-03-03"]
+    assert (one["hit"], one["n"]) == (1, 4) and (two["hit"], two["n"]) == (3, 3)
+    assert "all zones pooled (100% of zones fall outside 75" in page
 
 
 def test_noise_floor_sentence_reports_the_computed_share() -> None:

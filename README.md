@@ -13,7 +13,7 @@ hours, how sure can we be, and does a better forecast change where idle vehicles
 - **Verified result:** a tuned LightGBM has 10.3% error at 1 hour (WAPE), **0.67× the error of a
   seasonal-naive baseline** (95% interval 0.63-0.71) on the 2025 test year. Re-run from a clean
   commit, every compared result table matched exactly.
-- **Relevance:** forecasts with calibrated 80% intervals for staffing and vehicle positioning; a
+- **Relevance:** forecasts with 80% intervals, calibrated citywide but not at the airports, for staffing and vehicle positioning; a
   simulated fleet model shows when forecasts help positioning (5 of 7 periods) and when they don't
   (the year-end holidays).
 
@@ -35,7 +35,7 @@ hours, how sure can we be, and does a better forecast change where idle vehicles
 | Is hourly zone demand forecastable? | WAPE 10.3% at 1 h, 12.1% at 6 and 24 h; 0.67× seasonal naive, 0.80× a 4-week median | Verified: 2025 test, scored once |
 | Does more modelling pay? | Little: 2 of 11 alternatives beat the incumbent, both graph features (flow-weighted upstream demand, adopted, 0.8% lower error). XGBoost, CatBoost, ensembles, MinT reconciliation did not | Development, Bonferroni over 33 comparisons |
 | Does external data help? | None of 8 sources (weather, transit, sports, flights, events, tolls) improved accuracy | Development |
-| Are the intervals calibrated? | 80% intervals covered 80.3% in 2025, and 79.2% near holidays (previous method 72.6%) | Development |
+| Are the intervals calibrated? | 80% intervals covered 80.3% in 2025, and 79.2% near holidays (previous method 72.6%). Not in every zone: 33% of zones fall outside 75–85%, and the airports are far below: 52.9% at LaGuardia, 59.5% at JFK | Development |
 | Did the 2025 congestion charge cut ride-hail pickups? | −14.3% relative to outer boroughs, but parallel trends fail, the decline predates the charge and it continued at a similar pace in 2026: an association, not an effect | Observational, pre-registered rule |
 | Do forecasts improve positioning? | A forecast-driven LP left 1.2–1.7 points less demand unmet than static allocation in 5 of 7 periods, and lost over the year-end holidays | SIMULATED |
 | Does it hold on new data? | Yes, relative to the baseline: on Jan–Oct 2026 the frozen model kept its skill (0.993× the 2025 error ratio, 0.919–1.071) and 80% intervals covered 79.4%. Raw WAPE rose from 11.1% to 11.8%, mostly in January and February. Monthly retraining did not help | Verified: 2026 test, scored once |

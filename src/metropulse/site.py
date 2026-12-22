@@ -44,8 +44,9 @@ SEGMENTS = [("over_50_per_h", "≥ 50 trips/h"), ("10_50_per_h", "10–50"), ("1
             ("under_1_per_h", "< 1")]  # fmt: skip
 STRESS_NAMES = {"normal": "Normal days", "congestion_pricing_launch": "Congestion-pricing launch, Jan 2025",
                 "thanksgiving_2025": "Thanksgiving 2025", "year_end_holidays_2025": "Year-end holidays 2025"}  # fmt: skip
-INTERVAL_NAMES = {"static": "Static (current)", "holiday_aware": "Holiday-aware widening",
+INTERVAL_NAMES = {"static": "Static (in use at the time)", "holiday_aware": "Holiday-aware widening",
                   "recent_month": "Recent month only", "poisson_scaled": "Poisson-scaled"}  # fmt: skip
+TARGET_BAND = (0.75, 0.85)  # acceptable coverage of an 80% interval in one zone (ADR-0016)
 EXPLORER_ZONES = 12
 EXPLORER_WINDOWS = [("A normal fortnight, March 2025", "2025-03-03", "2025-03-17"),
                     ("Thanksgiving week 2025", "2025-11-24", "2025-12-01")]  # fmt: skip
@@ -228,7 +229,11 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
     segment = pd.read_csv(res / "final_segment.csv")
     stress = pd.read_csv(res / "final_stress.csv")
     zone = pd.read_csv(res / "final_zone.csv")
-    calib = json.loads((serving / "interval_calibration.json").read_text("utf-8"))
+    # The adopted intervals come from the Phase 4 study, which has its own profile (ADR-0016).
+    phase4 = settings.paths.reports_dir / "generated" / "actual" / "extended" / "phase4"
+    cover = pd.read_csv(phase4 / "zone_coverage.csv").set_index("zone")
+    pooled_cover = float((cover["cov_80"] * cover["rows"]).sum() / cover["rows"].sum())
+    off_target = float((~cover["cov_80"].between(*TARGET_BAND)).mean())
     zstats = pd.read_parquet(serving / "zone_stats.parquet")
 
     lgb1 = horizon[(horizon["model"] == "lgb_tuned") & (horizon["horizon"] == 1)]["wape"].iloc[0]
@@ -240,7 +245,8 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
     kpis = [("Accepted trips, 2023–2025", f"{wh['accepted_rows']:,}", "historical"),  # of input_rows records
             ("Forecast error, 1 h ahead (WAPE, 2025)", pct(lgb1), "evaluation"),
             ("Error vs seasonal-naive baseline", f"{head['ratio']:.3f}× (95% CI {head['ci_low']:.3f}–{head['ci_high']:.3f})", "evaluation"),
-            ("80% band coverage, 2025", pct(calib["observed_coverage_final"]), "evaluation")]  # fmt: skip
+            (f"80% band coverage, 2025, all zones pooled ({pct(off_target, 0)} of zones fall outside 75–85%)",
+             pct(pooled_cover), "evaluation")]  # fmt: skip
     kpi_html = "".join(f'<div class="kpi"><div class="kl">{esc(k)}</div><div class="kv">{esc(v)}</div>{badge(b)}</div>'
                        for k, v, b in kpis)  # fmt: skip
 
@@ -295,7 +301,8 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
         "Tuned LightGBM WAPE by zone, 2025",
     )
 
-    explorer = _explorer_data(serving, geo)
+    bands = settings.paths.data_dir / "gold" / "extended" / "phase4" / "bands_1h.parquet"
+    explorer = _explorer_data(bands, cover, geo)
     sections = [
         ("summary", "", _summary_html(kpi_html, wh)),
         (
@@ -354,12 +361,21 @@ def build_site(settings: Settings, geo: dict[str, Any], out: Path) -> Path:
             "explorer",
             "Forecast vs actual, one zone",
             badge("evaluation")
-            + "<p>Tuned LightGBM 1-hour-ahead forecasts against what happened, with the 80% band. Pick a zone and period.</p>"
+            + "<p>Tuned LightGBM 1-hour-ahead forecasts against what happened, with the adopted 80% band. "
+            "The band should contain the actual value in about 80% of hours. Pick a zone and period.</p>"
+            f"<p class='note'><b>What this sample covers:</b> {len(explorer['zones'])} of {len(cover)} zones, "
+            "spaced evenly from busiest to quietest, in two periods of 2025, one hour ahead. These are past "
+            "forecasts, not live ones. The band method was chosen using this same year, so this is development "
+            "evidence.</p>"
             + "<div class='ctl'><label>Zone <select id='zsel'></select></label> <label>Period <select id='wsel'></select></label></div>"
+            + "<p id='excov' class='cov' role='status'></p>"
             + "<svg id='ex' viewBox='0 0 900 260' class='chart' role='img' aria-label='Forecast versus actual'></svg>"
             + "<div class='legend'><span class='sw' style='background:#cfe3fb'></span>80% band "
             f"<span class='ln' style='background:{BLUE}'></span>forecast <span class='ln' style='background:{TEXT}'></span>actual</div>"
-            + source("data/serving/study/forecasts.parquet (12 zones, 2 periods, 1 h horizon)"),
+            + source(
+                "reports/generated/actual/extended/phase4/zone_coverage.csv",
+                "data/gold/extended/phase4/bands_1h.parquet (not committed)",
+            ),
         ),
         ("experiments", "Development experiments (2024 only)", _experiments_html(exp)),
         ("fleet", "Simulated fleet allocation", _fleet_html(fleetw)),
@@ -573,17 +589,22 @@ def _method_html() -> str:
     return "<ul>" + "".join(f"<li>{esc(i)}</li>" for i in items) + "</ul>"
 
 
-def _explorer_data(serving: Path, geo: dict[str, Any]) -> dict[str, Any]:
+def _explorer_data(bands: Path, cover: pd.DataFrame, geo: dict[str, Any]) -> dict[str, Any]:
     names = {int(f["properties"]["LocationID"]): f"{f['properties'].get('zone')} ({f['properties'].get('borough')})"
              for f in geo["features"]}  # fmt: skip
-    stats = pd.read_parquet(serving / "zone_stats.parquet")
-    last = stats[stats["year"] == stats["year"].max()].sort_values("mean_trips", ascending=False)
-    ranked = last["zone"].tolist()
+    ranked = cover.sort_values("mean_trips", ascending=False).index.tolist()
     picks = [ranked[int(i)] for i in np.linspace(0, len(ranked) - 1, EXPLORER_ZONES).round()]
-    fc = pd.read_parquet(serving / "forecasts.parquet", columns=["zone", "horizon", "target_time", "target", "lgb_tuned", "lo", "hi"],
-                         filters=[("horizon", "==", 1), ("zone", "in", picks)])  # fmt: skip
+    fc = pd.read_parquet(bands, filters=[("zone", "in", picks)])
     data: dict[str, Any] = {
-        "zones": [{"id": int(z), "name": names.get(int(z), str(z))} for z in picks],
+        "zones": [
+            {
+                "id": int(z),
+                "name": names.get(int(z), str(z)),
+                "cov": round(100 * float(cover.loc[z, "cov_80_1h"]), 1),
+            }
+            for z in picks
+        ],
+        "target": [round(100 * b) for b in TARGET_BAND],
         "windows": [],
         "series": {},
     }
@@ -592,10 +613,13 @@ def _explorer_data(serving: Path, geo: dict[str, Any]) -> dict[str, Any]:
         part = fc[(fc["target_time"] >= start) & (fc["target_time"] < end)]
         for z in part["zone"].unique():
             g = part[part["zone"] == z].sort_values("target_time")
+            seen = g[g["target"].notna()]
             data["series"][f"{int(z)}|{start}"] = {
+                # counted before rounding, which moves quiet zones by up to 3 points
+                "n": len(seen), "hit": int(seen["target"].between(seen["lo"], seen["hi"]).sum()),
                 "t": g["target_time"].dt.strftime("%m-%d %H:00").tolist(),
                 "y": [None if not np.isfinite(v) else round(float(v), 1) for v in g["target"]],
-                "f": [round(float(v), 1) for v in g["lgb_tuned"]],
+                "f": [round(float(v), 1) for v in g["pred"]],
                 "lo": [round(float(v), 1) for v in g["lo"]], "hi": [round(float(v), 1) for v in g["hi"]]}  # fmt: skip
     return data
 
@@ -621,7 +645,8 @@ h2{{font-size:20px;margin:42px 0 8px}} h3{{font-size:15px;margin:18px 0 6px}} p{
 .tw{{overflow-x:auto}} table{{border-collapse:collapse;font-size:13px;margin:8px 0;width:100%}} th,td{{padding:5px 8px;border-bottom:1px solid var(--g);text-align:left}}
 td.num{{text-align:right;font-variant-numeric:tabular-nums}} th{{color:var(--t2);font-weight:600}}
 .sim{{border-left:4px solid #c2570c;background:#fff7f0;padding:10px 14px;font-size:14px;margin:8px 0}}
-.ctl{{margin:8px 0}} select{{font:inherit;padding:3px 6px;margin-right:12px}} details{{margin:8px 0}} summary{{cursor:pointer;color:var(--t2)}}
+.cov{{border-left:4px solid var(--g);padding:6px 12px;font-size:14px}} .cov.off{{border-color:#c2570c;background:#fff7f0}}
+.ctl{{margin:8px 0}} select{{font:inherit;padding:3px 6px;margin-right:12px;max-width:100%}} .src code{{overflow-wrap:anywhere}} details{{margin:8px 0}} summary{{cursor:pointer;color:var(--t2)}}
 nav{{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--g);padding:8px 0;font-size:13px;z-index:2}} nav a{{color:var(--t2);margin-right:14px;text-decoration:none}}
 footer{{color:var(--t2);font-size:12px;margin-top:40px;border-top:1px solid var(--g);padding-top:10px}}
 </style></head><body><main>
@@ -637,8 +662,15 @@ const D=JSON.parse(document.getElementById('exdata').textContent), zs=document.g
 D.zones.forEach(z=>zs.add(new Option(z.name,z.id))); D.windows.forEach(w=>ws.add(new Option(w.label,w.start)));
 const NS='http://www.w3.org/2000/svg';
 function el(n,a){{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e}}
+function cover(s){{
+  const z=D.zones.find(z=>z.id==zs.value), p=document.getElementById('excov'), [a,b]=D.target, off=z.cov<a||z.cov>b;
+  p.className=off?'cov off':'cov';
+  p.textContent=(off?'Warning: do not read this as an 80% band. ':'')+z.name+': the band contained '+z.cov.toFixed(1)+'% of hours in 2025'
+    +(off?(z.cov<a?', so it is too narrow here':', so it is wider than needed here'):', close to its 80% target')
+    +'. In the period shown: '+(s.n?Math.round(100*s.hit/s.n)+'% of '+s.n+' hours.':'no data.');
+}}
 function draw(){{
-  const s=D.series[zs.value+'|'+ws.value]; svg.innerHTML=''; if(!s){{return}}
+  const s=D.series[zs.value+'|'+ws.value]; svg.innerHTML=''; if(!s){{return}} cover(s);
   const W=900,H=260,L=46,R=10,T=10,B=28,n=s.t.length, vals=s.hi.concat(s.y.filter(v=>v!==null));
   const ymax=Math.max(1,...vals)*1.05, x=i=>L+(W-L-R)*i/Math.max(n-1,1), y=v=>H-B-(H-T-B)*v/ymax;
   for(let k=0;k<=4;k++){{const v=ymax*k/4;svg.append(el('line',{{x1:L,x2:W-R,y1:y(v),y2:y(v),class:'grid'}}));const t=el('text',{{x:L-6,y:y(v)+4,'text-anchor':'end',class:'tick'}});t.textContent=Math.round(v);svg.append(t)}}

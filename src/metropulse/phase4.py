@@ -2,6 +2,7 @@
 
     metropulse --profile extended phase4 --stage predict    # monthly out-of-sample point + quantile predictions
     metropulse --profile extended phase4 --stage evaluate   # every interval method, month by month
+    metropulse --profile extended phase4 --stage bands      # adopted method: 80% bands, coverage per zone
     metropulse --profile extended phase4 --stage report
 
 A method forecasting month m sees only rows whose target date is before m (ACI also learns
@@ -229,21 +230,24 @@ def _accumulate(acc: dict[str, list[pd.DataFrame]], method: str, rows: pd.DataFr
         acc["slices"].append(g.reset_index(names="value").assign(slice=name, method=method))
 
 
+def _load_points(settings: Settings, zones: pd.DataFrame, tables: dict[str, pd.DataFrame],
+                 wanted: list[date]) -> dict[date, pd.DataFrame]:  # fmt: skip
+    boroughs = dict(zip(zones["LocationID"].astype(int), zones["Borough"].astype(str), strict=True))
+    point = {m: pd.read_parquet(work_dir(settings) / f"point_{m:%Y-%m}.parquet") for m in wanted}
+    for p in point.values():
+        p["regime"] = _regimes(p, tables, boroughs)
+        p["borough"] = p["borough_name"]
+    return point
+
+
 def run_evaluate(settings: Settings) -> dict[str, Any]:
     run_info = run_metadata(settings)
     panel, zones = load_frames(settings)
     tables = external.load_tables(settings)
-    boroughs = dict(zip(zones["LocationID"].astype(int), zones["Borough"].astype(str), strict=True))
     unusual = unusual_demand_days(panel)
     stress = [(p.name, p.start, p.end) for p in settings.stress_periods]
     first, eval_start, eval_end, qr_start = schedule(settings)
-    point = {
-        m: pd.read_parquet(work_dir(settings) / f"point_{m:%Y-%m}.parquet")
-        for m in months(first, eval_end)
-    }
-    for p in point.values():
-        p["regime"] = _regimes(p, tables, boroughs)
-        p["borough"] = p["borough_name"]
+    point = _load_points(settings, zones, tables, months(first, eval_end))
     acis = {"aci": pr.ACI(0.005), "aci_g0.001": pr.ACI(0.001), "aci_g0.02": pr.ACI(0.02)}
     acc: dict[str, list[pd.DataFrame]] = {"daily": [], "zone": [], "slices": []}
     pit_bins = np.zeros(10)
@@ -401,6 +405,41 @@ def adopted_method(settings: Settings) -> str:
             f"{path} missing: the holdout waits for the Phase 4 decision (ADR-0013 amendment 5)"
         )
     return str(json.loads(path.read_text("utf-8"))["winner"])
+
+
+def run_bands(settings: Settings) -> pd.DataFrame:
+    """The adopted method's 80% bands on the evaluation months, and how often each zone's
+    outcomes fell inside them. The pooled coverage hides zones that are far off (the airports)."""
+    method = adopted_method(settings)
+    if method not in pr.METHODS:
+        raise RuntimeError(f"no band stage for interval method {method!r}")
+    _, zones = load_frames(settings)
+    first, eval_start, eval_end, _ = schedule(settings)
+    point = _load_points(settings, zones, external.load_tables(settings), months(first, eval_end))
+    max_h = max(_research(settings).horizons)
+    lo, hi = pr.PAIRS[0.8]
+    parts = []
+    for m in months(eval_start, eval_end):
+        hist = usable_history(
+            pd.concat([p for k, p in point.items() if k < m], ignore_index=True), m, max_h
+        )
+        test = point[m].reset_index(drop=True)
+        q = pr.METHODS[method](hist, test)
+        parts.append(
+            test[["zone", "horizon", "target_time", "target", "pred"]].assign(
+                lo=q[:, lo], hi=q[:, hi]
+            )
+        )
+        log("phase4.bands", month=str(m))
+    bands = pd.concat(parts, ignore_index=True)
+    bands[bands["horizon"] == 1].to_parquet(work_dir(settings) / "bands_1h.parquet", index=False)
+    bands["inside"] = bands["target"].between(bands["lo"], bands["hi"])
+    zone = bands.groupby("zone").agg(
+        mean_trips=("target", "mean"), rows=("inside", "size"), cov_80=("inside", "mean")
+    )
+    zone["cov_80_1h"] = bands[bands["horizon"] == 1].groupby("zone")["inside"].mean()
+    zone.to_csv(out_dir(settings) / "zone_coverage.csv")
+    return zone
 
 
 # ---------------------------------------------------------------- the single holdout (ADR-0013 amendment 5)

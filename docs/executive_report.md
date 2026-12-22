@@ -20,7 +20,7 @@ from 2023–2025.
 | Can hourly zone demand be forecast usefully? | Yes. WAPE 10.3% one hour ahead, **0.67× the error of "same hour last week"** (95% interval 0.63–0.71), on a 2025 test year scored once | **Verified** |
 | Does more modelling effort pay? | Little. Of 11 alternatives (other boosting libraries, ensembles, reconciliation, graph features), two beat the current model, both graph features; the better one (flow-weighted upstream demand) lowered error 0.8% | Development |
 | Does weather, transit, sports or event data help? | No. None of eight external sources improved accuracy; even the observed weather at the target hour (temperature, rain, snow depth) made it worse | Development |
-| Can uncertainty be stated reliably? | Yes. 80% intervals covered 80.3% of 2025 outcomes, and 79.2% near holidays, where the previous method covered 72.6% | Development |
+| Can uncertainty be stated reliably? | Citywide yes, zone by zone no. 80% intervals covered 80.3% of 2025 outcomes, and 79.2% near holidays, where the previous method covered 72.6%. But 33% of zones fall outside 75–85%, and the airports are far below: 52.9% at LaGuardia, 59.5% at JFK | Development |
 | Did the 2025 congestion charge reduce ride-hail pickups in the zone? | Pickups fell 14.3% relative to outer-borough zones, but they were already falling about as fast the year before. The decline continued in 2026. The data cannot separate the charge from that trend | **Association** |
 | Do better forecasts improve vehicle positioning? | In the earlier simulation, a forecast-driven plan left 1.2–1.7 points less demand unmet than a static plan in 5 of 7 periods, and lost over the year-end holidays | **SIMULATED** |
 | Did it hold up on data no one had seen? | Yes, relative to the baseline. January to October 2026, scored once: no detectable loss of skill against 2025 (ratio 0.993, 95% interval 0.919–1.071), 80% intervals covered 79.4%. Raw WAPE rose from 11.1% to 11.8%; January and February were the weak months (15.5% and 14.0%) | **Verified** |
@@ -32,7 +32,7 @@ from 2023–2025.
 1. **Use the forecaster with its intervals for 1–24 h planning.** Monthly refits brought no
    measurable gain over ten months of 2026. Plan with
    the interval, not the point: 80% intervals average 38 trips wide (49 in zones with over
-   50 trips an hour).
+   50 trips an hour). Do not rely on the intervals at LaGuardia or JFK, where they are far too narrow.
 2. **Do not buy external data feeds for this purpose.** The evidence says they add cost and no
    accuracy at these horizons.
 3. **Treat holidays and low-volume zones separately.** Holidays are the weakest regular period

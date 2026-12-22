@@ -29,6 +29,12 @@ records could not be traced to a commit or config, and there were no measured pe
 - CI:
   - lockfile check, ruff, mypy, tests (with the tracking extra);
   - pip-audit on the locked runtime dependencies;
+    - Two advisories are ignored by id since 2026-12-22; neither had a fixed release that day:
+      - `GHSA-fhjh-xqqj-cjf5` (LightGBM 4.7.0) needs a crafted model file. This project trains its
+        own models, and the one it loads back must match a recorded SHA-256.
+      - `GHSA-rr9w-vmjp-9cg9` (Pillow 13.0.0) needs `ImageMath` on a crafted image. `ImageMath` is
+        not used here.
+      - Remove each exception once a fixed release is locked. Any other advisory still fails CI.
   - detect-secrets on tracked files;
   - a Docker image build plus a `/health` smoke test.
 - The `laptop` and `large` profiles were removed: never run, and `large` duplicated `study` while

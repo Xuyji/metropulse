@@ -123,6 +123,10 @@ def test_phase4_stages_end_to_end(phase1_settings: Settings) -> None:  # noqa: F
         overall.index
     )
     assert overall["wis"].notna().all() and overall["cov_80"].between(0, 1).all()
+    if summary["winner"] in phase4.RESIDUAL_METHODS - {"aci"}:
+        zone = phase4.run_bands(s)
+        pooled = (zone["cov_80"] * zone["rows"]).sum() / zone["rows"].sum()
+        assert abs(pooled - overall.loc[summary["winner"], "cov_80"]) < 1e-9
     assert (
         json.loads((phase4.out_dir(s) / "phase4_summary.json").read_text("utf-8"))["winner"]
         == summary["winner"]

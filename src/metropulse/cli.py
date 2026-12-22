@@ -71,7 +71,9 @@ def main(argv: list[str] | None = None) -> int:
         "phase4", help="Phase 4 uncertainty evaluation (ADR-0016); run stages in order"
     )
     p4.add_argument(
-        "--stage", required=True, choices=["predict", "evaluate", "anomaly", "tradeoff", "report"]
+        "--stage",
+        required=True,
+        choices=["predict", "evaluate", "bands", "anomaly", "tradeoff", "report"],
     )
     p6 = sub.add_parser(
         "phase6", help="Phase 6 monitoring replay, lifecycle and quality gates (ADR-0018)"
@@ -217,6 +219,8 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(phase4.run_predict(settings, geo)))
         elif args.stage == "evaluate":
             print(json.dumps(phase4.run_evaluate(settings)["winner"]))
+        elif args.stage == "bands":
+            print(phase4.run_bands(settings)["cov_80"].describe().to_json())
         else:
             from metropulse import phase4_analysis as p4a
 
