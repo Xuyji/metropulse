@@ -106,11 +106,30 @@ def test_documents_state_where_the_intervals_fail() -> None:
 
 def test_dashboard_shows_each_explorer_zones_own_coverage() -> None:
     zone = pd.read_csv(EXTENDED / "phase4" / "zone_coverage.csv").set_index("zone")
-    page = (ROOT / "site" / "index.html").read_text("utf-8")
-    data = json.loads(page.split('type="application/json">')[1].split("</script>")[0])
-    assert len(data["zones"]) == 12
+    script = (ROOT / "site" / "explorer.js").read_text("utf-8")
+    data = json.loads(script.removeprefix("window.EXPLORER=").rstrip(";\n"))
+    assert len(data["zones"]) == len(zone) == 263
     for z in data["zones"]:
         assert z["cov"] == round(100 * zone.loc[z["id"], "cov_80_1h"], 1), z["name"]
+
+
+def test_dashboard_2026_section_matches_the_frozen_run() -> None:
+    """The page quotes the corrected p-value for Q4, never the one from the original run."""
+    d = EXTENDED / "phase9"
+    q = json.loads((d / "phase9_summary.json").read_text("utf-8"))["confirmatory"]
+    fixed = json.loads((d / "q4_correction.json").read_text("utf-8"))["corrected"]
+    page = (ROOT / "site" / "index.html").read_text("utf-8")
+    part = page.split('<section id="holdout">')[1].split("</section>")[0]
+    for c in (q["q1_skill_vs_2025"], q["q2_adaptive_vs_frozen"]):
+        assert f"{c['ratio']:.3f}{TIMES} ({c['ci_low']:.3f}{DASH}{c['ci_high']:.3f})" in part
+    assert _pct(q["q3_coverage_80"]["coverage"]) in part
+    assert f">{fixed['holm_adjusted_p']['q4_policy_vs_static']:.3f}<" in part
+    acc = pd.read_csv(d / "accuracy_slices.csv", dtype={"slice": str})
+    acc = acc[(acc["model"] == "winner_static") & acc["dim"].isin(["all", "month"])]
+    assert len(acc) == 22
+    for w in acc["wape"]:
+        assert _pct(w) in part
+    assert "SIMULATED" in part
 
 
 def test_policy_report_matches_phase3_results() -> None:

@@ -1,6 +1,6 @@
 [project]
 name = "metropulse"
-version = "0.0.1"
+version = "1.0.0"
 description = "Urban mobility intelligence and decision science on NYC TLC High Volume FHV trip records (2023-2025)."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
